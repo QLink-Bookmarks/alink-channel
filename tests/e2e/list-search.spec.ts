@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { isWideProject } from "./support/helpers";
-import { mockApi } from "./support/mock-api";
+import { makeDetail, makeLink, mockApi } from "./support/mock-api";
 
 test("폴더 검색은 두 그룹의 이름을 조회하고 지우면 기본 목록으로 돌아간다", async ({ page }) => {
   const folders = [
@@ -281,6 +281,38 @@ test("모바일 폴더 상세에서 돌아오면 검색어와 결과가 유지�
   await page.goBack();
   await expect(page.getByPlaceholder("폴더 검색")).toHaveValue("여행");
   await expect(page.getByRole("button", { name: /여행 계획/ })).toBeVisible();
+});
+
+test("모바일 액션 상세 복귀에서 검색어와 선택한 상태를 유지한다", async ({ page }) => {
+  test.skip(isWideProject());
+  const link = makeLink({ id: 1, title: "원본 링크" });
+  const todo = {
+    id: 1,
+    title: "발표 준비",
+    reminderAt: null,
+    completedAt: null,
+    status: "ACTIVE",
+    createdAt: "2026-01-01T00:00:00Z",
+    linkId: 1,
+    linkUrl: link.url,
+    linkTitle: link.title,
+    linkThumbnailUrl: null,
+    linkFaviconUrl: null,
+  };
+  await mockApi(page, { links: [link], details: { 1: makeDetail(link) }, todos: [todo] });
+  await page.goto("/todos");
+  await page.getByRole("button", { name: "액션 검색" }).click();
+  await page.getByPlaceholder("액션 검색").fill("발표");
+  const active = page
+    .getByRole("radiogroup", { name: "액션 상태" })
+    .getByRole("radio", { name: /진행 중/ });
+  await active.click();
+  await page.getByText("발표 준비").click();
+  await expect(page).toHaveURL(/\/links\/1/);
+  await page.goBack();
+  await expect(page.getByPlaceholder("액션 검색")).toHaveValue("발표");
+  await expect(active).toBeChecked();
+  await expect(page.getByText("발표 준비")).toBeVisible();
 });
 
 test("폴더 검색 다음 페이지 실패 후 같은 조건으로 다시 불러온다", async ({ page }) => {
