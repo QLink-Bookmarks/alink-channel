@@ -5,17 +5,29 @@ type ListSearchState = {
   setFolderQuery: (value: string) => void;
   todoQuery: string;
   setTodoQuery: (value: string) => void;
-  searchOpen: boolean;
-  setSearchOpen: (value: boolean) => void;
+  folderSearchOpen: boolean;
+  setFolderSearchOpen: (value: boolean) => void;
+  todoSearchOpen: boolean;
+  setTodoSearchOpen: (value: boolean) => void;
 };
 
 const useListSearch = create<ListSearchState>((set) => ({
   folderQuery: "",
-  setFolderQuery: (folderQuery) => set({ folderQuery }),
+  setFolderQuery: (folderQuery) =>
+    set((state) => ({
+      folderQuery,
+      folderSearchOpen: Boolean(folderQuery.trim()) || state.folderSearchOpen,
+    })),
   todoQuery: "",
-  setTodoQuery: (todoQuery) => set({ todoQuery }),
-  searchOpen: false,
-  setSearchOpen: (searchOpen) => set({ searchOpen }),
+  setTodoQuery: (todoQuery) =>
+    set((state) => ({
+      todoQuery,
+      todoSearchOpen: Boolean(todoQuery.trim()) || state.todoSearchOpen,
+    })),
+  folderSearchOpen: false,
+  setFolderSearchOpen: (folderSearchOpen) => set({ folderSearchOpen }),
+  todoSearchOpen: false,
+  setTodoSearchOpen: (todoSearchOpen) => set({ todoSearchOpen }),
 }));
 
 export { useListSearch };

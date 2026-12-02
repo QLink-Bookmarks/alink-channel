@@ -63,8 +63,19 @@ import { Plus, Search, Settings } from "lucide-react-native";
 
 function ResponsiveShell({ children }: { children: React.ReactNode }) {
   const routeState = useShellRouteState();
-  const { folderQuery, setFolderQuery, todoQuery, setTodoQuery, searchOpen, setSearchOpen } =
-    useListSearch();
+  const {
+    folderQuery,
+    setFolderQuery,
+    todoQuery,
+    setTodoQuery,
+    folderSearchOpen,
+    setFolderSearchOpen,
+    todoSearchOpen,
+    setTodoSearchOpen,
+  } = useListSearch();
+  const isFolderSearch = routeState.pathname === "/folders";
+  const searchOpen = isFolderSearch ? folderSearchOpen : todoSearchOpen;
+  const setSearchOpen = isFolderSearch ? setFolderSearchOpen : setTodoSearchOpen;
   const [searchMoving, setSearchMoving] = React.useState(false);
   const [reduceMotion, setReduceMotion] = React.useState(false);
   const searchProgress = React.useRef(new Animated.Value(searchOpen ? 1 : 0)).current;
@@ -72,6 +83,14 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
   const { width: windowWidth } = useWindowDimensions();
   const searchInputRef = React.useRef<TextInput>(null);
   const searchButtonRef = React.useRef<View>(null);
+  React.useLayoutEffect(() => {
+    const current = useListSearch.getState();
+    const open =
+      routeState.pathname === "/folders" ? current.folderSearchOpen : current.todoSearchOpen;
+    searchProgress.setValue(open ? 1 : 0);
+    searchRowProgress.setValue(open ? 1 : 0);
+    setSearchMoving(false);
+  }, [routeState.pathname, routeState.isWideView, searchProgress, searchRowProgress]);
   React.useEffect(() => {
     void AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion);
     const subscription = AccessibilityInfo.addEventListener("reduceMotionChanged", setReduceMotion);
@@ -551,7 +570,6 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
 
   const isMobileHome = routeState.pathname === "/home";
   const isMobileListSearch = routeState.pathname === "/folders" || routeState.pathname === "/todos";
-  const isFolderSearch = routeState.pathname === "/folders";
   const showMobileFab =
     routeState.pathname === "/home" ||
     routeState.pathname === "/todos" ||
@@ -606,6 +624,7 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
                 >
                   <IconButton
                     ref={searchButtonRef}
+                    tabIndex={searchOpen ? -1 : 0}
                     accessibilityLabel={isFolderSearch ? "폴더 검색" : "액션 검색"}
                     hitSlop={4}
                     icon={Search}

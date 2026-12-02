@@ -6,6 +6,8 @@ import { Text } from "@/components/ui/text";
 import { useFolderSectionData } from "../hooks/use-folder-section-data";
 import type { Folder } from "../types";
 
+type SearchRow = { key: string; label: string } | { key: string; folder: Folder };
+
 function FolderSearchResults({
   query,
   renderRow,
@@ -16,7 +18,7 @@ function FolderSearchResults({
   compact?: boolean;
 }) {
   const { sections, status, fetchMore, retry } = useFolderSectionData(query);
-  const rows = React.useMemo(
+  const rows = React.useMemo<SearchRow[]>(
     () => [
       { key: "mine", label: "내 폴더" },
       ...sections.mine.map((folder) => ({ key: `folder-${folder.id}`, folder })),
@@ -28,6 +30,7 @@ function FolderSearchResults({
   const error = status.isInitialError || status.isFetchNextPageError;
   return (
     <FlatList
+      key={query.trim()}
       className={compact ? "h-48" : "min-h-0 flex-1"}
       contentInsetAdjustmentBehavior="automatic"
       data={rows}

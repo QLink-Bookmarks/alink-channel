@@ -370,3 +370,395 @@ test("폴더 검색 다음 페이지 실패 후 같은 조건으로 다시 불�
   await expect(page.getByText("여행 2")).toBeVisible();
   expect(requests.filter((request) => request === "여행|next")).toHaveLength(5);
 });
+
+test("모바일 목록마다 검색 열림과 검색어를 유지한다", async ({ page }) => {
+  test.skip(isWideProject());
+  const folders = [
+    {
+      id: 1,
+      ownerId: 1,
+      name: "여행 계획",
+      emoji: "📁",
+      isShared: false,
+      shareCounts: 0,
+      linkCounts: 0,
+      myLinkCounts: 0,
+    },
+  ];
+  await mockApi(page, { folders });
+  await page.goto("/folders");
+  await page.addStyleTag({ content: "#error-toast { pointer-events: none !important; }" });
+  await page.getByRole("button", { name: "폴더 검색" }).click();
+  await page.getByPlaceholder("폴더 검색").fill("여행");
+  await page.getByRole("button", { name: "액션", exact: true }).click();
+  await page.getByRole("button", { name: "액션 검색" }).click();
+  await page.getByRole("button", { name: "닫기" }).click();
+  await page.getByRole("button", { name: "폴더", exact: true }).click();
+  await expect(page.getByPlaceholder("폴더 검색")).toHaveValue("여행");
+  await expect(page.getByText("여행 계획")).toBeVisible();
+});
+
+test("와이드 액션 검색 뒤 모바일에서도 검색어를 볼 수 있다", async ({ page }) => {
+  test.skip(!isWideProject());
+  await mockApi(page);
+  await page.goto("/todos");
+  await page.getByPlaceholder("액션 검색").fill("발표");
+  await page.setViewportSize({ width: 768, height: 800 });
+  await expect(page.getByPlaceholder("액션 검색")).toHaveValue("발표");
+});
+
+test("열린 모바일 검색의 진입 버튼은 탭 순서에서 빠진다", async ({ page }) => {
+  test.skip(isWideProject());
+  await mockApi(page);
+  await page.goto("/todos");
+  await page.getByRole("button", { name: "액션 검색" }).click();
+  const field = page.getByPlaceholder("액션 검색");
+  await field.fill("발표");
+  await expect(page.locator('[aria-label="액션 검색"]')).toHaveAttribute("tabindex", "-1");
+  await field.focus();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "검색어 지우기" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "닫기" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "액션 검색" })).toBeFocused();
+});
+
+test("키보드로 폴더 검색 입력과 지우기, 결과에 순서대로 접근한다", async ({ page }) => {
+  const folder = {
+    id: 1,
+    ownerId: 1,
+    name: "여행 계획",
+    emoji: "📁",
+    isShared: false,
+    shareCounts: 0,
+    linkCounts: 0,
+    myLinkCounts: 0,
+  };
+  await mockApi(page, { folders: [folder] });
+  await page.goto("/folders");
+  if (!isWideProject()) await page.getByRole("button", { name: "폴더 검색" }).click();
+  const input = page.getByPlaceholder("폴더 검색");
+  await input.fill("여행");
+  await expect(page.getByRole("button", { name: /여행 계획/ })).toBeVisible();
+  await input.focus();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "검색어 지우기" })).toBeFocused();
+  if (!isWideProject()) {
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "닫기" })).toBeFocused();
+  }
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: /여행 계획/ })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/folders\/1/);
+});
+
+test("다크 테마에서도 검색 필드와 선택한 액션 상태가 보인다", async ({ page }) => {
+  await mockApi(page, {
+    handlers: {
+      "GET /api/users/me/settings": async (route) =>
+        route.fulfill({
+          json: {
+            success: true,
+            error: null,
+            data: {
+              display: { theme: "dark", accent: "gray" },
+              behavior: { allowsReminderNotification: false },
+              ai: { defaultProvider: null, defaultModel: null },
+              providers: [],
+            },
+          },
+        }),
+    },
+  });
+  await page.goto("/todos");
+  if (!isWideProject()) await page.getByRole("button", { name: "액션 검색" }).click();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await expect(page.getByPlaceholder("액션 검색")).toBeVisible();
+  await page
+    .getByRole("radiogroup", { name: "액션 상태" })
+    .getByRole("radio", { name: /진행 중/ })
+    .click();
+  await expect(
+    page.getByRole("radiogroup", { name: "액션 상태" }).getByRole("radio", { name: /진행 중/ }),
+  ).toBeChecked();
+});
+
+test("이전에 여러 페이지를 본 액션 검색으로 돌아와도 첫 결과부터 보인다", async ({ page }) => {
+  await mockApi(page, {
+    handlers: {
+      "GET /api/todos": async (route, request) => {
+        const params = new URL(request.url()).searchParams;
+        const query = params.get("query") ?? "";
+        const offset = Number(params.get("cursor") ?? 0);
+        const count = query ? 120 : 0;
+        const contents = Array.from({ length: Math.min(100, count - offset) }, (_, index) => {
+          const id = offset + index + 1;
+          return {
+            id,
+            title: `${query} 결과 ${id}`,
+            status: "ACTIVE",
+            createdAt: "2026-01-01T00:00:00Z",
+            linkId: id,
+            linkUrl: "https://example.com",
+            linkTitle: `링크 ${id}`,
+            linkThumbnailUrl: null,
+            linkFaviconUrl: null,
+          };
+        });
+        await route.fulfill({
+          json: {
+            success: true,
+            error: null,
+            data: {
+              isEmpty: contents.length === 0,
+              contents,
+              hasNext: offset + contents.length < count,
+              nextCursor:
+                offset + contents.length < count ? String(offset + contents.length) : null,
+            },
+          },
+        });
+      },
+    },
+  });
+  await page.goto("/todos");
+  if (!isWideProject()) await page.getByRole("button", { name: "액션 검색" }).click();
+  const search = page.getByPlaceholder("액션 검색");
+  await search.fill("여행");
+  const first = page.getByText("여행 결과 1", { exact: true });
+  await expect(first).toBeVisible();
+  const scrollToEnd = () =>
+    first.evaluate((element) => {
+      let parent = element.parentElement;
+      while (
+        parent &&
+        !(
+          parent.scrollHeight > parent.clientHeight + 10 &&
+          /(auto|scroll)/.test(getComputedStyle(parent).overflowY)
+        )
+      )
+        parent = parent.parentElement;
+      if (!parent) throw new Error("scroll container missing");
+      parent.scrollTop = parent.scrollHeight;
+      parent.dispatchEvent(new Event("scroll", { bubbles: true }));
+    });
+  await scrollToEnd();
+  await expect(page.getByText("여행 결과 120", { exact: true })).toBeVisible();
+  await search.fill("업무");
+  await expect(page.getByText("업무 결과 1", { exact: true })).toBeVisible();
+  await expect(page.getByText("업무 결과 1", { exact: true })).toBeInViewport();
+  await search.fill("여행");
+  await expect(first).toBeInViewport();
+  await scrollToEnd();
+  await page
+    .getByRole("radio", { name: /진행 중/ })
+    .evaluate((element: HTMLElement) => element.click());
+  await expect(page.getByRole("radio", { name: /진행 중/ })).toBeChecked();
+  await expect(first).toBeInViewport();
+  await scrollToEnd();
+  await page
+    .getByRole("radio", { name: /^전체/ })
+    .evaluate((element: HTMLElement) => element.click());
+  await expect(page.getByRole("radio", { name: /^전체/ })).toBeChecked();
+  await expect(first).toBeInViewport();
+  await scrollToEnd();
+  await page
+    .getByTestId("todo-filter-row-button")
+    .evaluate((element: HTMLElement) => element.click());
+  await expect(page.getByTestId("todo-filter-row-button")).toHaveAttribute("aria-expanded", "true");
+  const sorted = page.waitForResponse(
+    (response) => new URL(response.url()).searchParams.get("orderKey") === "created_at",
+  );
+  await page
+    .getByRole("radiogroup", { name: "정렬 기준" })
+    .getByRole("radio", { name: "만든 날" })
+    .evaluate((element: HTMLElement) => element.click());
+  await sorted;
+  await expect(first).toBeInViewport();
+});
+
+test("이전에 여러 페이지를 본 폴더 검색으로 돌아와도 첫 결과부터 보인다", async ({ page }) => {
+  const requests: string[] = [];
+  await mockApi(page, {
+    handlers: {
+      "GET /api/folders": async (route, request) => {
+        const params = new URL(request.url()).searchParams;
+        const query = params.get("query") ?? "";
+        const offset = Number(params.get("cursor") ?? 0);
+        requests.push(`${query}|${offset}`);
+        const count = query ? 30 : 0;
+        const contents = Array.from({ length: Math.min(20, count - offset) }, (_, index) => ({
+          id: offset + index + 1,
+          ownerId: 1,
+          name: `${query} 폴더 ${offset + index + 1}`,
+          emoji: "📁",
+          isShared: false,
+          shareCounts: 0,
+          linkCounts: 0,
+          myLinkCounts: 0,
+        }));
+        await route.fulfill({
+          json: {
+            success: true,
+            error: null,
+            data: {
+              isEmpty: contents.length === 0,
+              contents,
+              hasNext: offset + contents.length < count,
+              nextCursor:
+                offset + contents.length < count ? String(offset + contents.length) : null,
+            },
+          },
+        });
+      },
+    },
+  });
+  await page.goto("/folders");
+  if (!isWideProject()) await page.getByRole("button", { name: "폴더 검색" }).click();
+  const search = page.getByPlaceholder("폴더 검색");
+  await search.fill("여행");
+  const first = page.getByText("여행 폴더 1", { exact: true });
+  await expect(first).toBeVisible();
+  const container = await first.evaluateHandle((element) => {
+    let parent = element.parentElement;
+    while (
+      parent &&
+      !(
+        parent.scrollHeight > parent.clientHeight + 10 &&
+        /(auto|scroll)/.test(getComputedStyle(parent).overflowY)
+      )
+    )
+      parent = parent.parentElement;
+    if (!parent) throw new Error("scroll container missing");
+    return parent;
+  });
+  await expect
+    .poll(async () => {
+      await container.evaluate((parent) => {
+        parent.scrollTop = parent.scrollHeight;
+        parent.dispatchEvent(new Event("scroll", { bubbles: true }));
+      });
+      return requests.includes("여행|20");
+    })
+    .toBe(true);
+  await container.evaluate((parent) => {
+    parent.scrollTop = parent.scrollHeight;
+    parent.dispatchEvent(new Event("scroll", { bubbles: true }));
+  });
+  await expect(page.getByText("여행 폴더 30", { exact: true })).toBeVisible();
+  await search.fill("업무");
+  await expect(page.getByText("업무 폴더 1", { exact: true })).toBeInViewport();
+  await search.fill("여행");
+  await expect(first).toBeInViewport();
+});
+
+test("폴더 이름 수정 후 이전 이름과 새 이름으로 다시 검색한다", async ({ page }) => {
+  test.skip(isWideProject());
+  const folder = {
+    id: 1,
+    ownerId: 1,
+    name: "이전 여행",
+    emoji: "📁",
+    isShared: false,
+    isPublic: false,
+    shareCounts: 0,
+    linkCounts: 0,
+    myLinkCounts: 0,
+  };
+  await mockApi(page, {
+    folders: [folder],
+    handlers: {
+      "GET /api/folders": async (route, request) => {
+        const query = new URL(request.url()).searchParams.get("query")?.trim() ?? "";
+        const contents = folder.name.includes(query) ? [folder] : [];
+        await route.fulfill({
+          json: {
+            success: true,
+            error: null,
+            data: { isEmpty: !contents.length, contents, hasNext: false, nextCursor: null },
+          },
+        });
+      },
+      "GET /api/folders/1": async (route) =>
+        route.fulfill({ json: { success: true, error: null, data: folder } }),
+      "PUT /api/folders/1": async (route, request) => {
+        folder.name = (request.postDataJSON() as { name: string }).name;
+        await route.fulfill({
+          json: { success: true, error: null, data: { id: 1, isPublic: false } },
+        });
+      },
+    },
+  });
+  await page.goto("/folders");
+  await page.getByRole("button", { name: "폴더 검색" }).click();
+  const search = page.getByPlaceholder("폴더 검색");
+  await search.fill("이전");
+  await page.getByRole("button", { name: /이전 여행/ }).click();
+  await page.getByRole("button", { name: "폴더 수정" }).click();
+  await page.getByPlaceholder("예: 디자인 레퍼런스").fill("새 여행");
+  await page.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(page.getByPlaceholder("예: 디자인 레퍼런스")).toHaveCount(0);
+  await page.goBack();
+  await expect(search).toHaveValue("이전");
+  await expect(page.getByText("일치하는 폴더가 없어요")).toBeVisible();
+  await search.fill("새 여행");
+  await expect(page.getByRole("button", { name: /새 여행/ })).toBeVisible();
+});
+
+for (const [path, label] of [
+  ["/folders", "폴더 검색"],
+  ["/todos", "액션 검색"],
+] as const) {
+  test(`모바일 ${label} 돋보기의 이동과 입력 바 확장이 이어진다`, async ({ page }) => {
+    test.skip(isWideProject());
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await mockApi(page);
+    await page.goto(path);
+    const button = page.getByRole("button", { name: label });
+    await expect(button).toBeVisible();
+    await page.evaluate((name) => {
+      const state = window as typeof window & {
+        motionSamples: { x: number; y: number; inputWidth: number }[];
+        motionDone: Promise<void>;
+      };
+      state.motionSamples = [];
+      state.motionDone = new Promise((resolve) => {
+        const start = performance.now();
+        const sample = () => {
+          const icon = document
+            .querySelector(`button[aria-label="${name}"]`)
+            ?.getBoundingClientRect();
+          const input = document
+            .querySelector(`input[placeholder="${name}"]`)
+            ?.getBoundingClientRect();
+          if (icon)
+            state.motionSamples.push({ x: icon.x, y: icon.y, inputWidth: input?.width ?? 0 });
+          if (performance.now() - start < 900) requestAnimationFrame(sample);
+          else resolve();
+        };
+        requestAnimationFrame(sample);
+      });
+    }, label);
+    await button.click();
+    await expect(page.getByPlaceholder(label)).toBeFocused();
+    const samples = await page.evaluate(async () => {
+      const state = window as typeof window & {
+        motionSamples: { x: number; y: number; inputWidth: number }[];
+        motionDone: Promise<void>;
+      };
+      await state.motionDone;
+      return state.motionSamples;
+    });
+    const start = samples[0];
+    const final = samples.at(-1)!;
+    console.log(JSON.stringify({ label, samples }));
+    expect(final.x).toBeLessThan(start.x - 100);
+    expect(final.y).toBeGreaterThan(start.y + 40);
+    expect(samples.some((sample) => sample.x < start.x - 10 && sample.x > final.x + 10)).toBe(true);
+    expect(
+      samples.some((sample) => sample.inputWidth > 5 && sample.inputWidth < final.inputWidth - 5),
+    ).toBe(true);
+  });
+}

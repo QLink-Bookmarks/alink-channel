@@ -17,6 +17,7 @@ import {
   useRememberedState,
 } from "@/lib/hooks/use-list-scroll-memory";
 import { usePullToRefresh } from "@/lib/hooks/use-pull-to-refresh";
+import { useListMemoryStore } from "@/stores/list-memory";
 import { useListSearch } from "@/stores/list-search";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -99,6 +100,15 @@ function useTodosScreenState(mode: TodosScreenMode) {
     isLoading: todosQuery.isLoading,
     hasContent: visibleTodos.length > 0,
   });
+  const conditionKey = [status, sort.key, sort.direction, todoQuery.trim()].join("|");
+  const previousCondition = React.useRef(conditionKey);
+  React.useLayoutEffect(() => {
+    if (previousCondition.current === conditionKey) return;
+    previousCondition.current = conditionKey;
+    scrollViewProps.onScrollBeginDrag();
+    useListMemoryStore.getState().savePosition(memoryKey, 0);
+    scrollViewRef.current?.scrollTo({ y: 0, animated: false });
+  }, [conditionKey, memoryKey, scrollViewProps, scrollViewRef]);
   const [viewportHeight, setViewportHeight] = React.useState(0);
   const [contentHeight, setContentHeight] = React.useState(0);
   const { hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } = todosQuery;
@@ -128,6 +138,7 @@ function useTodosScreenState(mode: TodosScreenMode) {
 
   return {
     counts: countsQuery.data ?? null,
+    conditionKey,
     handleRefresh,
     handleRetry: () => {
       void todosQuery.refetch();
@@ -425,6 +436,7 @@ function WideTodosScreen() {
 
   return (
     <ScrollView
+      key={state.conditionKey}
       ref={state.scrollViewRef}
       {...state.scrollViewProps}
       className="flex-1"
@@ -499,6 +511,7 @@ function MobileTodosScreen() {
 
   return (
     <ScrollView
+      key={state.conditionKey}
       ref={state.scrollViewRef}
       {...state.scrollViewProps}
       className="flex-1"
