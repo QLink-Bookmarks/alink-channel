@@ -5,7 +5,6 @@ import { Fab } from "@/components/layout/fab";
 import { Emoji } from "@/components/ui/emoji";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
-import { useListSearch } from "@/features/navigation/hooks/use-list-search";
 import { useShellActions } from "@/features/navigation/hooks/use-shell-actions";
 import { useCreateFolderSheet } from "@/stores/create-folder-sheet";
 import {
@@ -13,6 +12,7 @@ import {
   setFolderScrollOffset,
   useFolderNavigation,
 } from "@/stores/folder-navigation";
+import { useListSearch } from "@/stores/list-search";
 
 import { useUncategorizedCount } from "../hooks/use-uncategorized-count";
 import { UNCATEGORIZED_FOLDER_ID } from "../lib/folder-pages";

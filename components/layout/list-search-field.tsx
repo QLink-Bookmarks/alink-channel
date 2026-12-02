@@ -14,12 +14,14 @@ function ListSearchField({
   placeholder,
   inputRef,
   onClose,
+  hideIcon = false,
 }: {
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
   inputRef?: React.Ref<TextInput>;
   onClose?: () => void;
+  hideIcon?: boolean;
 }) {
   return (
     <TopbarSearchField
@@ -30,7 +32,7 @@ function ListSearchField({
       leftSlot={
         <Icon
           as={Search}
-          className="size-4 text-muted-foreground"
+          className={hideIcon ? "size-4 opacity-0" : "size-4 text-muted-foreground"}
         />
       }
       rightSlot={

@@ -18,9 +18,9 @@ import { useUncategorizedCount } from "@/features/folders/hooks/use-uncategorize
 import { UNCATEGORIZED_FOLDER_ID } from "@/features/folders/lib/folder-pages";
 import { useFolderQuery } from "@/features/folders/queries";
 import type { Folder } from "@/features/folders/types";
-import { useListSearch } from "@/features/navigation/hooks/use-list-search";
 import { useDisplaySettings } from "@/stores/display-settings";
 import type { FolderSection } from "@/stores/folder-navigation";
+import { useListSearch } from "@/stores/list-search";
 
 import { useNewLinkShortcutLabel } from "../hooks/use-new-link-shortcut-label";
 import { getFolderIdFromPath } from "../lib/folder-path";
