@@ -1,10 +1,18 @@
 import * as React from "react";
-import { Platform, View } from "react-native";
+import {
+  AccessibilityInfo,
+  Animated,
+  Platform,
+  type TextInput,
+  View,
+  useWindowDimensions,
+} from "react-native";
 
 import { RouteErrorBoundary } from "@/components/error/route-error-boundary";
 import { AppHeader } from "@/components/layout/app-header";
 import { BrandHeader } from "@/components/layout/brand-header";
 import { Fab } from "@/components/layout/fab";
+import { ListSearchField } from "@/components/layout/list-search-field";
 import { Sheet } from "@/components/layout/sheet";
 import { Topbar } from "@/components/layout/topbar";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -23,6 +31,7 @@ import {
   LinkCreateForm,
   type LinkCreateFormHandle,
 } from "@/features/links/components/link-create-form";
+import { ListSearchContext } from "@/features/navigation/hooks/use-list-search";
 import { NotificationBellButton } from "@/features/notifications/components/notification-bell-button";
 import { SearchDialog } from "@/features/search/components/search-dialog";
 import { cn } from "@/lib/utils";
@@ -52,10 +61,54 @@ import { WideSidebarColumn } from "./wide-sidebar-column";
 import { type Href, Redirect, useGlobalSearchParams, useRouter } from "expo-router";
 import { Plus, Search, Settings } from "lucide-react-native";
 
-function ResponsiveShell({ children }: { children: React.ReactNode }) {
+function ResponsiveShellInner({ children }: { children: React.ReactNode }) {
+  const routeState = useShellRouteState();
+  const { folderQuery, setFolderQuery, todoQuery, setTodoQuery } = React.use(ListSearchContext);
+  const [searchOpen, setSearchOpen] = React.useState(false);
+  const [searchMoving, setSearchMoving] = React.useState(false);
+  const [reduceMotion, setReduceMotion] = React.useState(false);
+  const searchProgress = React.useRef(new Animated.Value(0)).current;
+  const { width: windowWidth } = useWindowDimensions();
+  const searchInputRef = React.useRef<TextInput>(null);
+  const searchButtonRef = React.useRef<View>(null);
+  React.useEffect(() => {
+    void AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion);
+    const subscription = AccessibilityInfo.addEventListener("reduceMotionChanged", setReduceMotion);
+    return () => subscription.remove();
+  }, []);
+  const handleOpenListSearch = React.useCallback(() => {
+    setSearchOpen(true);
+    setSearchMoving(true);
+    Animated.timing(searchProgress, {
+      toValue: 1,
+      duration: reduceMotion ? 0 : 240,
+      useNativeDriver: true,
+    }).start(({ finished }) => {
+      if (finished) {
+        setSearchMoving(false);
+        searchInputRef.current?.focus();
+      }
+    });
+  }, [reduceMotion, searchProgress]);
+  const handleCloseListSearch = React.useCallback(() => {
+    (routeState.pathname === "/folders" ? setFolderQuery : setTodoQuery)("");
+    setSearchMoving(true);
+    Animated.timing(searchProgress, {
+      toValue: 0,
+      duration: reduceMotion ? 0 : 200,
+      useNativeDriver: true,
+    }).start(({ finished }) => {
+      if (finished) {
+        setSearchMoving(false);
+        setSearchOpen(false);
+        requestAnimationFrame(() => {
+          (searchButtonRef.current as unknown as { focus?: () => void } | null)?.focus?.();
+        });
+      }
+    });
+  }, [reduceMotion, routeState.pathname, searchProgress, setFolderQuery, setTodoQuery]);
   useDocumentTitle(true);
   const router = useRouter();
-  const routeState = useShellRouteState();
   const wideInsets = useWideShellInsets();
   const {
     close: closeAddLinkSheet,
@@ -378,6 +431,7 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
                     onPress={handleNotificationsPress}
                   />
                   <IconButton
+                    ref={searchButtonRef}
                     accessibilityLabel="설정"
                     hitSlop={4}
                     icon={Settings}
@@ -470,6 +524,8 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
   }
 
   const isMobileHome = routeState.pathname === "/home";
+  const isMobileListSearch = routeState.pathname === "/folders" || routeState.pathname === "/todos";
+  const isFolderSearch = routeState.pathname === "/folders";
   const showMobileFab =
     routeState.pathname === "/home" ||
     routeState.pathname === "/todos" ||
@@ -500,6 +556,36 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
                     onPress={handleNotificationsPress}
                   />
                 </View>
+              ) : isMobileListSearch ? (
+                <Animated.View
+                  pointerEvents={searchOpen ? "none" : "auto"}
+                  style={{
+                    opacity: searchOpen && !searchMoving ? 0 : 1,
+                    transform: [
+                      {
+                        translateX: searchProgress.interpolate({
+                          inputRange: [0, 0.55, 1],
+                          outputRange: [0, -windowWidth + 68, -windowWidth + 68],
+                        }),
+                      },
+                      {
+                        translateY: searchProgress.interpolate({
+                          inputRange: [0, 0.55, 1],
+                          outputRange: [0, 56, 56],
+                        }),
+                      },
+                    ],
+                  }}
+                >
+                  <IconButton
+                    accessibilityLabel={isFolderSearch ? "폴더 검색" : "액션 검색"}
+                    hitSlop={4}
+                    icon={Search}
+                    size="sm"
+                    variant="ghost"
+                    onPress={handleOpenListSearch}
+                  />
+                </Animated.View>
               ) : isAnnouncementsListRoute ? (
                 <AnnouncementsHeaderAction mode="mobile" />
               ) : undefined
@@ -507,6 +593,39 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
             title={isMobileHome ? undefined : routeState.routeTitle}
           />
         )}
+        {isMobileListSearch && searchOpen ? (
+          <Animated.View
+            className="px-4 py-2"
+            style={{
+              opacity: searchProgress.interpolate({
+                inputRange: [0, 0.55, 1],
+                outputRange: [0, 0, 1],
+              }),
+              transform: [
+                {
+                  translateX: searchProgress.interpolate({
+                    inputRange: [0, 0.55, 1],
+                    outputRange: [-(windowWidth - 32) * 0.45, -(windowWidth - 32) * 0.45, 0],
+                  }),
+                },
+                {
+                  scaleX: searchProgress.interpolate({
+                    inputRange: [0, 0.55, 1],
+                    outputRange: [0.1, 0.1, 1],
+                  }),
+                },
+              ],
+            }}
+          >
+            <ListSearchField
+              inputRef={searchInputRef}
+              placeholder={isFolderSearch ? "폴더 검색" : "액션 검색"}
+              value={isFolderSearch ? folderQuery : todoQuery}
+              onChange={isFolderSearch ? setFolderQuery : setTodoQuery}
+              onClose={handleCloseListSearch}
+            />
+          </Animated.View>
+        ) : null}
         <View
           className="flex-1"
           role="main"
@@ -558,6 +677,20 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
       </View>
       {redirect}
     </>
+  );
+}
+
+function ResponsiveShell({ children }: { children: React.ReactNode }) {
+  const [folderQuery, setFolderQuery] = React.useState("");
+  const [todoQuery, setTodoQuery] = React.useState("");
+  const value = React.useMemo(
+    () => ({ folderQuery, setFolderQuery, todoQuery, setTodoQuery }),
+    [folderQuery, todoQuery],
+  );
+  return (
+    <ListSearchContext value={value}>
+      <ResponsiveShellInner>{children}</ResponsiveShellInner>
+    </ListSearchContext>
   );
 }
 

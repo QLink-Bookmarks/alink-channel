@@ -1,6 +1,7 @@
 import * as React from "react";
 import { RefreshControl, ScrollView, View } from "react-native";
 
+import { ListSearchField } from "@/components/layout/list-search-field";
 import { PageHeader } from "@/components/layout/page-header";
 import { ActivityIndicator } from "@/components/ui/activity-indicator";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -8,6 +9,7 @@ import { LoadErrorState } from "@/components/ui/load-error-state";
 import { Text } from "@/components/ui/text";
 import { getLinkDetailQueryKey } from "@/features/links/queries";
 import type { LinkDetail } from "@/features/links/types";
+import { useListSearch } from "@/features/navigation/hooks/use-list-search";
 import { reportError } from "@/lib/error-reporting";
 import { useGridColumns } from "@/lib/hooks/use-grid-columns";
 import {
@@ -34,7 +36,7 @@ import {
   toTodoListParams,
 } from "../../lib/todo-status";
 import { useToggleTodoCompletedMutation } from "../../mutations";
-import { todoQueryKeys, useTodoCountsQuery, useTodosQuery } from "../../queries";
+import { todoQueryKeys, useTodoCountsQuery, useTodoPagesQuery } from "../../queries";
 import type { TodoCounts, TodoListItem } from "../../types";
 import { TodoItem } from "../todo-item/todo-item";
 import { TodoFilterRow } from "./todo-filter-row";
@@ -48,6 +50,7 @@ const TODO_GRID_GAP = 12;
 const TODO_MIN_CARD_WIDTH = 240;
 
 function useTodosScreenState(mode: TodosScreenMode) {
+  const { todoQuery, setTodoQuery } = useListSearch();
   const memoryKey = useListMemoryKey(mode);
   const [storedStatus, setStoredStatus] = useRememberedState<unknown>(memoryKey, "status", "all");
   const status = readTodoStatusFilter(storedStatus);
@@ -57,9 +60,16 @@ function useTodosScreenState(mode: TodosScreenMode) {
     getDefaultTodoSort(status),
   );
   const sort = React.useMemo(() => readTodoSort(storedSort, status), [status, storedSort]);
-  const todosQuery = useTodosQuery({ ...toTodoListParams(status, sort), size: 100 });
+  const todosQuery = useTodoPagesQuery({
+    ...toTodoListParams(status, sort),
+    query: todoQuery.trim() || undefined,
+    size: 100,
+  });
   const countsQuery = useTodoCountsQuery();
-  const todos = React.useMemo(() => todosQuery.data?.contents ?? [], [todosQuery.data]);
+  const todos = React.useMemo(
+    () => todosQuery.data?.pages.flatMap((page) => page.contents) ?? [],
+    [todosQuery.data],
+  );
   // Refresh "now" whenever the list changes, so the fallback status check stays consistent.
   const nowMs = React.useMemo(() => Date.now(), [todos]); // eslint-disable-line react-hooks/exhaustive-deps
   // A checked action leaves a status list at once, before the server list comes back.
@@ -85,10 +95,36 @@ function useTodosScreenState(mode: TodosScreenMode) {
   );
   const { scrollViewRef, scrollViewProps } = useListScrollMemory({
     memoryKey,
-    contentKey: [status, sort.key, sort.direction].join("|"),
+    contentKey: [status, sort.key, sort.direction, todoQuery.trim()].join("|"),
     isLoading: todosQuery.isLoading,
     hasContent: visibleTodos.length > 0,
   });
+  const [viewportHeight, setViewportHeight] = React.useState(0);
+  const [contentHeight, setContentHeight] = React.useState(0);
+  const { hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } = todosQuery;
+  React.useEffect(() => {
+    if (
+      viewportHeight > 0 &&
+      contentHeight > 0 &&
+      contentHeight <= viewportHeight &&
+      hasNextPage &&
+      !isFetching &&
+      !isFetchNextPageError
+    ) {
+      void fetchNextPage();
+    }
+  }, [contentHeight, viewportHeight, hasNextPage, isFetching, isFetchNextPageError, fetchNextPage]);
+  const paginationScrollProps = {
+    ...scrollViewProps,
+    onLayout: (event: Parameters<typeof scrollViewProps.onLayout>[0]) => {
+      scrollViewProps.onLayout(event);
+      setViewportHeight(event.nativeEvent.layout.height);
+    },
+    onContentSizeChange: (width: number, height: number) => {
+      scrollViewProps.onContentSizeChange(width, height);
+      setContentHeight(height);
+    },
+  };
 
   return {
     counts: countsQuery.data ?? null,
@@ -102,8 +138,14 @@ function useTodosScreenState(mode: TodosScreenMode) {
     isLoading: todosQuery.isLoading,
     isRefreshing,
     isRetrying: todosQuery.isFetching,
+    query: todoQuery,
+    setQuery: setTodoQuery,
+    hasNextPage: todosQuery.hasNextPage,
+    isFetchingNextPage: todosQuery.isFetchingNextPage,
+    isFetchNextPageError: todosQuery.isFetchNextPageError,
+    fetchNextPage: todosQuery.fetchNextPage,
     nowMs,
-    scrollViewProps,
+    scrollViewProps: paginationScrollProps,
     scrollViewRef,
     sections,
     sort,
@@ -133,8 +175,19 @@ function useToggleHandler() {
 
         queryClient.setQueriesData<{
           contents?: TodoListItem[];
+          pages?: { contents: TodoListItem[] }[];
           [key: string]: unknown;
         }>({ queryKey: todoQueryKeys.lists() }, (data) => {
+          if (data?.pages)
+            return {
+              ...data,
+              pages: data.pages.map((page) => ({
+                ...page,
+                contents: page.contents.map((t) =>
+                  t.id === todo.id ? { ...t, completedAt, status: nextStatus } : t,
+                ),
+              })),
+            };
           if (!data?.contents) return data;
           return {
             ...data,
@@ -288,6 +341,7 @@ function TodosListBody({
   sections,
   todos,
   List,
+  searchActive,
   ...listProps
 }: Omit<TodoListProps, "todos"> & {
   isLoading: boolean;
@@ -297,19 +351,23 @@ function TodosListBody({
   sections: TodoStatusSection[] | null;
   todos: TodoListItem[];
   List: React.ComponentType<TodoListProps>;
+  searchActive: boolean;
 }) {
   if (isLoading) {
     return (
-      <ActivityIndicator
-        size="large"
-        className="py-16"
-      />
+      <View className="items-center gap-2 py-12">
+        <ActivityIndicator
+          size="large"
+          className="py-2"
+        />
+        {searchActive ? <Text>검색 중…</Text> : null}
+      </View>
     );
   }
   if (isLoadError) {
     return (
       <LoadErrorState
-        title="액션을 불러오지 못했어요"
+        title={searchActive ? "액션 검색 결과를 불러오지 못했어요" : "액션을 불러오지 못했어요"}
         isRetrying={isRetrying}
         onRetry={onRetry}
       />
@@ -319,8 +377,8 @@ function TodosListBody({
     return (
       <EmptyState
         emoji="✅"
-        title="해당하는 액션이 없어요"
-        description="다른 필터를 선택해보세요."
+        title={searchActive ? "일치하는 액션이 없어요" : "해당하는 액션이 없어요"}
+        description={searchActive ? undefined : "다른 필터를 선택해보세요."}
       />
     );
   }
@@ -372,6 +430,17 @@ function WideTodosScreen() {
       className="flex-1"
       contentInsetAdjustmentBehavior="automatic"
       showsVerticalScrollIndicator={false}
+      onScroll={(event) => {
+        state.scrollViewProps.onScroll?.(event);
+        const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+        if (
+          contentOffset.y + layoutMeasurement.height >= contentSize.height - 100 &&
+          state.hasNextPage &&
+          !state.isFetchingNextPage &&
+          !state.isFetchNextPageError
+        )
+          void state.fetchNextPage();
+      }}
     >
       <PageHeader
         title="액션"
@@ -379,6 +448,11 @@ function WideTodosScreen() {
         meta={state.counts ? `${state.counts.all}개` : undefined}
       />
       <View className="gap-5 px-6 pb-10 pt-4 md:pt-0">
+        <ListSearchField
+          placeholder="액션 검색"
+          value={state.query}
+          onChange={state.setQuery}
+        />
         <TodoFilterRow
           counts={state.counts}
           coverMode="content"
@@ -390,6 +464,7 @@ function WideTodosScreen() {
         />
         <TodosListBody
           List={WideTodoGrid}
+          searchActive={Boolean(state.query.trim())}
           isLoadError={state.isLoadError}
           isLoading={state.isLoading}
           isRetrying={state.isRetrying}
@@ -400,6 +475,12 @@ function WideTodosScreen() {
           onRetry={state.handleRetry}
           onToggle={handleToggle}
         />
+        {state.isFetchNextPageError ? (
+          <LoadErrorState
+            title="액션 검색 결과를 불러오지 못했어요"
+            onRetry={() => void state.fetchNextPage()}
+          />
+        ) : null}
       </View>
     </ScrollView>
   );
@@ -423,6 +504,17 @@ function MobileTodosScreen() {
       className="flex-1"
       contentInsetAdjustmentBehavior="automatic"
       showsVerticalScrollIndicator={false}
+      onScroll={(event) => {
+        state.scrollViewProps.onScroll?.(event);
+        const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+        if (
+          contentOffset.y + layoutMeasurement.height >= contentSize.height - 100 &&
+          state.hasNextPage &&
+          !state.isFetchingNextPage &&
+          !state.isFetchNextPageError
+        )
+          void state.fetchNextPage();
+      }}
       refreshControl={
         <RefreshControl
           refreshing={state.isRefreshing}
@@ -442,6 +534,7 @@ function MobileTodosScreen() {
         />
         <TodosListBody
           List={MobileTodoList}
+          searchActive={Boolean(state.query.trim())}
           isLoadError={state.isLoadError}
           isLoading={state.isLoading}
           isRetrying={state.isRetrying}
@@ -452,6 +545,12 @@ function MobileTodosScreen() {
           onRetry={state.handleRetry}
           onToggle={handleToggle}
         />
+        {state.isFetchNextPageError ? (
+          <LoadErrorState
+            title="액션 검색 결과를 불러오지 못했어요"
+            onRetry={() => void state.fetchNextPage()}
+          />
+        ) : null}
       </View>
     </ScrollView>
   );

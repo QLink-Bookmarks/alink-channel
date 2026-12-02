@@ -51,7 +51,17 @@ jest.mock("../../queries", () => ({
     list: (params: unknown) => ["todos", "list", params],
     counts: () => ["todos", "list", "counts"],
   },
-  useTodosQuery: (params: GetTodosParams) => mockUseTodosQuery(params),
+  useTodoPagesQuery: (params: GetTodosParams) => {
+    const query = mockUseTodosQuery(params);
+    return {
+      ...query,
+      data: query.data ? { pages: [query.data] } : undefined,
+      fetchNextPage: jest.fn(),
+      hasNextPage: false,
+      isFetchingNextPage: false,
+      isFetchNextPageError: false,
+    };
+  },
   useTodoCountsQuery: () => mockCountsQuery,
 }));
 

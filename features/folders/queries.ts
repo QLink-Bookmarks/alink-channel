@@ -24,7 +24,7 @@ const COMMON_CURSOR_MALFORMED_CODE = "COM_400_0004";
 const FOLDER_LIST_SORT = { orderKey: "created_at", order: "desc" } as const;
 
 type FolderListParams = Pick<GetFoldersParams, "orderKey" | "order" | "query">;
-type FolderPagesParams = typeof FOLDER_LIST_SORT & { size: number };
+type FolderPagesParams = typeof FOLDER_LIST_SORT & { size: number; query?: string };
 type TimestampedFolderPage = FolderScrollResponse & { fetchedAt: number };
 
 const folderQueryKeys = {
@@ -94,8 +94,9 @@ function isCursorMalformedError(error: unknown) {
   return code === COMMON_CURSOR_MALFORMED_CODE;
 }
 
-function useRestartingFolderPagesQuery(options?: { enabled?: boolean }) {
+function useRestartingFolderPagesQuery(options?: { enabled?: boolean; query?: string }) {
   const queryClient = useQueryClient();
+  const query = options?.query?.trim() || undefined;
   const pagesQuery = useInfiniteQuery({
     enabled: options?.enabled ?? true,
     getNextPageParam: (lastPage: TimestampedFolderPage, _allPages, lastPageParam) => {
@@ -106,12 +107,17 @@ function useRestartingFolderPagesQuery(options?: { enabled?: boolean }) {
     queryFn: async ({ pageParam }) => {
       const response = await getFolders({
         ...FOLDER_LIST_SORT,
+        query,
         cursor: pageParam,
         size: FOLDER_PAGE_SIZE,
       });
       return { ...response.data, fetchedAt: Date.now() };
     },
-    queryKey: folderQueryKeys.infinite({ ...FOLDER_LIST_SORT, size: FOLDER_PAGE_SIZE }),
+    queryKey: folderQueryKeys.infinite({
+      ...FOLDER_LIST_SORT,
+      size: FOLDER_PAGE_SIZE,
+      ...(query ? { query } : {}),
+    }),
   });
   const { refetch, dataUpdatedAt } = pagesQuery;
   const isCursorMalformed =
@@ -132,7 +138,7 @@ function useRestartingFolderPagesQuery(options?: { enabled?: boolean }) {
   return { pagesQuery, isRestartPending };
 }
 
-function useFolderPagesQuery(options?: { enabled?: boolean }) {
+function useFolderPagesQuery(options?: { enabled?: boolean; query?: string }) {
   const { pagesQuery, isRestartPending } = useRestartingFolderPagesQuery(options);
   return isRestartPending
     ? { ...pagesQuery, isError: false, isFetchNextPageError: false }

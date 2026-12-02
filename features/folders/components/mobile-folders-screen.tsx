@@ -5,6 +5,7 @@ import { Fab } from "@/components/layout/fab";
 import { Emoji } from "@/components/ui/emoji";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
+import { useListSearch } from "@/features/navigation/hooks/use-list-search";
 import { useShellActions } from "@/features/navigation/hooks/use-shell-actions";
 import { useCreateFolderSheet } from "@/stores/create-folder-sheet";
 import {
@@ -17,6 +18,7 @@ import { useUncategorizedCount } from "../hooks/use-uncategorized-count";
 import { UNCATEGORIZED_FOLDER_ID } from "../lib/folder-pages";
 import type { Folder } from "../types";
 import { CreateFolderDialog, type CreatedFolder } from "./create-folder-dialog";
+import { FolderSearchResults } from "./folder-search-results";
 import { FolderSections } from "./folder-sections";
 
 import { type Href, useRouter } from "expo-router";
@@ -70,6 +72,7 @@ function MobileFolderRow({
 }
 
 function MobileFoldersScreen() {
+  const { folderQuery } = useListSearch();
   const router = useRouter();
   const shellActions = useShellActions();
   const uncategorizedCount = useUncategorizedCount();
@@ -122,15 +125,22 @@ function MobileFoldersScreen() {
   return (
     <View className="relative z-0 flex-1 bg-background">
       {/* 루트 ScrollView 예외: 두 제목줄을 스크롤 밖에 고정하고 섹션마다 위치를 기억하려고, 열린 섹션의 FlatList가 스크롤을 맡는다(#10 5번 설계). */}
-      <FolderSections
-        availableHeight="container"
-        className="flex-1"
-        listKey={listKey}
-        size="large"
-        surface="mobileTab"
-        renderRow={renderRow}
-        onAddPress={handleAddPress}
-      />
+      {folderQuery.trim() ? (
+        <FolderSearchResults
+          query={folderQuery}
+          renderRow={renderRow}
+        />
+      ) : (
+        <FolderSections
+          availableHeight="container"
+          className="flex-1"
+          listKey={listKey}
+          size="large"
+          surface="mobileTab"
+          renderRow={renderRow}
+          onAddPress={handleAddPress}
+        />
+      )}
       <View className="h-[72px] shrink-0 flex-row border-t border-border bg-background">
         <Pressable
           accessibilityLabel={
