@@ -407,6 +407,28 @@ test("와이드 액션 검색 뒤 모바일에서도 검색어를 볼 수 있다
   await expect(page.getByPlaceholder("액션 검색")).toHaveValue("발표");
 });
 
+test("와이드 액션 검색에서 연속 입력해도 입력 인스턴스와 포커스가 유지된다", async ({ page }) => {
+  test.skip(!isWideProject());
+  await mockApi(page);
+  await page.goto("/todos");
+  const input = page.getByPlaceholder("액션 검색");
+  await input.focus();
+  const original = await input.elementHandle();
+  await input.pressSequentially("travel");
+  await expect(input).toHaveValue("travel");
+  await expect(input).toBeFocused();
+  expect(await original?.evaluate((element) => element.isConnected)).toBe(true);
+  await input.fill("");
+  await input.dispatchEvent("compositionstart", { data: "ㅎ" });
+  await input.fill("여");
+  await input.dispatchEvent("compositionupdate", { data: "여" });
+  await input.fill("여행");
+  await input.dispatchEvent("compositionend", { data: "여행" });
+  await expect(input).toHaveValue("여행");
+  await expect(input).toBeFocused();
+  expect(await original?.evaluate((element) => element.isConnected)).toBe(true);
+});
+
 test("열린 모바일 검색의 진입 버튼은 탭 순서에서 빠진다", async ({ page }) => {
   test.skip(isWideProject());
   await mockApi(page);
