@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Pressable, type TextInput, View } from "react-native";
+import { type LayoutChangeEvent, Pressable, type TextInput, View } from "react-native";
 
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
@@ -15,6 +15,7 @@ function ListSearchField({
   inputRef,
   onClose,
   hideIcon = false,
+  onIconLayout,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -22,6 +23,7 @@ function ListSearchField({
   inputRef?: React.Ref<TextInput>;
   onClose?: () => void;
   hideIcon?: boolean;
+  onIconLayout?: (event: LayoutChangeEvent) => void;
 }) {
   return (
     <TopbarSearchField
@@ -29,6 +31,7 @@ function ListSearchField({
       onChange={onChange}
       placeholder={placeholder}
       inputRef={inputRef}
+      onLeftSlotLayout={onIconLayout}
       leftSlot={
         <Icon
           as={Search}

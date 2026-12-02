@@ -2,10 +2,11 @@ import * as React from "react";
 import {
   AccessibilityInfo,
   Animated,
+  type LayoutChangeEvent,
+  type LayoutRectangle,
   Platform,
   type TextInput,
   View,
-  useWindowDimensions,
 } from "react-native";
 
 import { RouteErrorBoundary } from "@/components/error/route-error-boundary";
@@ -79,18 +80,25 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
   const [searchMoving, setSearchMoving] = React.useState(false);
   const [reduceMotion, setReduceMotion] = React.useState(false);
   const searchProgress = React.useRef(new Animated.Value(searchOpen ? 1 : 0)).current;
-  const searchRowProgress = React.useRef(new Animated.Value(searchOpen ? 1 : 0)).current;
-  const { width: windowWidth } = useWindowDimensions();
   const searchInputRef = React.useRef<TextInput>(null);
   const searchButtonRef = React.useRef<View>(null);
+  const searchRowRef = React.useRef<View>(null);
+  const fieldLayoutRef = React.useRef<LayoutRectangle | null>(null);
+  const iconLayoutRef = React.useRef<LayoutRectangle | null>(null);
+  const originRef = React.useRef<{ x: number; y: number } | null>(null);
+  const pendingOpenRef = React.useRef(false);
+  const [motionGeometry, setMotionGeometry] = React.useState({ x: 0, y: 0, width: 0 });
+  const geometryRef = React.useRef(motionGeometry);
+  const searchOpenRef = React.useRef(searchOpen);
+  searchOpenRef.current = searchOpen;
+  const [startMotion, setStartMotion] = React.useState(false);
   React.useLayoutEffect(() => {
     const current = useListSearch.getState();
     const open =
       routeState.pathname === "/folders" ? current.folderSearchOpen : current.todoSearchOpen;
     searchProgress.setValue(open ? 1 : 0);
-    searchRowProgress.setValue(open ? 1 : 0);
     setSearchMoving(false);
-  }, [routeState.pathname, routeState.isWideView, searchProgress, searchRowProgress]);
+  }, [routeState.pathname, routeState.isWideView, searchProgress]);
   React.useEffect(() => {
     void AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion);
     const subscription = AccessibilityInfo.addEventListener("reduceMotionChanged", setReduceMotion);
@@ -101,41 +109,82 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
     const frame = requestAnimationFrame(() => searchInputRef.current?.focus());
     return () => cancelAnimationFrame(frame);
   }, [searchMoving, searchOpen]);
-  const handleOpenListSearch = React.useCallback(() => {
-    setSearchOpen(true);
-    setSearchMoving(true);
-    Animated.parallel([
-      Animated.timing(searchProgress, {
-        toValue: 1,
-        duration: reduceMotion ? 0 : 240,
-        useNativeDriver: true,
-      }),
-      Animated.timing(searchRowProgress, {
-        toValue: 1,
-        duration: reduceMotion ? 0 : 240,
-        useNativeDriver: false,
-      }),
-    ]).start(({ finished }) => {
+  React.useEffect(() => {
+    if (!startMotion) return;
+    setStartMotion(false);
+    Animated.timing(searchProgress, {
+      toValue: 1,
+      duration: reduceMotion ? 0 : 240,
+      useNativeDriver: false,
+    }).start(({ finished }) => {
       if (finished) {
         setSearchMoving(false);
       }
     });
-  }, [reduceMotion, searchProgress, searchRowProgress, setSearchOpen]);
+  }, [reduceMotion, searchProgress, startMotion]);
+  const updateMotionGeometry = React.useCallback(() => {
+    const field = fieldLayoutRef.current;
+    const icon = iconLayoutRef.current;
+    const row = searchRowRef.current;
+    const button = searchButtonRef.current;
+    if (!field || !icon || !row || !button) return;
+    row.measureInWindow((rowX, rowY) => {
+      const applyOrigin = (origin: { x: number; y: number }) => {
+        const geometry = {
+          x: rowX + field.x + icon.x + icon.width / 2 - origin.x,
+          y: rowY + field.y + icon.y + icon.height / 2 - origin.y,
+          width: field.width,
+        };
+        geometryRef.current = geometry;
+        setMotionGeometry(geometry);
+        if (pendingOpenRef.current) {
+          pendingOpenRef.current = false;
+          setStartMotion(true);
+        }
+      };
+      if (pendingOpenRef.current && originRef.current) applyOrigin(originRef.current);
+      else
+        button.measureInWindow((x, y, width, height) => {
+          const previous = searchOpenRef.current ? geometryRef.current : { x: 0, y: 0 };
+          originRef.current = { x: x + width / 2 - previous.x, y: y + height / 2 - previous.y };
+          applyOrigin(originRef.current);
+        });
+    });
+  }, []);
+  const handleFieldLayout = React.useCallback(
+    (event: LayoutChangeEvent) => {
+      fieldLayoutRef.current = event.nativeEvent.layout;
+      updateMotionGeometry();
+    },
+    [updateMotionGeometry],
+  );
+  const handleIconLayout = React.useCallback(
+    (event: LayoutChangeEvent) => {
+      iconLayoutRef.current = event.nativeEvent.layout;
+      updateMotionGeometry();
+    },
+    [updateMotionGeometry],
+  );
+  const handleOpenListSearch = React.useCallback(() => {
+    const button = searchButtonRef.current;
+    if (!button) return;
+    button.measureInWindow((x, y, width, height) => {
+      originRef.current = { x: x + width / 2, y: y + height / 2 };
+      fieldLayoutRef.current = null;
+      iconLayoutRef.current = null;
+      pendingOpenRef.current = true;
+      setSearchMoving(true);
+      setSearchOpen(true);
+    });
+  }, [setSearchOpen]);
   const handleCloseListSearch = React.useCallback(() => {
     (routeState.pathname === "/folders" ? setFolderQuery : setTodoQuery)("");
     setSearchMoving(true);
-    Animated.parallel([
-      Animated.timing(searchProgress, {
-        toValue: 0,
-        duration: reduceMotion ? 0 : 200,
-        useNativeDriver: true,
-      }),
-      Animated.timing(searchRowProgress, {
-        toValue: 0,
-        duration: reduceMotion ? 0 : 200,
-        useNativeDriver: false,
-      }),
-    ]).start(({ finished }) => {
+    Animated.timing(searchProgress, {
+      toValue: 0,
+      duration: reduceMotion ? 0 : 200,
+      useNativeDriver: false,
+    }).start(({ finished }) => {
       if (finished) {
         setSearchMoving(false);
         setSearchOpen(false);
@@ -148,7 +197,6 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
     reduceMotion,
     routeState.pathname,
     searchProgress,
-    searchRowProgress,
     setFolderQuery,
     setTodoQuery,
     setSearchOpen,
@@ -610,13 +658,13 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
                       {
                         translateX: searchProgress.interpolate({
                           inputRange: [0, 0.55, 1],
-                          outputRange: [0, -windowWidth + 68, -windowWidth + 68],
+                          outputRange: [0, motionGeometry.x, motionGeometry.x],
                         }),
                       },
                       {
                         translateY: searchProgress.interpolate({
                           inputRange: [0, 0.55, 1],
-                          outputRange: [0, 56, 56],
+                          outputRange: [0, motionGeometry.y, motionGeometry.y],
                         }),
                       },
                     ],
@@ -642,9 +690,11 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
         )}
         {isMobileListSearch && searchOpen ? (
           <Animated.View
+            ref={searchRowRef}
+            testID="mobile-list-search-row"
             className="overflow-hidden px-4"
             style={{
-              height: searchRowProgress.interpolate({
+              height: searchProgress.interpolate({
                 inputRange: [0, 0.55, 1],
                 outputRange: [0, 0, 60],
               }),
@@ -653,7 +703,10 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
             }}
           >
             <Animated.View
+              onLayout={handleFieldLayout}
               style={{
+                height: 44,
+                flexShrink: 0,
                 opacity: searchProgress.interpolate({
                   inputRange: [0, 0.55, 1],
                   outputRange: [0, 0, 1],
@@ -662,7 +715,7 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
                   {
                     translateX: searchProgress.interpolate({
                       inputRange: [0, 0.55, 1],
-                      outputRange: [-(windowWidth - 32) * 0.45, -(windowWidth - 32) * 0.45, 0],
+                      outputRange: [-motionGeometry.width * 0.45, -motionGeometry.width * 0.45, 0],
                     }),
                   },
                   {
@@ -676,6 +729,7 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
             >
               <ListSearchField
                 hideIcon={searchMoving}
+                onIconLayout={handleIconLayout}
                 inputRef={searchInputRef}
                 placeholder={isFolderSearch ? "폴더 검색" : "액션 검색"}
                 value={isFolderSearch ? folderQuery : todoQuery}

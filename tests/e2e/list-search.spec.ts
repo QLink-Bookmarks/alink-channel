@@ -478,6 +478,7 @@ test("키보드로 폴더 검색 입력과 지우기, 결과에 순서대로 접
 
 test("다크 테마에서도 검색 필드와 선택한 액션 상태가 보인다", async ({ page }) => {
   await mockApi(page, {
+    links: [makeLink({ id: 1 })],
     handlers: {
       "GET /api/users/me/settings": async (route) =>
         route.fulfill({
@@ -505,6 +506,26 @@ test("다크 테마에서도 검색 필드와 선택한 액션 상태가 보인�
   await expect(
     page.getByRole("radiogroup", { name: "액션 상태" }).getByRole("radio", { name: /진행 중/ }),
   ).toBeChecked();
+  const checkBackground = async (placeholder: string) => {
+    const input = page.getByPlaceholder(placeholder);
+    await expect(input).toBeVisible();
+    const colors = await input.evaluate((input) => ({
+      input: getComputedStyle(input).backgroundColor,
+      field: getComputedStyle(input.parentElement!).backgroundColor,
+    }));
+    expect(colors.input).toBe("rgba(0, 0, 0, 0)");
+    expect(colors.field).not.toBe("rgba(0, 0, 0, 0)");
+    console.log(JSON.stringify({ placeholder, ...colors }));
+  };
+  await checkBackground("액션 검색");
+  await page.goto("/folders");
+  if (!isWideProject()) await page.getByRole("button", { name: "폴더 검색" }).click();
+  await checkBackground("폴더 검색");
+  await page.goto("/home");
+  if (isWideProject()) {
+    await checkBackground("웹 검색 또는 내 링크 검색…");
+  }
+  await checkBackground("링크 · 요약 · 태그 검색…");
 });
 
 test("이전에 여러 페이지를 본 액션 검색으로 돌아와도 첫 결과부터 보인다", async ({ page }) => {
@@ -742,7 +763,14 @@ for (const [path, label] of [
     await expect(button).toBeVisible();
     await page.evaluate((name) => {
       const state = window as typeof window & {
-        motionSamples: { x: number; y: number; inputWidth: number }[];
+        motionSamples: {
+          x: number;
+          y: number;
+          centerX: number;
+          centerY: number;
+          inputWidth: number;
+          rowHeight: number;
+        }[];
         motionDone: Promise<void>;
       };
       state.motionSamples = [];
@@ -755,8 +783,18 @@ for (const [path, label] of [
           const input = document
             .querySelector(`input[placeholder="${name}"]`)
             ?.getBoundingClientRect();
+          const row = document
+            .querySelector('[data-testid="mobile-list-search-row"]')
+            ?.getBoundingClientRect();
           if (icon)
-            state.motionSamples.push({ x: icon.x, y: icon.y, inputWidth: input?.width ?? 0 });
+            state.motionSamples.push({
+              x: icon.x,
+              y: icon.y,
+              centerX: icon.x + icon.width / 2,
+              centerY: icon.y + icon.height / 2,
+              inputWidth: input?.width ?? 0,
+              rowHeight: row?.height ?? 0,
+            });
           if (performance.now() - start < 900) requestAnimationFrame(sample);
           else resolve();
         };
@@ -767,7 +805,14 @@ for (const [path, label] of [
     await expect(page.getByPlaceholder(label)).toBeFocused();
     const samples = await page.evaluate(async () => {
       const state = window as typeof window & {
-        motionSamples: { x: number; y: number; inputWidth: number }[];
+        motionSamples: {
+          x: number;
+          y: number;
+          centerX: number;
+          centerY: number;
+          inputWidth: number;
+          rowHeight: number;
+        }[];
         motionDone: Promise<void>;
       };
       await state.motionDone;
@@ -781,6 +826,57 @@ for (const [path, label] of [
     expect(samples.some((sample) => sample.x < start.x - 10 && sample.x > final.x + 10)).toBe(true);
     expect(
       samples.some((sample) => sample.inputWidth > 5 && sample.inputWidth < final.inputWidth - 5),
+    ).toBe(true);
+    const slot = await page.getByPlaceholder(label).evaluate((input) => {
+      const rect = input.parentElement
+        ?.querySelector('[data-testid="topbar-search-left-slot"]')
+        ?.getBoundingClientRect();
+      if (!rect) throw new Error("search slot missing");
+      return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    });
+    expect(Math.abs(final.centerX - slot.x)).toBeLessThanOrEqual(2);
+    expect(Math.abs(final.centerY - slot.y)).toBeLessThanOrEqual(2);
+    expect(
+      samples.some((sample) => sample.rowHeight > 0 && sample.rowHeight < final.rowHeight),
+    ).toBe(true);
+    await page.evaluate((name) => {
+      const state = window as typeof window & {
+        closingSamples: { x: number; y: number; rowHeight: number }[];
+        closingDone: Promise<void>;
+      };
+      state.closingSamples = [];
+      state.closingDone = new Promise((resolve) => {
+        const start = performance.now();
+        const sample = () => {
+          const icon = document
+            .querySelector(`button[aria-label="${name}"]`)
+            ?.getBoundingClientRect();
+          const row = document
+            .querySelector('[data-testid="mobile-list-search-row"]')
+            ?.getBoundingClientRect();
+          if (icon)
+            state.closingSamples.push({ x: icon.x, y: icon.y, rowHeight: row?.height ?? 0 });
+          if (performance.now() - start < 700) requestAnimationFrame(sample);
+          else resolve();
+        };
+        requestAnimationFrame(sample);
+      });
+    }, label);
+    await page.getByRole("button", { name: "닫기" }).click();
+    await expect(button).toBeFocused();
+    const closing = await page.evaluate(async () => {
+      const state = window as typeof window & {
+        closingSamples: { x: number; y: number; rowHeight: number }[];
+        closingDone: Promise<void>;
+      };
+      await state.closingDone;
+      return state.closingSamples;
+    });
+    console.log(JSON.stringify({ label, closing }));
+    expect(Math.abs(closing[0].x - final.x)).toBeLessThanOrEqual(2);
+    expect(Math.abs(closing.at(-1)!.x - start.x)).toBeLessThanOrEqual(2);
+    expect(
+      closing.some((sample) => sample.rowHeight > 0 && sample.rowHeight < final.rowHeight),
     ).toBe(true);
   });
 }
