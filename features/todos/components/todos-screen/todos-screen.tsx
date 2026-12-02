@@ -9,7 +9,6 @@ import { LoadErrorState } from "@/components/ui/load-error-state";
 import { Text } from "@/components/ui/text";
 import { getLinkDetailQueryKey } from "@/features/links/queries";
 import type { LinkDetail } from "@/features/links/types";
-import { useListSearch } from "@/features/navigation/hooks/use-list-search";
 import { reportError } from "@/lib/error-reporting";
 import { useGridColumns } from "@/lib/hooks/use-grid-columns";
 import {
@@ -18,6 +17,7 @@ import {
   useRememberedState,
 } from "@/lib/hooks/use-list-scroll-memory";
 import { usePullToRefresh } from "@/lib/hooks/use-pull-to-refresh";
+import { useListSearch } from "@/stores/list-search";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { formatTodoSchedule } from "../../lib/todo-schedule-label";
