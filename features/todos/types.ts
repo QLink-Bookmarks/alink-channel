@@ -37,6 +37,7 @@ type TodoOrderKey = "reminder_at" | "created_at" | "completed_at";
 type TodoListSortParams = { orderKey?: TodoOrderKey; order?: SortDirection };
 
 type GetTodosParams = TodoListSortParams & {
+  query?: string;
   // Never sent with `isCompleted` / `reminderAt`.
   status?: "active" | "overdue" | "completed";
   cursor?: string;

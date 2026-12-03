@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Pressable, type TextInput, View } from "react-native";
+import { type LayoutChangeEvent, Pressable, type TextInput, View } from "react-native";
 
 import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
@@ -20,6 +20,7 @@ function TopbarSearchField({
   value,
   placeholder = "검색",
   leftSlot,
+  onLeftSlotLayout,
   rightSlot,
   action,
   readOnly,
@@ -32,6 +33,7 @@ function TopbarSearchField({
   value?: string;
   placeholder?: string;
   leftSlot?: React.ReactNode;
+  onLeftSlotLayout?: (event: LayoutChangeEvent) => void;
   rightSlot?: React.ReactNode;
   action?: TopbarSearchAction;
   readOnly?: boolean;
@@ -55,7 +57,15 @@ function TopbarSearchField({
       )}
       onPress={readOnly ? onPress : undefined}
     >
-      {leftSlot ? <View className="shrink-0">{leftSlot}</View> : null}
+      {leftSlot ? (
+        <View
+          className="shrink-0"
+          onLayout={onLeftSlotLayout}
+          testID="topbar-search-left-slot"
+        >
+          {leftSlot}
+        </View>
+      ) : null}
       <Input
         ref={inputRef}
         editable={!readOnly}
@@ -67,6 +77,7 @@ function TopbarSearchField({
           readOnly && "web:pointer-events-none",
         )}
         placeholder={placeholder}
+        accessibilityLabel={readOnly ? undefined : placeholder}
         value={value}
         onChangeText={onChange}
         onFocus={() => setIsFocused(true)}
