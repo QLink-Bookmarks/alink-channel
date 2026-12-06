@@ -9,6 +9,7 @@ type ShowToastInput = {
   description?: string;
   actionLabel?: string;
   onAction?: () => void | Promise<void>;
+  actionError?: { title: string; description?: string };
   sourceKey?: string;
 };
 

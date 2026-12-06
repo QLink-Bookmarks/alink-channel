@@ -353,9 +353,9 @@ function ToastStackItem({
     try {
       await item.onAction?.();
     } catch {
+      if (!item.actionError) return;
       useToastStore.getState().showToast({
-        title: "작업에 실패했어요.",
-        description: "잠시 후 다시 시도해주세요.",
+        ...item.actionError,
         variant: "error",
         sourceKey: item.sourceKey,
       });

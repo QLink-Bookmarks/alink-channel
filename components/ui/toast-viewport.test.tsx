@@ -2,7 +2,7 @@ import { AccessibilityInfo } from "react-native";
 import "react-native-gesture-handler/jestSetup";
 
 import { useToastStore } from "@/stores/toast-store";
-import { act, renderAsync, screen } from "@testing-library/react-native";
+import { act, fireEvent, renderAsync, screen } from "@testing-library/react-native";
 
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock factories must require */
 jest.mock("react-native-worklets", () => require("react-native-worklets/src/mock"));
@@ -12,14 +12,17 @@ jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, left: 0, right: 0, bottom: 0 }),
 }));
 
-test("iOS announces new success and info behind the action once and interrupts them for an error", async () => {
+let ToastViewport: typeof import("./toast-viewport").ToastViewport;
+
+beforeAll(() => {
   const previousPlatform = process.env.EXPO_OS;
   process.env.EXPO_OS = "ios";
-  const { ToastViewport } =
-    jest.requireActual<typeof import("./toast-viewport")>("./toast-viewport");
+  ({ ToastViewport } = jest.requireActual<typeof import("./toast-viewport")>("./toast-viewport"));
   if (previousPlatform === undefined) delete process.env.EXPO_OS;
   else process.env.EXPO_OS = previousPlatform;
+});
 
+test("iOS announces new success and info behind the action once and interrupts them for an error", async () => {
   const announce = jest
     .spyOn(AccessibilityInfo, "announceForAccessibilityWithOptions")
     .mockImplementation(() => {});
@@ -62,3 +65,42 @@ test("iOS announces new success and info behind the action once and interrupts t
     jest.restoreAllMocks();
   }
 });
+
+test.each([undefined, { title: "이동 실패", description: "폴더를 다시 선택해주세요." }])(
+  "uses only caller-supplied copy when a follow-up action fails (%j)",
+  async (actionError) => {
+    const { showToast, dismissAllToasts } = useToastStore.getState();
+    jest
+      .spyOn(AccessibilityInfo, "announceForAccessibilityWithOptions")
+      .mockImplementation(() => {});
+    jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(false);
+    jest.spyOn(AccessibilityInfo, "isScreenReaderEnabled").mockResolvedValue(false);
+
+    try {
+      await renderAsync(<ToastViewport />);
+      act(() => {
+        showToast({
+          title: "복사 완료",
+          sourceKey: "copy",
+          actionLabel: "이동",
+          onAction: jest.fn().mockRejectedValue(new Error("failed")),
+          actionError,
+        });
+      });
+      await act(async () => {
+        fireEvent.press(screen.getByRole("button", { name: "이동" }));
+      });
+
+      const { items } = useToastStore.getState();
+      if (actionError) {
+        expect(items).toHaveLength(1);
+        expect(items[0]).toMatchObject({ ...actionError, variant: "error", sourceKey: "copy" });
+      } else {
+        expect(items).toEqual([]);
+      }
+    } finally {
+      act(dismissAllToasts);
+      jest.restoreAllMocks();
+    }
+  },
+);
