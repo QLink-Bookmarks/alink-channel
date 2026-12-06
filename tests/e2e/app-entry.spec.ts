@@ -784,7 +784,7 @@ for (const provider of ["카카오로 계속하기", "네이버로 계속하기"
 
       await page.goto(currentCallback!);
       await expect(page).toHaveURL("/settings");
-      await expect(page.getByText("계정을 연결했어요.")).toBeVisible();
+      await expect(page.getByTestId("toast-card").getByText("계정을 연결했어요.")).toBeVisible();
       expect(connections().map(({ body }) => body)).toEqual([
         { provider: "KAKAO", token: "kakao-token", platform: "WEB" },
       ]);
@@ -844,14 +844,14 @@ for (const provider of ["카카오", "네이버"]) {
       await expect(page.getByLabel("계정 연결 추가")).toBeVisible();
       if (result === "인증 취소") {
         expect(connections()).toHaveLength(0);
-        await expect(page.getByText("연결에 실패했어요.")).toHaveCount(0);
+        await expect(page.getByTestId("toast-card").getByText("연결에 실패했어요.")).toHaveCount(0);
       }
     }
-    await expect(page.getByText("계정을 연결했어요.")).toBeVisible();
+    await expect(page.getByTestId("toast-card").getByText("계정을 연결했어요.")).toBeVisible();
     expect(connections()).toHaveLength(1);
     await page.reload();
     await expect(page).toHaveURL("/settings");
-    await expect(page.getByText("계정을 연결했어요.")).toHaveCount(0);
+    await expect(page.getByTestId("toast-card").getByText("계정을 연결했어요.")).toHaveCount(0);
     expect(connections()).toHaveLength(1);
   });
 }
@@ -885,7 +885,7 @@ for (const { session, expiredAtApi } of [
     });
     await providerReturn.click();
     await expect(page).toHaveURL("/login");
-    await expect(page.getByText("연결에 실패했어요.")).toHaveCount(0);
+    await expect(page.getByTestId("toast-card").getByText("연결에 실패했어요.")).toHaveCount(0);
     const connectionPath = "/api/auth/connection";
     const authRequests = () =>
       state.requests
@@ -899,13 +899,13 @@ for (const { session, expiredAtApi } of [
     await page.getByRole("link", { name: "인증 완료" }).click();
     await expect(page).toHaveURL("/settings");
     await expect(page.getByLabel("계정 연결 추가")).toBeVisible();
-    await expect(page.getByText("연결에 실패했어요.")).toBeVisible();
+    await expect(page.getByTestId("toast-card").getByText("연결에 실패했어요.")).toBeVisible();
     expect(kakaoExchanges).toHaveLength(expiredAtApi ? 1 : 0);
     expect(authRequests()).toEqual(expectedRequests);
 
     await page.reload();
     await expect(page.getByLabel("계정 연결 추가")).toBeVisible();
-    await expect(page.getByText("연결에 실패했어요.")).toHaveCount(0);
+    await expect(page.getByTestId("toast-card").getByText("연결에 실패했어요.")).toHaveCount(0);
   });
 }
 
@@ -979,7 +979,7 @@ for (const provider of ["Apple", "Google"]) {
     const connections = () => state.requests.filter(({ path }) => path === "/api/auth/connection");
     expect(connections()).toHaveLength(0);
     await button.click();
-    await expect(page.getByText("계정을 연결했어요.")).toBeVisible();
+    await expect(page.getByTestId("toast-card").getByText("계정을 연결했어요.")).toBeVisible();
     await expect(page).toHaveURL("/settings");
     expect(connections().map(({ body }) => body)).toEqual([
       {

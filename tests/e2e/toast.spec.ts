@@ -64,15 +64,31 @@ async function copyLink(page: Page) {
     () => page.getByRole("button", { name: "개인 폴더로 추가" }).click(),
     "추가",
   );
+  if (isWideProject()) {
+    await expect(page.getByRole("dialog", { name: "개인 폴더로 추가" })).toHaveCount(0);
+  }
   await expect(card(page, COPY)).toBeVisible();
 }
 
 async function failRefresh(page: Page) {
-  await page.route("**/api/links/1", (route) =>
-    route.fulfill({ status: 500, json: { success: false } }),
-  );
+  let attempts = 0;
+  let finishRefresh: () => void = () => {};
+  const lastResponse = new Promise<void>((resolve) => {
+    finishRefresh = resolve;
+  });
+  await page.route("**/api/links/1", async (route) => {
+    attempts += 1;
+    if (attempts === 4) await lastResponse;
+    return route.fulfill({ status: 500, json: { success: false } });
+  });
   await page.getByRole("button", { name: "새로고침", exact: true }).click();
-  await expect(card(page, ERROR)).toBeVisible();
+  try {
+    await expect.poll(() => attempts).toBeGreaterThanOrEqual(3);
+    await copyLink(page);
+  } finally {
+    finishRefresh();
+  }
+  await expect(card(page, ERROR)).toBeVisible({ timeout: 12_000 });
 }
 
 test("link copy keeps one action and restarts its timer, then moves on activation", async ({
@@ -87,6 +103,8 @@ test("link copy keeps one action and restarts its timer, then moves on activatio
   await expect(page.getByTestId("toast-card")).toHaveCount(1);
   const action = toast.getByRole("button", { name: "이동" });
   const close = toast.getByRole("button", { name: "닫기" });
+  await expect(action).toBeVisible();
+  await expect(close).toBeVisible();
   const actionBox = (await action.boundingBox())!;
   const closeBox = (await close.boundingBox())!;
   expect(
@@ -134,25 +152,28 @@ test("move displays success and an empty edit displays info with no save", async
   await expect(info.getByTestId("toast-time-remaining")).toHaveCSS("height", "3px");
   await info.getByRole("button", { name: "닫기" }).click();
   await expect(info).toHaveCount(0);
+  await expect(page.getByPlaceholder("링크 제목")).toBeVisible();
 });
 
 test("error interrupts an action, keyboard opens the pile, closing restores focus and action", async ({
   page,
 }) => {
   await setUp(page);
-  await copyLink(page);
+  await page.clock.setFixedTime(new Date());
   await failRefresh(page);
   const failure = card(page, ERROR);
   const previous = card(page, COPY);
   const closeFailure = failure.getByRole("button", { name: "닫기" });
   const closePrevious = previous.getByRole("button", { name: "닫기" });
+  await expect(page.getByTestId("toast-card")).toHaveCount(2, { timeout: 1500 });
   await expect(failure.getByText("잠시 후 다시 시도해주세요.")).toBeVisible();
   await expect(
     page.locator('[aria-live="assertive"]').getByText(/^새로고침에 실패했어요\./),
   ).toHaveCount(1);
   await expect(closePrevious).toHaveCount(0);
   const showAll = failure.getByRole("button", { name: "알림 2개 모두 보기" });
-  await page.keyboard.press("Tab");
+  await expect(showAll).toBeAttached({ timeout: 1500 });
+  await page.keyboard.press("Shift");
   await showAll.focus();
   await expect(closePrevious).toHaveCount(0);
   await showAll.press("Enter");
@@ -180,6 +201,22 @@ test("hover pauses progress and moving the mouse away resumes it", async ({ page
   await expect(toast).toHaveCount(0);
 });
 
+test("keyboard focus keeps the copy action available past its deadline", async ({ page }) => {
+  await setUp(page);
+  await copyLink(page);
+  const toast = card(page, COPY);
+  const action = toast.getByRole("button", { name: "이동" });
+  await page.keyboard.press("Shift");
+  await action.focus();
+  await expect(action).toBeFocused();
+  await page.clock.install();
+  await page.clock.runFor(6500);
+  await expect(action).toBeVisible();
+  await action.press("Enter");
+  await expect(toast).toHaveCount(0);
+  await expect(page).toHaveURL(isWideProject() ? /[?&]linkId=2/ : /\/links\/2/);
+});
+
 test("touch holds the timer, returns from a small drag, and dismisses on a side or downward drag", async ({
   page,
 }) => {
@@ -189,7 +226,7 @@ test("touch holds the timer, returns from a small drag, and dismisses on a side 
   const gesture = async (dx: number, dy: number, holdMs = 0) => {
     const bounds = (await card(page, COPY).boundingBox())!;
     const x = bounds.x + bounds.width / 2;
-    const y = bounds.y + 20;
+    const y = bounds.y + 9;
     await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
     if (holdMs) {
       await page.clock.runFor(holdMs);
@@ -206,11 +243,16 @@ test("touch holds the timer, returns from a small drag, and dismisses on a side 
 
   await copyLink(page);
   await page.clock.install();
+  await page.clock.runFor(250);
   await gesture(25, 0, 6500);
+  await page.clock.runFor(250);
   await expect(card(page, COPY)).toBeVisible();
   await gesture(140, 0);
+  await page.clock.runFor(250);
   await expect(card(page, COPY)).toHaveCount(0);
   await copyLink(page);
-  await gesture(0, 75);
+  await page.clock.runFor(250);
+  await gesture(0, 55);
+  await page.clock.runFor(250);
   await expect(card(page, COPY)).toHaveCount(0);
 });

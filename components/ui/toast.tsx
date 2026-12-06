@@ -96,12 +96,17 @@ function ToastProgress({
   const style = useAnimatedStyle(() => ({ transform: [{ scaleX: progress.get() }] }));
 
   return (
-    <Animated.View
-      className={cn("absolute inset-x-0 bottom-0 h-[3px] origin-left", className)}
+    <View
+      className="absolute inset-x-0 bottom-0 h-[3px]"
       pointerEvents="none"
-      style={style}
-      testID="toast-time-remaining"
-    />
+    >
+      <Animated.View
+        style={[{ height: "100%", transformOrigin: "left center" }, style]}
+        testID="toast-time-remaining"
+      >
+        <View className={cn("h-full", className)} />
+      </Animated.View>
+    </View>
   );
 }
 
@@ -143,12 +148,12 @@ function Toast({
   return (
     <View
       className={cn(
-        "relative w-full max-w-sm overflow-hidden rounded-[16px] border bg-card",
+        "relative w-full max-w-sm overflow-hidden rounded-[16px] border bg-card web:[touch-action:none]",
         behind ? colors.strip : colors.border,
         className,
       )}
       style={[style, behind && { height: behindHeight }]}
-      pointerEvents={behind ? "none" : "auto"}
+      pointerEvents="auto"
       {...props}
     >
       <View
@@ -203,12 +208,12 @@ function Toast({
                 className="text-md font-semibold leading-[22px] web:select-none web:break-keep"
                 numberOfLines={description ? 2 : 4}
                 accessibilityActions={
-                  !isWeb && expandLabel ? [{ name: "expand", label: expandLabel }] : undefined
+                  !isWeb && expandLabel ? [{ name: expandLabel, label: expandLabel }] : undefined
                 }
                 onAccessibilityAction={
                   onExpand
                     ? (event) => {
-                        if (event.nativeEvent.actionName === "expand") onExpand();
+                        if (event.nativeEvent.actionName === expandLabel) onExpand();
                       }
                     : undefined
                 }

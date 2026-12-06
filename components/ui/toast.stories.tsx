@@ -13,6 +13,7 @@ const meta = {
   args: {
     variant: "info",
     title: "제목을 입력해주세요.",
+    testID: "toast-card",
     onDismiss: () => {},
   },
   argTypes: {

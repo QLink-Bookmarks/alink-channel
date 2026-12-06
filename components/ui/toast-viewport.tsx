@@ -33,7 +33,8 @@ const isStorybookVite = typeof process !== "undefined" && process.env.STORYBOOK_
 const isWeb = isStorybookVite || process.env.EXPO_OS === "web";
 const isIOS = process.env.EXPO_OS === "ios";
 const GAP = 8;
-const SWIPE_DISTANCE = 64;
+const SIDE_SWIPE_DISTANCE = 64;
+const DOWN_SWIPE_DISTANCE = 36;
 const MOTION_MS = 200;
 const TAP_EXPANDED_MS = 4000;
 const MOTION = { duration: MOTION_MS, easing: Easing.out(Easing.cubic) };
@@ -41,6 +42,40 @@ const ENTER = FadeInDown.duration(MOTION_MS);
 const EXIT = FadeOutDown.duration(MOTION_MS);
 const ENTER_REDUCED = FadeIn.duration(MOTION_MS).reduceMotion(ReduceMotion.Never);
 const EXIT_REDUCED = FadeOut.duration(MOTION_MS).reduceMotion(ReduceMotion.Never);
+
+const webPortal =
+  process.env.EXPO_OS === "web" && !isStorybookVite
+    ? // eslint-disable-next-line @typescript-eslint/no-require-imports
+      (require("react-dom") as {
+        createPortal: (children: React.ReactNode, container: Element) => React.ReactPortal;
+      })
+    : null;
+
+function useToastDialog() {
+  const [dialog, setDialog] = React.useState<HTMLElement | null>(null);
+
+  React.useEffect(() => {
+    if (!webPortal) return;
+
+    const selectDialog = () => {
+      const openDialogs = document.querySelectorAll<HTMLElement>(
+        '[data-state="open"]:is([role="dialog"], [role="alertdialog"])',
+      );
+      setDialog(openDialogs[openDialogs.length - 1] ?? null);
+    };
+    const observer = new MutationObserver(selectDialog);
+    observer.observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["data-state"],
+    });
+    selectDialog();
+    return () => observer.disconnect();
+  }, []);
+
+  return dialog;
+}
 
 function useToastReducedMotion() {
   const [reduced, setReduced] = React.useState(
@@ -91,7 +126,16 @@ function ToastAnnouncements({ items, expanded }: { items: ToastItem[]; expanded:
     });
 
     if (isWeb || !isIOS) {
-      if (additions.length) setMessages(additions);
+      if (additions.length) {
+        setMessages(additions);
+      } else {
+        setMessages((current) => {
+          const present = current.filter(({ item }) =>
+            visible.some(({ sequence }) => sequence === item.sequence),
+          );
+          return present.length === current.length ? current : present;
+        });
+      }
     } else {
       for (const { item, text } of additions) {
         AccessibilityInfo.announceForAccessibilityWithOptions(text, {
@@ -127,6 +171,7 @@ type ToastStackItemProps = {
   offset: number;
   behindHeight?: number;
   reducedMotion: boolean;
+  swipeEnabled: boolean;
   expandLabel?: string;
   onToggle: () => void;
   onExpand: () => void;
@@ -141,6 +186,7 @@ function ToastStackItem({
   offset,
   behindHeight,
   reducedMotion,
+  swipeEnabled,
   expandLabel,
   onToggle,
   onExpand,
@@ -157,6 +203,7 @@ function ToastStackItem({
   const swipeOpacity = useSharedValue(1);
   const swipedAway = useSharedValue(false);
   const swipeAxis = useSharedValue<"x" | "y" | null>(null);
+  const touchStart = useSharedValue({ x: 0, y: 0 });
   const lastTouch = React.useRef(0);
 
   React.useEffect(() => {
@@ -187,7 +234,7 @@ function ToastStackItem({
   const gesture = React.useMemo(
     () =>
       Gesture.Pan()
-        .enabled(!behind)
+        .enabled(!behind && swipeEnabled)
         .minDistance(8)
         .maxPointers(1)
         .onTouchesDown((event, manager) => {
@@ -195,12 +242,16 @@ function ToastStackItem({
             manager.fail();
             return;
           }
+          const touch = event.changedTouches[0];
+          if (touch) touchStart.set({ x: touch.absoluteX, y: touch.absoluteY });
           scheduleOnRN(handleTouch, true);
         })
         .onUpdate((event) => {
           if (event.pointerType !== PointerType.TOUCH || swipedAway.get()) return;
 
-          const { translationX, translationY } = event;
+          const start = touchStart.get();
+          const translationX = event.absoluteX - start.x;
+          const translationY = event.absoluteY - start.y;
           if (!swipeAxis.get()) {
             if (Math.abs(translationX) >= Math.abs(translationY)) swipeAxis.set("x");
             else if (translationY > 0) swipeAxis.set("y");
@@ -217,14 +268,20 @@ function ToastStackItem({
           if (!success || event.pointerType !== PointerType.TOUCH) return;
 
           const axis = swipeAxis.get();
-          const distance = axis === "x" ? Math.abs(event.translationX) : event.translationY;
-          if (axis === null || distance < SWIPE_DISTANCE) return;
+          const start = touchStart.get();
+          const translationX = event.absoluteX - start.x;
+          const translationY = event.absoluteY - start.y;
+          const distance = axis === "x" ? Math.abs(translationX) : translationY;
+          if (
+            axis === null ||
+            distance < (axis === "x" ? SIDE_SWIPE_DISTANCE : DOWN_SWIPE_DISTANCE)
+          )
+            return;
 
           swipedAway.set(true);
           if (!reducedMotion && axis === "x")
-            swipeX.set(withTiming(Math.sign(event.translationX) * 384, MOTION));
-          if (!reducedMotion && axis === "y")
-            swipeY.set(withTiming(event.translationY + 100, MOTION));
+            swipeX.set(withTiming(Math.sign(translationX) * 384, MOTION));
+          if (!reducedMotion && axis === "y") swipeY.set(withTiming(translationY + 100, MOTION));
           swipeOpacity.set(
             withTiming(0, { ...MOTION, reduceMotion: ReduceMotion.Never }, (finished) => {
               if (finished) scheduleOnRN(handleSwipeDismiss);
@@ -245,11 +302,13 @@ function ToastStackItem({
       handleSwipeDismiss,
       handleTouch,
       reducedMotion,
+      swipeEnabled,
       swipeAxis,
       swipeOpacity,
       swipeX,
       swipeY,
       swipedAway,
+      touchStart,
     ],
   );
 
@@ -298,15 +357,13 @@ function ToastStackItem({
 
   return (
     <Animated.View
-      className="absolute inset-x-0 bottom-0"
       entering={reducedMotion ? ENTER_REDUCED : ENTER}
       exiting={reducedMotion ? EXIT_REDUCED : EXIT}
-      pointerEvents={behind ? "none" : "box-none"}
-      style={{ zIndex: 3 - index }}
+      pointerEvents="box-none"
+      style={{ position: "absolute", left: 0, right: 0, bottom: 0, zIndex: 3 - index }}
     >
       <Animated.View
-        className="w-full"
-        pointerEvents={behind ? "none" : "box-none"}
+        pointerEvents="box-none"
         style={position}
       >
         <GestureDetector
@@ -315,8 +372,7 @@ function ToastStackItem({
           userSelect="none"
         >
           <Animated.View
-            className="w-full"
-            pointerEvents={behind ? "none" : "box-none"}
+            pointerEvents="box-none"
             style={drag}
           >
             <Toast
@@ -352,6 +408,7 @@ function ToastViewport() {
   const items = useToastStore((state) => state.items);
   const interaction = useToastStore((state) => state.interaction);
   const setInteraction = useToastStore((state) => state.setInteraction);
+  const dialog = useToastDialog();
   const reducedMotion = useToastReducedMotion();
   const [tapExpanded, setTapExpanded] = React.useState(false);
   const [focusExpanded, setFocusExpanded] = React.useState(false);
@@ -493,7 +550,7 @@ function ToastViewport() {
       element.removeEventListener("focusin", handleFocusIn);
       element.removeEventListener("focusout", handleFocusOut);
     };
-  }, [isWideView, setInteraction]);
+  }, [dialog, isWideView, setInteraction]);
 
   React.useLayoutEffect(() => {
     const id = focusAfterDismiss.current;
@@ -576,6 +633,7 @@ function ToastViewport() {
         item={item}
         offset={offset}
         reducedMotion={reducedMotion}
+        swipeEnabled={!isIOS || !interaction.screenReader || !hasToastAction(item)}
         onCloseRef={handleCloseRef}
         onDismiss={handleDismiss}
         onExpand={() => {
@@ -588,18 +646,16 @@ function ToastViewport() {
     );
   });
 
-  return (
+  const viewport = (
     <View
       className={cn(
         "absolute inset-0 z-toast justify-end",
+        dialog && "web:fixed",
         isWideView ? "items-end" : "items-center",
       )}
       pointerEvents="box-none"
+      onPointerDown={dialog ? (event) => event.stopPropagation() : undefined}
     >
-      <ToastAnnouncements
-        expanded={expanded}
-        items={items}
-      />
       {expanded ? (
         <Pressable
           accessible={false}
@@ -624,6 +680,16 @@ function ToastViewport() {
         </View>
       </View>
     </View>
+  );
+
+  return (
+    <>
+      <ToastAnnouncements
+        expanded={expanded}
+        items={items}
+      />
+      {dialog && webPortal ? webPortal.createPortal(viewport, dialog) : viewport}
+    </>
   );
 }
 

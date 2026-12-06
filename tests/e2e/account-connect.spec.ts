@@ -138,7 +138,7 @@ test.describe("계정 연결 시트", () => {
 
     await page.getByText("Google로 계속하기").click();
 
-    await expectOnTop(page.getByText("계정을 연결했어요."));
+    await expectOnTop(page.getByTestId("toast-card").getByText("계정을 연결했어요."));
     await expect(page.getByText("계정 연결", { exact: true })).toHaveCount(0);
     await expect(page.getByLabel("GOOGLE 연결됨")).toBeVisible();
     expect(connectionRequests(state).map((request) => request.body)).toEqual([
@@ -156,7 +156,7 @@ test.describe("계정 연결 시트", () => {
 
       await page.getByText("Google로 계속하기").click();
 
-      await expectOnTop(page.getByText(title));
+      await expectOnTop(page.getByTestId("toast-card").getByText(title));
       await expect(page.getByText("계정 연결", { exact: true })).toHaveCount(0);
       await expect(page.getByLabel("GOOGLE 연결됨")).toHaveCount(0);
     });
@@ -168,8 +168,10 @@ test.describe("계정 연결 시트", () => {
 
     await page.getByText("Google로 계속하기").click();
 
-    await expectOnTop(page.getByText("연결에 실패했어요."));
-    await expect(page.getByText("잠시 후 다시 시도해주세요.")).toBeVisible();
+    await expectOnTop(page.getByTestId("toast-card").getByText("연결에 실패했어요."));
+    await expect(
+      page.getByTestId("toast-card").getByText("잠시 후 다시 시도해주세요."),
+    ).toBeVisible();
     await expect(page.getByText("계정 연결", { exact: true })).toHaveCount(0);
     await expect(page.getByLabel("GOOGLE 연결됨")).toHaveCount(0);
   });
@@ -185,8 +187,8 @@ test.describe("계정 연결 시트", () => {
     await expect.poll(popupRequests).toBe(1);
 
     await expect(page.getByText("계정 연결", { exact: true })).toBeVisible();
-    await expect(page.getByText("연결에 실패했어요.")).toHaveCount(0);
-    await expect(page.getByText("계정을 연결했어요.")).toHaveCount(0);
+    await expect(page.getByTestId("toast-card").getByText("연결에 실패했어요.")).toHaveCount(0);
+    await expect(page.getByTestId("toast-card").getByText("계정을 연결했어요.")).toHaveCount(0);
     await google.click();
     await expect.poll(popupRequests).toBe(2);
     expect(connectionRequests(state)).toHaveLength(0);
@@ -221,7 +223,7 @@ test.describe("카카오·네이버 연결 리다이렉트 복귀", () => {
     await returnFrom(page, `/auth/callback?code=e2e-code&state=${encodeURIComponent(KAKAO_STATE)}`);
 
     await expect(page).toHaveURL("/settings");
-    await expectOnTop(page.getByText("연결에 실패했어요."));
+    await expectOnTop(page.getByTestId("toast-card").getByText("연결에 실패했어요."));
     expect(connectionRequests(state).map((request) => request.body)).toEqual([
       { provider: "KAKAO", token: "kakao-web-token", platform: "WEB" },
     ]);
@@ -237,7 +239,7 @@ test.describe("카카오·네이버 연결 리다이렉트 복귀", () => {
     );
 
     await expect(page).toHaveURL("/settings");
-    await expectOnTop(page.getByText("연결에 실패했어요."));
+    await expectOnTop(page.getByTestId("toast-card").getByText("연결에 실패했어요."));
     expect(connectionRequests(state).map((request) => request.body)).toEqual([
       { provider: "NAVER", token: "naver-web-token", platform: "WEB" },
     ]);
@@ -257,12 +259,12 @@ test.describe("카카오·네이버 연결 리다이렉트 복귀", () => {
       );
       await expect(page).toHaveURL("/settings");
       await expect(page.getByText("인증 정보를 확인 중입니다…")).toBeVisible();
-      await expect(page.getByText("계정을 연결했어요.")).toHaveCount(0);
+      await expect(page.getByTestId("toast-card").getByText("계정을 연결했어요.")).toHaveCount(0);
     } finally {
       releaseProfile();
     }
 
     await expect(page.getByLabel("계정 연결 추가")).toBeVisible();
-    await expectOnTop(page.getByText("계정을 연결했어요."));
+    await expectOnTop(page.getByTestId("toast-card").getByText("계정을 연결했어요."));
   });
 });
