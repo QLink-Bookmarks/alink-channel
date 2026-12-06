@@ -692,7 +692,7 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
           <Animated.View
             ref={searchRowRef}
             testID="mobile-list-search-row"
-            className="overflow-hidden px-4"
+            className="overflow-hidden"
             style={{
               height: searchProgress.interpolate({
                 inputRange: [0, 0.55, 1],
@@ -700,6 +700,7 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
               }),
               paddingTop: 8,
               paddingBottom: 8,
+              paddingHorizontal: 16,
             }}
           >
             <Animated.View

@@ -642,6 +642,7 @@ function ProfileEditOverlay({
       open={open}
       fitContent
       maxDynamicContentSize={560}
+      keyboardShouldPersistTaps="handled"
       onOpenChange={onOpenChange}
     >
       <Text className="text-lg font-semibold text-foreground">프로필 수정</Text>

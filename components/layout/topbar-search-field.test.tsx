@@ -85,9 +85,38 @@ it("읽기 전용 상단 검색은 기존 입력 비활성 동작을 유지한�
   render(
     <TopbarSearchField
       placeholder="링크 검색"
+      value="검색어"
       readOnly
       onPress={() => {}}
+      onChange={() => {}}
     />,
   );
   expect(screen.getByPlaceholderText("링크 검색").props.editable).toBe(false);
+  expect(screen.queryByRole("button", { name: "검색어 지우기" })).toBeNull();
+});
+
+it("공백도 지우고 외부 참조와 같은 입력에 포커스를 돌려준다", () => {
+  const inputRef = React.createRef<import("react-native").TextInput>();
+  const onChange = jest.fn();
+  function Example() {
+    const [value, setValue] = React.useState(" ");
+    return (
+      <TopbarSearchField
+        inputRef={inputRef}
+        value={value}
+        onChange={(text) => {
+          onChange(text);
+          setValue(text);
+        }}
+      />
+    );
+  }
+
+  render(<Example />);
+  const focus = jest.spyOn(inputRef.current!, "focus");
+  fireEvent.press(screen.getByRole("button", { name: "검색어 지우기" }));
+  expect(onChange).toHaveBeenCalledWith("");
+  expect(focus).toHaveBeenCalledTimes(1);
+  expect(screen.getByLabelText("검색").props.value).toBe("");
+  expect(screen.queryByRole("button", { name: "검색어 지우기" })).toBeNull();
 });
