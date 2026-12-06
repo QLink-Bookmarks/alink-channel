@@ -254,7 +254,6 @@ function ProfileSection({
         title: "로그아웃 되었어요",
         variant: "success",
         sourceKey: "settings-logout",
-        dismissible: true,
       });
     }
   }, [
@@ -421,11 +420,9 @@ function ProfileEditOverlay({
       } catch {
         showToast({
           description: "이미지 업로드에 실패했어요. 잠시 후 다시 시도해주세요.",
-          dismissible: true,
-          durationMs: 3000,
           sourceKey: "settings-profile-avatar",
           title: "업로드 실패",
-          variant: "warning",
+          variant: "error",
         });
       }
     },
@@ -476,8 +473,6 @@ function ProfileEditOverlay({
       onSaved(response.data?.avatarEmoji ?? draftAvatarEmoji);
       showToast({
         description: "프로필 정보가 업데이트되었어요.",
-        dismissible: true,
-        durationMs: 3000,
         sourceKey: "settings-profile",
         title: "수정 완료",
         variant: "success",
@@ -485,11 +480,9 @@ function ProfileEditOverlay({
     } catch {
       showToast({
         description: "프로필 수정에 실패했어요. 잠시 후 다시 시도해주세요.",
-        dismissible: true,
-        durationMs: 3000,
         sourceKey: "settings-profile",
         title: "수정 실패",
-        variant: "warning",
+        variant: "error",
       });
     }
   }, [
@@ -809,7 +802,6 @@ function AppInfoSection({ mode }: { mode: SettingsScreenMode }) {
         title: "회원 탈퇴가 완료됐어요",
         variant: "success",
         sourceKey: "settings-withdraw",
-        dismissible: true,
       });
     } catch (error) {
       reportError(error, { area: "settings:withdraw" });
@@ -818,7 +810,6 @@ function AppInfoSection({ mode }: { mode: SettingsScreenMode }) {
         description: "잠시 후 다시 시도해주세요.",
         variant: "error",
         sourceKey: "settings-withdraw",
-        dismissible: true,
       });
     }
   }, [

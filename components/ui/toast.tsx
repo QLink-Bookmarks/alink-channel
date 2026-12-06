@@ -1,129 +1,270 @@
-import { Pressable, View } from "react-native";
+import * as React from "react";
+import { type GestureResponderEvent, type LayoutChangeEvent, Pressable, View } from "react-native";
+import Animated, {
+  Easing,
+  ReduceMotion,
+  cancelAnimation,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 
-import { Button } from "@/components/ui/button";
-import { LinearGradient } from "@/components/ui/linear-gradient";
-import { Progress } from "@/components/ui/progress";
+import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
 import { cn } from "@/lib/utils";
+import type { ToastVariant } from "@/stores/toast-store";
 
-function Toast({
-  className,
-  variant = "default",
-  title,
-  description,
-  dismissible = true,
-  showProgress = false,
-  progressValue = 100,
-  actionLabel,
-  onAction,
-  onDismiss,
-  ...props
-}: React.ComponentProps<typeof View> & {
-  variant?: "default" | "success" | "error" | "warning" | "gradient";
+import { CircleCheck, CircleX, Info, X } from "lucide-react-native/icons";
+
+const isStorybookVite = typeof process !== "undefined" && process.env.STORYBOOK_VITE === "true";
+const isWeb = isStorybookVite || process.env.EXPO_OS === "web";
+const tone = {
+  success: {
+    icon: CircleCheck,
+    tint: "bg-success/10",
+    border: "border-success/80 dark:border-success/[.65]",
+    strip: "border-success",
+    ink: "text-success",
+    bar: "bg-[hsl(var(--success-text))]",
+  },
+  error: {
+    icon: CircleX,
+    tint: "bg-destructive/10",
+    border: "border-destructive/80 dark:border-destructive/[.65]",
+    strip: "border-destructive",
+    ink: "text-destructive",
+    bar: "bg-[hsl(var(--destructive-text))]",
+  },
+  info: {
+    icon: Info,
+    tint: "bg-primary/10",
+    border: "border-primary/80 dark:border-primary/[.65]",
+    strip: "border-primary",
+    ink: "text-accent-foreground",
+    bar: "bg-accent-foreground",
+  },
+};
+
+type ToastPressable = React.ComponentRef<typeof Pressable>;
+type ToastProps = React.ComponentProps<typeof View> & {
+  variant?: ToastVariant;
   title: string;
   description?: string;
   dismissible?: boolean;
-  showProgress?: boolean;
-  progressValue?: number;
   actionLabel?: string;
   onAction?: () => void;
-  onDismiss?: () => void;
+  onDismiss?: (event: GestureResponderEvent) => void;
+  closeRef?: React.Ref<ToastPressable>;
+  onContentLayout?: (event: LayoutChangeEvent) => void;
+  onBodyPress?: (event: GestureResponderEvent) => void;
+  onExpand?: () => void;
+  expandLabel?: string;
+  behindHeight?: number;
+  remainingMs?: number;
+  deadline?: number | null;
+  durationMs?: number;
+};
+
+function ToastProgress({
+  className,
+  remainingMs,
+  deadline,
+  durationMs,
+}: {
+  className: string;
+  remainingMs: number;
+  deadline: number | null;
+  durationMs: number;
 }) {
-  const isInverseVariant = variant === "default" || variant === "gradient";
-  const solidTextClassName =
-    variant === "success"
-      ? "text-success-foreground"
-      : variant === "error"
-        ? "text-destructive-foreground"
-        : variant === "warning"
-          ? "text-warning-foreground"
-          : "text-background";
-  const titleClassName = solidTextClassName;
-  const descriptionClassName = isInverseVariant ? "text-background/80" : solidTextClassName;
-  const dismissClassName = isInverseVariant ? "text-background/80" : solidTextClassName;
-  const actionBorderClassName =
-    variant === "success"
-      ? "border-success-foreground/40"
-      : variant === "error"
-        ? "border-destructive-foreground/40"
-        : variant === "warning"
-          ? "border-warning-foreground/40"
-          : "border-white/60";
+  const progress = useSharedValue(1);
+
+  React.useEffect(() => {
+    const timeLeft = deadline === null ? remainingMs : Math.max(0, deadline - Date.now());
+    progress.set(Math.min(1, timeLeft / durationMs));
+    if (deadline !== null) {
+      progress.set(
+        withTiming(0, {
+          duration: timeLeft,
+          easing: Easing.linear,
+          reduceMotion: ReduceMotion.Never,
+        }),
+      );
+    }
+    return () => cancelAnimation(progress);
+  }, [deadline, durationMs, progress, remainingMs]);
+
+  const style = useAnimatedStyle(() => ({ transform: [{ scaleX: progress.get() }] }));
+
+  return (
+    <Animated.View
+      className={cn("absolute inset-x-0 bottom-0 h-[3px] origin-left", className)}
+      pointerEvents="none"
+      style={style}
+      testID="toast-time-remaining"
+    />
+  );
+}
+
+function Toast({
+  className,
+  variant = "info",
+  title,
+  description,
+  dismissible = true,
+  actionLabel,
+  onAction,
+  onDismiss,
+  closeRef,
+  onContentLayout,
+  onBodyPress,
+  onExpand,
+  expandLabel,
+  behindHeight,
+  remainingMs = 1,
+  deadline = null,
+  durationMs = 1,
+  style,
+  ...props
+}: ToastProps) {
+  const colors = tone[variant];
+  const behind = behindHeight !== undefined;
+  const action =
+    actionLabel && onAction ? (
+      <Pressable
+        accessibilityRole="button"
+        className="ml-auto min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md px-1.5 web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-ring"
+        tabIndex={behind ? -1 : undefined}
+        onPress={onAction}
+      >
+        <Text className="text-md font-bold underline web:select-none">{actionLabel}</Text>
+      </Pressable>
+    ) : null;
 
   return (
     <View
       className={cn(
-        "relative w-full max-w-sm overflow-hidden rounded-2xl border border-border bg-card shadow-qlink-lg",
-        variant === "error" && "border-destructive/30",
-        variant === "warning" && "border-warning/40",
+        "relative w-full max-w-sm overflow-hidden rounded-[16px] border bg-card",
+        behind ? colors.strip : colors.border,
         className,
       )}
+      style={[style, behind && { height: behindHeight }]}
+      pointerEvents={behind ? "none" : "auto"}
       {...props}
     >
-      {variant === "gradient" ? (
-        <LinearGradient
-          style={{
-            bottom: 0,
-            left: 0,
-            position: "absolute",
-            right: 0,
-            top: 0,
-          }}
-        />
-      ) : (
+      <View
+        className={cn("absolute inset-0", colors.tint)}
+        pointerEvents="none"
+      />
+      <View
+        aria-hidden={behind || undefined}
+        accessibilityElementsHidden={behind}
+        importantForAccessibility={behind ? "no-hide-descendants" : "auto"}
+        className={cn("shrink-0", behind && "opacity-0")}
+        pointerEvents={behind ? "none" : "box-none"}
+        onLayout={onContentLayout}
+      >
+        {onBodyPress && !behind ? (
+          <Pressable
+            accessible={false}
+            className="absolute inset-0"
+            tabIndex={-1}
+            onPress={onBodyPress}
+          />
+        ) : null}
         <View
           className={cn(
-            "absolute inset-0 bg-foreground",
-            variant === "success" && "bg-success",
-            variant === "error" && "bg-destructive",
-            variant === "warning" && "bg-warning",
+            "min-h-11 flex-row items-start gap-2.5 pl-3.5",
+            dismissible && onDismiss ? "pr-11" : "pr-3.5",
           )}
-        />
-      )}
-      {showProgress ? (
-        <Progress
-          className={cn(
-            "absolute left-0 right-0 top-0 h-1 rounded-none bg-black/10",
-            variant === "default" && "bg-background/15",
-          )}
-          indicatorClassName={cn("bg-primary", isInverseVariant && "bg-background/80")}
-          value={progressValue}
-        />
-      ) : null}
-      <View className="flex-row items-start justify-between gap-4 p-4">
-        <View className="flex-1 gap-1">
-          <Text className={cn("font-semibold", titleClassName)}>{title}</Text>
-          {description ? (
-            <Text className={cn("text-sm", descriptionClassName)}>{description}</Text>
-          ) : null}
-          {actionLabel && onAction ? (
-            <Button
+          pointerEvents="box-none"
+        >
+          <View
+            className="h-11 justify-center"
+            pointerEvents="none"
+          >
+            <Icon
+              as={colors.icon}
+              className={colors.ink}
+              size={19}
+            />
+          </View>
+          <View
+            className={cn("min-w-0 flex-1", !description && "flex-row flex-wrap items-center")}
+            pointerEvents="box-none"
+          >
+            <View
               className={cn(
-                "mt-2 h-8 min-h-0 self-start rounded-full px-3",
-                variant === "default"
-                  ? "border-background/40 bg-transparent dark:border-background/40 dark:bg-transparent"
-                  : cn(actionBorderClassName, "bg-transparent"),
+                "max-w-full shrink-0 justify-center",
+                description ? "gap-0.5 py-3" : "min-h-11 py-2.5",
               )}
-              size="xs"
-              variant="outline"
-              onPress={onAction}
+              pointerEvents="none"
             >
-              <Text className={cn("font-semibold", titleClassName)}>{actionLabel}</Text>
-            </Button>
-          ) : null}
+              <Text
+                className="text-md font-semibold leading-[22px] web:select-none web:break-keep"
+                numberOfLines={description ? 2 : 4}
+                accessibilityActions={
+                  !isWeb && expandLabel ? [{ name: "expand", label: expandLabel }] : undefined
+                }
+                onAccessibilityAction={
+                  onExpand
+                    ? (event) => {
+                        if (event.nativeEvent.actionName === "expand") onExpand();
+                      }
+                    : undefined
+                }
+              >
+                {title}
+              </Text>
+              {description ? (
+                <Text
+                  className="text-md leading-5 text-muted-foreground web:select-none web:break-keep"
+                  numberOfLines={3}
+                >
+                  {description}
+                </Text>
+              ) : null}
+            </View>
+            {action}
+          </View>
         </View>
         {dismissible && onDismiss ? (
           <Pressable
+            ref={closeRef}
             accessibilityRole="button"
-            className="rounded-md px-1"
+            accessibilityLabel="닫기"
+            tabIndex={behind ? -1 : undefined}
+            className="absolute right-0 top-0 size-11 items-center justify-center rounded-lg web:hover:bg-foreground/5 web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:-outline-offset-2 web:focus-visible:outline-ring"
             onPress={onDismiss}
           >
-            <Text className={cn("text-sm font-medium", dismissClassName)}>닫기</Text>
+            <Icon
+              as={X}
+              className="text-muted-foreground"
+              size={16}
+            />
+          </Pressable>
+        ) : null}
+        {isWeb && expandLabel && onExpand ? (
+          <Pressable
+            accessibilityRole="button"
+            className="sr-only web:focus-visible:not-sr-only web:focus-visible:absolute web:focus-visible:inset-x-2 web:focus-visible:bottom-1 web:focus-visible:z-10 web:focus-visible:rounded-md web:focus-visible:border-2 web:focus-visible:border-ring web:focus-visible:bg-card web:focus-visible:p-2"
+            testID="toast-expand"
+            onPress={onExpand}
+          >
+            <Text className="font-semibold">{expandLabel}</Text>
           </Pressable>
         ) : null}
       </View>
+      {!behind ? (
+        <ToastProgress
+          className={colors.bar}
+          deadline={deadline}
+          durationMs={durationMs}
+          remainingMs={remainingMs}
+        />
+      ) : null}
     </View>
   );
 }
 
 export { Toast };
+export type { ToastPressable };

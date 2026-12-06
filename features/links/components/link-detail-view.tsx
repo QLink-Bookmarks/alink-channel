@@ -223,7 +223,6 @@ function LinkDetailView({
   const copyLinkMutation = useCopyLinkMutation(detail.id);
   const patchLinkMutation = usePatchLinkMutation(detail.id);
   const showToast = useToastStore((state) => state.showToast);
-  const dismissToast = useToastStore((state) => state.dismissToast);
   const deleteLinkMutation = useDeleteLinkMutation(detail.id);
   const [isRefreshing, setIsRefreshing] = React.useState(false);
   const [hasRefreshFailed, setHasRefreshFailed] = React.useState(false);
@@ -349,8 +348,6 @@ function LinkDetailView({
       setHasRefreshFailed(true);
       showToast({
         description: "잠시 후 다시 시도해주세요.",
-        dismissible: true,
-        durationMs: 4000,
         sourceKey: "link-detail-refresh",
         title: "새로고침에 실패했어요.",
         variant: "error",
@@ -378,8 +375,6 @@ function LinkDetailView({
       }
 
       showToast({
-        dismissible: true,
-        durationMs: 4000,
         sourceKey: "link-detail-folder-move",
         title: selection.id == null ? "폴더에서 꺼냈어요." : `'${selection.label}'(으)로 옮겼어요.`,
         variant: "success",
@@ -424,8 +419,6 @@ function LinkDetailView({
       if (result === "copied") {
         showToast({
           description: "공유 문구가 복사됐어요. 원하는 곳에 붙여넣어 주세요.",
-          dismissible: true,
-          durationMs: 3000,
           sourceKey: "link-detail-share",
           title: "링크 복사 완료",
           variant: "success",
@@ -433,11 +426,9 @@ function LinkDetailView({
       } else if (result === "failed") {
         showToast({
           description: "공유에 실패했어요. 잠시 후 다시 시도해주세요.",
-          dismissible: true,
-          durationMs: 3000,
           sourceKey: "link-detail-share",
           title: "공유 실패",
-          variant: "warning",
+          variant: "error",
         });
       }
     } catch (error: unknown) {
@@ -485,8 +476,6 @@ function LinkDetailView({
       const nextLinkId = copiedLinkId;
       showToast({
         actionLabel: nextLinkId != null ? "이동" : undefined,
-        dismissible: true,
-        durationMs: 6000,
         onAction: nextLinkId != null ? () => navigateToLink(nextLinkId) : undefined,
         sourceKey: "link-detail-copy",
         title: "링크가 복사됐어요.",
@@ -510,23 +499,13 @@ function LinkDetailView({
     setEditSheetOpen(true);
   }, [detail.summary, detail.title, setEditSheetOpen]);
 
-  const dismissLinkDetailToasts = React.useCallback(() => {
-    for (const item of useToastStore.getState().items) {
-      if (item.sourceKey?.startsWith("link-detail-")) {
-        dismissToast(item.id);
-      }
-    }
-  }, [dismissToast]);
-
   const handleOpenFolderMove = React.useCallback(() => {
-    dismissLinkDetailToasts();
     setIsFolderMoveOpen(true);
-  }, [dismissLinkDetailToasts]);
+  }, []);
 
   const handleOpenCopyFolder = React.useCallback(() => {
-    dismissLinkDetailToasts();
     setIsCopyFolderOpen(true);
-  }, [dismissLinkDetailToasts]);
+  }, []);
 
   const isEditDirty =
     titleDraft.trim() !== initialEditText.current.title ||
@@ -541,9 +520,7 @@ function LinkDetailView({
     if (!nextTitle) {
       showToast({
         title: "제목을 입력해주세요.",
-        variant: "warning",
-        dismissible: true,
-        durationMs: 3000,
+        variant: "info",
         sourceKey: "link-detail-edit",
       });
       return;
@@ -571,8 +548,6 @@ function LinkDetailView({
       showToast({
         title: "수정했어요.",
         variant: "success",
-        dismissible: true,
-        durationMs: 3000,
         sourceKey: "link-detail-edit",
       });
     } catch (error: unknown) {
@@ -582,8 +557,6 @@ function LinkDetailView({
         title: savingPrivacy ? "공개 설정을 저장하지 못했어요." : "수정에 실패했어요.",
         description: "잠시 후 다시 시도해주세요.",
         variant: "error",
-        dismissible: true,
-        durationMs: 3000,
         sourceKey: "link-detail-edit",
       });
     } finally {

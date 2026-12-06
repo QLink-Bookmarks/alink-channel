@@ -56,7 +56,7 @@ function UnavailableResourceRedirect({ kind, id }: { kind: "folders" | "links"; 
     redirectedResource.current = sourceKey;
     router.replace(authToken ? "/home" : isWeb ? "/" : "/login");
     useToastStore.getState().showToast({
-      variant: "warning",
+      variant: "info",
       title: kind === "folders" ? "폴더를 찾을 수 없어요" : "찾으시는 링크가 없어요",
       description: "삭제되었거나 접근 권한이 없어요.",
       sourceKey,
