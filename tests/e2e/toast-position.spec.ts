@@ -139,7 +139,9 @@ test("follows a reported mobile keyboard while keeping the focused input clear",
   await expectPosition(toast(page), 358, (await offsetFromTop(footer)) + 12);
 });
 
-test("a lower save button still submits while collapsing the expanded stack", async ({ page }) => {
+test("lower save and tab controls still work while collapsing the expanded stack", async ({
+  page,
+}) => {
   test.skip(isWideProject(), "하단 저장 버튼이 있는 웹 모바일 시트에서 실행한다.");
   await page.clock.setFixedTime(new Date());
   await mockApi(page, {
@@ -171,5 +173,14 @@ test("a lower save button still submits while collapsing the expanded stack", as
     title: "위치 검증",
     url: "https://example.com",
   });
+  await expect(toast(page).getByRole("button", { name: "닫기" })).toHaveCount(1);
+
+  await page.getByRole("button", { name: "닫기", exact: true }).first().click();
+  await page.getByRole("button", { name: "저장 안 함", exact: true }).click();
+  await expect(page.getByTestId("sheet-footer")).toHaveCount(0);
+  await front.tap();
+  await expect(toast(page).getByRole("button", { name: "닫기" })).toHaveCount(2);
+  await tabs(page).getByRole("button", { name: "폴더" }).tap();
+  await expect(page).toHaveURL(/\/folders$/);
   await expect(toast(page).getByRole("button", { name: "닫기" })).toHaveCount(1);
 });
