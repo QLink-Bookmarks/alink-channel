@@ -1,4 +1,4 @@
-import { type Page, expect, test } from "@playwright/test";
+import { type Locator, type Page, expect, test } from "@playwright/test";
 
 import { isWideProject } from "./support/helpers";
 import { buildDetailFixtures, openDetailAt } from "./support/link-detail-fixtures";
@@ -12,6 +12,20 @@ const detailId = 1;
 
 function card(page: Page, title: string) {
   return page.getByTestId("toast-card").filter({ hasText: title });
+}
+
+async function settleCard(toast: Locator) {
+  await expect
+    .poll(() =>
+      toast.evaluate((node) => {
+        for (let element: Element | null = node; element; element = element.parentElement) {
+          if (element.getAnimations().some((animation) => animation.playState === "running"))
+            return false;
+        }
+        return true;
+      }),
+    )
+    .toBe(true);
 }
 
 async function setUp(page: Page, { shared = true, nextId = 2 } = {}) {
@@ -91,20 +105,31 @@ async function failRefresh(page: Page) {
   await expect(card(page, ERROR)).toBeVisible({ timeout: 12_000 });
 }
 
-test("link copy keeps one action and restarts its timer, then moves on activation", async ({
+test("link copy offers one action, clears the old toast when the picker reopens, and moves on activation", async ({
   page,
 }) => {
   await setUp(page);
   await copyLink(page);
   const toast = card(page, COPY);
-  const existingId = await toast.getAttribute("id");
-  await copyLink(page);
-  await expect(toast).toHaveAttribute("id", existingId!);
+  const picker = page.getByRole("button", { name: "개인 폴더로 추가" });
+  await openFolderPicker(
+    page,
+    "개인 폴더로 추가",
+    async () => {
+      await picker.click();
+      await expect(toast).toHaveCount(0);
+    },
+    "추가",
+  );
+  if (isWideProject()) {
+    await expect(page.getByRole("dialog", { name: "개인 폴더로 추가" })).toHaveCount(0);
+  }
   await expect(page.getByTestId("toast-card")).toHaveCount(1);
   const action = toast.getByRole("button", { name: "이동" });
   const close = toast.getByRole("button", { name: "닫기" });
   await expect(action).toBeVisible();
   await expect(close).toBeVisible();
+  await settleCard(toast);
   const actionBox = (await action.boundingBox())!;
   const closeBox = (await close.boundingBox())!;
   expect(
@@ -116,6 +141,36 @@ test("link copy keeps one action and restarts its timer, then moves on activatio
   await action.click();
   await expect(toast).toHaveCount(0);
   await expect(page).toHaveURL(isWideProject() ? /[?&]linkId=2/ : /\/links\/2/);
+});
+
+test("a success behind an action is announced once without moving the action", async ({ page }) => {
+  await setUp(page);
+  await page.clock.setFixedTime(new Date());
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "share", { value: undefined });
+    Object.defineProperty(navigator.clipboard, "writeText", { value: async () => {} });
+  });
+  await copyLink(page);
+  const front = card(page, COPY);
+  const action = front.getByRole("button", { name: "이동" });
+  await expect(action).toBeVisible();
+  await settleCard(front);
+  const firstBox = await action.boundingBox();
+  await page.getByRole("button", { name: "공유", exact: true }).click();
+  await page.getByRole("button", { name: "원본 링크 공유" }).click();
+  const polite = page.locator('[aria-live="polite"]');
+  await expect(polite.getByText(/링크 복사 완료/)).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(card(page, "링크 복사 완료").getByRole("button", { name: "닫기" })).toHaveCount(0);
+  await expect(action).toBeVisible();
+  await settleCard(front);
+  const secondBox = await action.boundingBox();
+  expect(secondBox?.x).toBeCloseTo(firstBox!.x, 0);
+  expect(secondBox?.y).toBeCloseTo(firstBox!.y, 0);
+  await page.keyboard.press("Shift");
+  await action.focus();
+  await expect(card(page, "링크 복사 완료").getByRole("button", { name: "닫기" })).toBeVisible();
+  await expect(polite.getByText(/링크 복사 완료/)).toHaveCount(1);
 });
 
 test("copy without a destination keeps the success notification and reload clears it", async ({

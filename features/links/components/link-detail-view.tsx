@@ -223,6 +223,7 @@ function LinkDetailView({
   const copyLinkMutation = useCopyLinkMutation(detail.id);
   const patchLinkMutation = usePatchLinkMutation(detail.id);
   const showToast = useToastStore((state) => state.showToast);
+  const dismissToast = useToastStore((state) => state.dismissToast);
   const deleteLinkMutation = useDeleteLinkMutation(detail.id);
   const [isRefreshing, setIsRefreshing] = React.useState(false);
   const [hasRefreshFailed, setHasRefreshFailed] = React.useState(false);
@@ -499,13 +500,23 @@ function LinkDetailView({
     setEditSheetOpen(true);
   }, [detail.summary, detail.title, setEditSheetOpen]);
 
+  const dismissLinkDetailToasts = React.useCallback(() => {
+    for (const item of useToastStore.getState().items) {
+      if (item.sourceKey?.startsWith("link-detail-")) {
+        dismissToast(item.id);
+      }
+    }
+  }, [dismissToast]);
+
   const handleOpenFolderMove = React.useCallback(() => {
+    dismissLinkDetailToasts();
     setIsFolderMoveOpen(true);
-  }, []);
+  }, [dismissLinkDetailToasts]);
 
   const handleOpenCopyFolder = React.useCallback(() => {
+    dismissLinkDetailToasts();
     setIsCopyFolderOpen(true);
-  }, []);
+  }, [dismissLinkDetailToasts]);
 
   const isEditDirty =
     titleDraft.trim() !== initialEditText.current.title ||

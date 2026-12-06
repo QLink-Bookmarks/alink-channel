@@ -79,6 +79,21 @@ it("ages a hidden success and pauses a hidden info or error until it comes to th
   expect(getToastRemainingMs(hidden(info), Date.now())).toBe(4000);
 });
 
+it("gives the AI provider notice at least 1.5 seconds after a failure temporarily hides it", () => {
+  const notice = "AI 제공자가 필요해요";
+  store().showToast({ title: notice, variant: "info" });
+  advance(3750);
+  store().showToast({ title: "AI 정리 실패", variant: "error" });
+  advance(4999);
+  expect(titles()).toEqual(["AI 정리 실패", notice]);
+  advance(1);
+  expect(titles()).toEqual([notice]);
+  advance(1499);
+  expect(titles()).toEqual([notice]);
+  advance(1);
+  expect(titles()).toEqual([]);
+});
+
 it("pauses each card while expanded and preserves the remaining time on collapse", () => {
   const success = store().showToast({ title: "성공", variant: "success" });
   store().showToast({ title: "실패", variant: "error" });

@@ -58,10 +58,16 @@ function useToastDialog() {
     if (!webPortal) return;
 
     const selectDialog = () => {
-      const openDialogs = document.querySelectorAll<HTMLElement>(
-        '[data-state="open"]:is([role="dialog"], [role="alertdialog"])',
+      const openDialogs = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          '[data-state="open"]:is([role="dialog"], [role="alertdialog"])',
+        ),
       );
-      setDialog(openDialogs[openDialogs.length - 1] ?? null);
+      setDialog(
+        openDialogs
+          .reverse()
+          .find((node) => !node.closest("[data-radix-popper-content-wrapper]")) ?? null,
+      );
     };
     const observer = new MutationObserver(selectDialog);
     observer.observe(document.body, {
@@ -108,7 +114,7 @@ function useToastReducedMotion() {
   return reduced;
 }
 
-function ToastAnnouncements({ items, expanded }: { items: ToastItem[]; expanded: boolean }) {
+function ToastAnnouncements({ items }: { items: ToastItem[] }) {
   const announced = React.useRef(new Map<string, number>());
   const [messages, setMessages] = React.useState<{ item: ToastItem; text: string }[]>([]);
 
@@ -117,8 +123,9 @@ function ToastAnnouncements({ items, expanded }: { items: ToastItem[]; expanded:
       if (!items.some((item) => item.id === id)) announced.current.delete(id);
     }
 
-    const visible = expanded ? items : items.slice(0, 1);
-    const next = visible.filter((item) => announced.current.get(item.id) !== item.sequence);
+    const next = items
+      .filter((item) => announced.current.get(item.id) !== item.sequence)
+      .sort((first, second) => first.sequence - second.sequence);
     const additions = next.map((item) => {
       announced.current.set(item.id, item.sequence);
       const action = hasToastAction(item) ? `${item.actionLabel} 버튼` : undefined;
@@ -131,7 +138,7 @@ function ToastAnnouncements({ items, expanded }: { items: ToastItem[]; expanded:
       } else {
         setMessages((current) => {
           const present = current.filter(({ item }) =>
-            visible.some(({ sequence }) => sequence === item.sequence),
+            items.some(({ sequence }) => sequence === item.sequence),
           );
           return present.length === current.length ? current : present;
         });
@@ -143,7 +150,7 @@ function ToastAnnouncements({ items, expanded }: { items: ToastItem[]; expanded:
         });
       }
     }
-  }, [expanded, items]);
+  }, [items]);
 
   if (isIOS) return null;
 
@@ -684,10 +691,7 @@ function ToastViewport() {
 
   return (
     <>
-      <ToastAnnouncements
-        expanded={expanded}
-        items={items}
-      />
+      <ToastAnnouncements items={items} />
       {dialog && webPortal ? webPortal.createPortal(viewport, dialog) : viewport}
     </>
   );
