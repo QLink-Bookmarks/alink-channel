@@ -70,6 +70,8 @@ test.describe("search results and shortcuts", () => {
     await input.fill("온보딩");
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText("온보딩 문서")).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "검색어 지우기" })).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: "닫기" })).toHaveCount(1);
     await expect(dialog.getByText(/마감/)).toHaveCount(0);
     const images = dialog.locator("img");
     await expect(images.first()).toBeVisible();
@@ -96,6 +98,113 @@ test.describe("search results and shortcuts", () => {
     await expect(tileImage.first()).toBeVisible();
   });
 });
+
+test("홈 검색의 X는 입력만 지우고 포커스를 돌려준다", async ({ page }) => {
+  const wide = isWideProject();
+  const link = makeLink({ id: 1, title: "기본 링크" });
+  await mockApi(page, { links: [link] });
+  await page.goto("/home");
+  const input = page.getByPlaceholder(
+    wide ? "웹 검색 또는 내 링크 검색…" : "링크 · 요약 · 태그 검색…",
+  );
+  const clear = page.getByRole("button", { name: "검색어 지우기" });
+  await expect(input).toBeVisible();
+  await expect(clear).toHaveCount(0);
+  const field = input.locator("..");
+  const homeSize = await field.boundingBox();
+  const linkScope = page.getByText("⊕ 내 링크", { exact: true });
+  const submit = page.getByRole("button", { name: "검색", exact: true });
+  if (wide) {
+    await linkScope.click();
+    await input.focus();
+    await page.keyboard.press("Tab");
+    await expect(submit).toBeFocused();
+  }
+
+  await input.fill("없는 검색어".repeat(30));
+  const withText = await field.boundingBox();
+  expect(withText?.width).toBe(homeSize?.width);
+  expect(withText?.height).toBe(homeSize?.height);
+  await expect(clear).toBeVisible();
+  const inputBox = (await input.boundingBox())!;
+  const clearBox = (await clear.boundingBox())!;
+  expect(clearBox.width).toBe(44);
+  expect(clearBox.height).toBe(44);
+  expect(clearBox.x - (inputBox.x + inputBox.width)).toBe(8);
+  if (wide) {
+    const submitBox = (await submit.boundingBox())!;
+    expect(submitBox.x - (clearBox.x + clearBox.width)).toBe(8);
+    await page.keyboard.press("Tab");
+    await expect(clear).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(submit).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Space");
+    await expect(linkScope.locator("..")).toHaveAttribute("aria-checked", "true");
+  } else {
+    await clear.tap();
+    await expect(page.getByText("기본 링크")).toBeVisible();
+  }
+  await expect(input).toHaveValue("");
+  await expect(input).toBeFocused();
+  await expect(clear).toHaveCount(0);
+  await page.keyboard.insertText("자료");
+  await expect(input).toHaveValue("자료");
+  if (wide) {
+    await submit.click();
+    await expect(page.getByPlaceholder("링크 · 요약 · 태그 · 폴더 검색…")).toHaveValue("자료");
+  }
+});
+
+test("한글 조합 중인 첫 글자도 X로 지우고 다음 입력을 시작할 수 있다", async ({
+  page,
+  context,
+}) => {
+  await mockApi(page, { links: [makeLink({ id: 1 })] });
+  await page.goto("/home");
+  const input = page.getByPlaceholder(
+    isWideProject() ? "웹 검색 또는 내 링크 검색…" : "링크 · 요약 · 태그 검색…",
+  );
+  const clear = page.getByRole("button", { name: "검색어 지우기" });
+  await input.click();
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Input.imeSetComposition", { text: "한", selectionStart: 1, selectionEnd: 1 });
+  await expect(input).toHaveValue("한");
+  await expect(clear).toBeVisible();
+  await clear.click();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("");
+  await expect(clear).toHaveCount(0);
+  await cdp.send("Input.imeSetComposition", { text: "글", selectionStart: 1, selectionEnd: 1 });
+  await cdp.send("Input.insertText", { text: "글" });
+  await expect(input).toHaveValue("글");
+});
+
+for (const picker of ["새 폴더", "프로필 수정"]) {
+  test(`${picker}에서 검색어를 지우면 전체 이모지가 돌아온다`, async ({ page }) => {
+    test.skip(isWideProject());
+    await mockApi(page);
+    if (picker === "새 폴더") {
+      await page.goto("/folders");
+      await page.getByRole("button", { name: "내 폴더에 폴더 추가" }).click();
+    } else {
+      await page.goto("/settings");
+      await page.getByText("테스터", { exact: true }).click();
+    }
+    const input = page.getByPlaceholder("이모지 검색 (예: 웃음, smile)");
+    const clear = page.getByRole("button", { name: "검색어 지우기" });
+    await expect(input).toBeVisible();
+    await expect(clear).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "😀", exact: true })).toBeVisible();
+    await input.fill("찾을 수 없는 이모지");
+    await expect(page.getByText("검색 결과가 없어요")).toBeVisible();
+    await expect(clear).toBeVisible();
+    await clear.tap();
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue("");
+    await expect(page.getByRole("button", { name: "😀", exact: true })).toBeVisible();
+  });
+}
 
 test.describe("search regressions (#58)", () => {
   test("the placeholders are unchanged", async ({ page }) => {

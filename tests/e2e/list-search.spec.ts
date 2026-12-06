@@ -53,6 +53,10 @@ test("폴더 검색은 두 그룹의 이름을 조회하고 지우면 기본 목
   await expect(page.getByText("일치하는 폴더가 없어요")).toBeVisible();
   await page.getByRole("button", { name: "검색어 지우기" }).click();
   await expect(search).toHaveValue("");
+  await expect(search).toBeFocused();
+  await expect(page.getByText("일치하는 폴더가 없어요")).toHaveCount(0);
+  await expect(page.getByText("여행 계획")).toBeVisible();
+  await expect(page.getByText("여행 공유")).toBeVisible();
 });
 
 test("액션 검색은 제목과 선택 상태를 함께 요청한다", async ({ page }) => {
@@ -66,12 +70,13 @@ test("액션 검색은 제목과 선택 상태를 함께 요청한다", async ({
         sortedRequests.push(
           `${params.get("query") ?? ""}|${params.get("status") ?? ""}|${params.get("orderKey") ?? ""}|${params.get("cursor") ?? ""}`,
         );
+        const query = params.get("query");
         const contents =
-          params.get("query") === "발표"
+          query === "발표" || (!query && params.get("status") === "active")
             ? [
                 {
                   id: 1,
-                  title: "발표 준비",
+                  title: query ? "발표 준비" : "현재 상태의 전체 액션",
                   status: "ACTIVE",
                   createdAt: "2026-01-01T00:00:00Z",
                   linkId: 1,
@@ -119,6 +124,10 @@ test("액션 검색은 제목과 선택 상태를 함께 요청한다", async ({
     .getByRole("radio", { name: "만든 날" })
     .click();
   await expect.poll(() => sortedRequests).toContain("발표|active|created_at|");
+  await page.getByRole("button", { name: "검색어 지우기" }).click();
+  await expect(page.getByRole("radio", { name: /진행 중/ })).toBeChecked();
+  await expect(page.getByText("현재 상태의 전체 액션")).toBeVisible();
+  await expect(page.getByPlaceholder("액션 검색")).toBeFocused();
 });
 
 test("액션 검색의 다음 페이지 실패는 이전 결과를 유지하고 같은 조건으로 재시도한다", async ({
@@ -253,6 +262,8 @@ test("늦게 도착한 이전 액션 검색이 마지막 검색을 덮지 않는
   );
   await search.fill("이전");
   await oldRequest;
+  await page.getByRole("button", { name: "검색어 지우기" }).click();
+  await expect(search).toBeFocused();
   await search.fill("마지막");
   await expect(page.getByText("마지막 결과")).toBeVisible();
   await expect(page.getByText("이전 결과")).toHaveCount(0);
@@ -311,8 +322,128 @@ test("모바일 액션 상세 복귀에서 검색어와 선택한 상태를 유�
   await expect(page).toHaveURL(/\/links\/1/);
   await page.goBack();
   await expect(page.getByPlaceholder("액션 검색")).toHaveValue("발표");
+  await expect(page.getByRole("button", { name: "검색어 지우기" })).toBeVisible();
   await expect(active).toBeChecked();
   await expect(page.getByText("발표 준비")).toBeVisible();
+});
+
+test("웹 와이드 검색바의 높이, 표면과 포커스가 목록에 맞는다", async ({ page }) => {
+  test.skip(!isWideProject());
+  await mockApi(page, {
+    folders: [
+      {
+        id: 1,
+        ownerId: 1,
+        name: "여행 계획",
+        emoji: "📁",
+        linkCounts: 0,
+        isShared: false,
+        shareCounts: 0,
+      },
+    ],
+  });
+  await page.goto("/todos");
+  const activeChip = page.getByRole("radio", { name: /진행 중/ });
+  const folder = page.getByRole("button", { name: /여행 계획/ });
+  const folderEmoji = folder.getByText("📁");
+  const folderSearch = page.getByPlaceholder("폴더 검색");
+  const actionSearch = page.getByPlaceholder("액션 검색");
+  const actionField = actionSearch.locator("..");
+  const folderField = folderSearch.locator("..");
+  const fieldStyle = (field: typeof actionField) =>
+    field.evaluate((element) => {
+      const { backgroundColor, borderTopColor, borderTopWidth, boxShadow } =
+        getComputedStyle(element);
+      return { backgroundColor, borderTopColor, borderTopWidth, boxShadow };
+    });
+
+  await expect(activeChip).toBeVisible();
+  const actionStyle = await fieldStyle(actionField);
+  expect(actionStyle).toEqual({ ...(await fieldStyle(activeChip)), boxShadow: "none" });
+  expect((await actionField.boundingBox())?.height).toBe(32);
+  expect((await activeChip.boundingBox())?.height).toBe(32);
+  expect(await fieldStyle(folderField)).toMatchObject({
+    backgroundColor: "rgba(0, 0, 0, 0)",
+    borderTopWidth: "1px",
+    boxShadow: "none",
+  });
+  expect((await folderField.boundingBox())?.height).toBe(32);
+  const folderIcon = folderField.getByTestId("topbar-search-left-slot");
+  expect((await folderIcon.boundingBox())?.x).toBe((await folderEmoji.boundingBox())?.x);
+
+  for (const [input, field, neighbor] of [
+    [actionSearch, actionField, activeChip],
+    [folderSearch, folderField, folder],
+  ]) {
+    const box = await field.boundingBox();
+    const neighborBox = await neighbor.boundingBox();
+    const style = await fieldStyle(field);
+    await input.click();
+    expect(await field.boundingBox()).toEqual(box);
+    expect(await neighbor.boundingBox()).toEqual(neighborBox);
+    const focusedStyle = await fieldStyle(field);
+    expect(focusedStyle.borderTopColor).not.toBe(style.borderTopColor);
+    expect(focusedStyle).toEqual({ ...style, borderTopColor: focusedStyle.borderTopColor });
+    await input.fill(" ");
+    const clear = field.getByRole("button", { name: "검색어 지우기" });
+    expect((await clear.boundingBox())?.width).toBe(32);
+    const icon = clear.locator("svg");
+    await page.mouse.move(0, 0);
+    const muted = await icon.evaluate((element) => getComputedStyle(element).color);
+    await clear.hover();
+    expect(await icon.evaluate((element) => getComputedStyle(element).color)).not.toBe(muted);
+    await clear.click({ clickCount: 2 });
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue("");
+    await expect(activeChip).not.toBeChecked();
+    await expect(page).toHaveURL(/\/todos$/);
+  }
+});
+
+test("모바일 목록 검색의 X와 닫기는 키보드와 터치에서 독립적으로 동작한다", async ({ page }) => {
+  test.skip(isWideProject());
+  await mockApi(page);
+  await page.goto("/todos");
+  const open = page.getByRole("button", { name: "액션 검색" });
+  await open.tap();
+  const input = page.getByPlaceholder("액션 검색");
+  const clear = page.getByRole("button", { name: "검색어 지우기" });
+  const close = page.getByRole("button", { name: "닫기" });
+  await expect(input).toBeFocused();
+  expect((await input.locator("..").boundingBox())?.height).toBe(44);
+  await page.keyboard.press("Tab");
+  await expect(close).toBeFocused();
+  await input.fill(" ");
+  await input.blur();
+  await expect(clear).toBeVisible();
+  await input.focus();
+  await page.keyboard.press("Tab");
+  await expect(clear).toBeFocused();
+  expect(await clear.evaluate((element) => getComputedStyle(element).boxShadow)).not.toBe("none");
+  await page.keyboard.press("Tab");
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Enter");
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("");
+  await page.keyboard.insertText("끝");
+  await page.keyboard.press("Backspace");
+  await expect(clear).toHaveCount(0);
+
+  await input.fill("액션".repeat(100));
+  const clearBox = (await clear.boundingBox())!;
+  const closeBox = (await close.boundingBox())!;
+  expect(clearBox.width).toBe(44);
+  expect(clearBox.height).toBe(44);
+  expect(closeBox.x - (clearBox.x + clearBox.width)).toBe(8);
+  await clear.tap();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("");
+  await page.keyboard.insertText("새 입력");
+  await close.tap();
+  await expect(open).toBeFocused();
+  await open.tap();
+  await expect(input).toHaveValue("");
 });
 
 test("폴더 검색 다음 페이지 실패 후 같은 조건으로 다시 불러온다", async ({ page }) => {
