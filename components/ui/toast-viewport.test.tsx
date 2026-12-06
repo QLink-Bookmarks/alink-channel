@@ -1,9 +1,9 @@
-import { AccessibilityInfo } from "react-native";
+import { AccessibilityInfo, View } from "react-native";
 import "react-native-gesture-handler/jestSetup";
 
 import { notifyToastBottomControlPress } from "@/stores/toast-bottom-controls";
 import { useToastStore } from "@/stores/toast-store";
-import { act, fireEvent, renderAsync, screen } from "@testing-library/react-native";
+import { act, fireEvent, renderAsync, screen, within } from "@testing-library/react-native";
 
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock factories must require */
 jest.mock("react-native-worklets", () => require("react-native-worklets/src/mock"));
@@ -14,13 +14,62 @@ jest.mock("react-native-safe-area-context", () => ({
 }));
 
 let ToastViewport: typeof import("./toast-viewport").ToastViewport;
+let ToastOverlayHost: typeof import("./toast-viewport").ToastOverlayHost;
 
 beforeAll(() => {
   const previousPlatform = process.env.EXPO_OS;
   process.env.EXPO_OS = "ios";
-  ({ ToastViewport } = jest.requireActual<typeof import("./toast-viewport")>("./toast-viewport"));
+  ({ ToastOverlayHost, ToastViewport } =
+    jest.requireActual<typeof import("./toast-viewport")>("./toast-viewport"));
   if (previousPlatform === undefined) delete process.env.EXPO_OS;
   else process.env.EXPO_OS = previousPlatform;
+});
+
+beforeEach(() => {
+  jest.clearAllMocks();
+});
+
+test("iOS moves the same toast into the open overlay and back when it closes", async () => {
+  const announce = jest
+    .spyOn(AccessibilityInfo, "announceForAccessibilityWithOptions")
+    .mockImplementation(() => {});
+  jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(false);
+  jest.spyOn(AccessibilityInfo, "isScreenReaderEnabled").mockResolvedValue(false);
+  const { showToast, dismissAllToasts } = useToastStore.getState();
+  const title = "새로고침에 실패했어요.";
+
+  function Screen({ open }: { open: boolean }) {
+    return (
+      <>
+        <View testID="app-layer">
+          <ToastViewport />
+        </View>
+        {open ? (
+          <View testID="detail-overlay">
+            <ToastOverlayHost />
+          </View>
+        ) : null}
+      </>
+    );
+  }
+
+  try {
+    const { rerenderAsync } = await renderAsync(<Screen open />);
+    act(() => {
+      showToast({ title, variant: "error" });
+    });
+    const [toast] = useToastStore.getState().items;
+    expect(within(screen.getByTestId("detail-overlay")).getByText(title)).toBeOnTheScreen();
+    expect(within(screen.getByTestId("app-layer")).queryByText(title)).toBeNull();
+
+    await rerenderAsync(<Screen open={false} />);
+    expect(within(screen.getByTestId("app-layer")).getByText(title)).toBeOnTheScreen();
+    expect(useToastStore.getState().items).toEqual([toast]);
+    expect(announce).toHaveBeenCalledTimes(1);
+  } finally {
+    act(dismissAllToasts);
+    jest.restoreAllMocks();
+  }
 });
 
 test("iOS announces new success and info behind the action once and interrupts them for an error", async () => {
