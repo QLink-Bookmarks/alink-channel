@@ -4,12 +4,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
-import {
-  notifyToastBottomControlPress,
-  useToastScreenFocused,
-} from "@/lib/hooks/use-toast-bottom-offset";
+import { useToastScreenFocused } from "@/lib/hooks/use-toast-bottom-offset";
 import { cn } from "@/lib/utils";
 import { useChromeStore } from "@/stores/chrome";
+import { notifyToastBottomControlPress } from "@/stores/toast-bottom-controls";
 
 import type { LucideIcon } from "lucide-react-native";
 

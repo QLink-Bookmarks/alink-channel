@@ -5,14 +5,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
-import {
-  notifyToastBottomControlPress,
-  useRegisterToastFooterInset,
-} from "@/lib/hooks/use-toast-bottom-offset";
+import { useRegisterToastFooterInset } from "@/lib/hooks/use-toast-bottom-offset";
 import { type AccentName, type ThemeMode, getThemeTokens } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { useDisplaySettings } from "@/stores/display-settings";
 import { useSheetTracker } from "@/stores/sheet-tracker";
+import { notifyToastBottomControlPress } from "@/stores/toast-bottom-controls";
 import {
   ANIMATION_STATUS,
   BottomSheetBackdrop,

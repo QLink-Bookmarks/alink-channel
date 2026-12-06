@@ -10,37 +10,8 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useChromeStore } from "@/stores/chrome";
+import { useToastFooters } from "@/stores/toast-bottom-controls";
 import { NavigationContext } from "@react-navigation/native";
-
-import { create } from "zustand";
-
-type ToastFooters = {
-  insets: SharedValue<number>[];
-  register: (inset: SharedValue<number>) => () => void;
-};
-
-const useToastFooters = create<ToastFooters>((set) => ({
-  insets: [],
-  register: (inset) => {
-    set(({ insets }) => ({ insets: [...insets, inset] }));
-    return () => set(({ insets }) => ({ insets: insets.filter((entry) => entry !== inset) }));
-  },
-}));
-
-const bottomControlListeners = new Set<() => void>();
-
-function useToastBottomControlPress(listener: () => void) {
-  React.useEffect(() => {
-    bottomControlListeners.add(listener);
-    return () => {
-      bottomControlListeners.delete(listener);
-    };
-  }, [listener]);
-}
-
-function notifyToastBottomControlPress() {
-  for (const listener of bottomControlListeners) listener();
-}
 
 function useRegisterToastFooterInset(inset: SharedValue<number>) {
   const register = useToastFooters((state) => state.register);
@@ -205,9 +176,7 @@ function useToastBottomOffset({
 
 export {
   getToastBottomOffset,
-  notifyToastBottomControlPress,
   useRegisterToastFooterInset,
-  useToastBottomControlPress,
   useToastBottomOffset,
   useToastScreenFocused,
 };

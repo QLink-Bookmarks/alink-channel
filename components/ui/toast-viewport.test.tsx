@@ -1,7 +1,7 @@
 import { AccessibilityInfo } from "react-native";
 import "react-native-gesture-handler/jestSetup";
 
-import { notifyToastBottomControlPress } from "@/lib/hooks/use-toast-bottom-offset";
+import { notifyToastBottomControlPress } from "@/stores/toast-bottom-controls";
 import { useToastStore } from "@/stores/toast-store";
 import { act, fireEvent, renderAsync, screen } from "@testing-library/react-native";
 

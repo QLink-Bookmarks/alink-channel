@@ -23,12 +23,10 @@ import { scheduleOnRN } from "react-native-worklets";
 
 import { Text } from "@/components/ui/text";
 import { Toast, type ToastPressable } from "@/components/ui/toast";
-import {
-  useToastBottomControlPress,
-  useToastBottomOffset,
-} from "@/lib/hooks/use-toast-bottom-offset";
+import { useToastBottomOffset } from "@/lib/hooks/use-toast-bottom-offset";
 import { useWideView } from "@/lib/hooks/use-wide-view";
 import { cn } from "@/lib/utils";
+import { subscribeToToastBottomControlPress } from "@/stores/toast-bottom-controls";
 import { type ToastItem, hasToastAction, useToastStore } from "@/stores/toast-store";
 
 const isStorybookVite = typeof process !== "undefined" && process.env.STORYBOOK_VITE === "true";
@@ -616,7 +614,10 @@ function ToastViewport() {
     setHoverExpanded(false);
     setInteraction({ focusedId: null, hoveredId: null, touchedId: null });
   }, [setInteraction]);
-  useToastBottomControlPress(handleOutsidePress);
+  React.useEffect(
+    () => subscribeToToastBottomControlPress(handleOutsidePress),
+    [handleOutsidePress],
+  );
 
   const frontHeight = frontId ? (heights[frontId] ?? 46) : 0;
   let stackHeight = 0;
