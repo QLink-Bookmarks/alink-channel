@@ -190,6 +190,54 @@ test("액션 검색의 다음 페이지 실패는 이전 결과를 유지하고 
   expect(requests.filter((request) => request === "검색|next")).toHaveLength(5);
 });
 
+test("액션 검색의 로딩과 오류 이후 X로 기본 목록을 복구한다", async ({ page }) => {
+  let releaseError: () => void = () => {};
+  const pending = new Promise<void>((resolve) => {
+    releaseError = resolve;
+  });
+  await mockApi(page, {
+    todos: [
+      {
+        id: 1,
+        title: "기본 액션",
+        linkId: 1,
+        linkUrl: "https://example.com",
+        linkTitle: "원본 링크",
+        linkThumbnailUrl: null,
+        linkFaviconUrl: null,
+        reminderAt: null,
+        completedAt: null,
+      },
+    ],
+  });
+  await page.route(
+    (url) => url.pathname === "/api/todos" && url.searchParams.get("query") === "오류",
+    async (route) => {
+      await pending;
+      await route.fulfill({
+        status: 500,
+        json: { success: false, data: null, error: { message: "failed" } },
+      });
+    },
+  );
+  await page.goto("/todos");
+  if (!isWideProject()) await page.getByRole("button", { name: "액션 검색" }).click();
+  await expect(page.getByText("기본 액션")).toBeVisible();
+  await page.getByPlaceholder("액션 검색").fill("오류");
+  try {
+    await expect(page.getByText("검색 중…")).toBeVisible();
+  } finally {
+    releaseError();
+  }
+  await expect(page.getByText("액션 검색 결과를 불러오지 못했어요")).toBeVisible({
+    timeout: 15000,
+  });
+  await expect(page.getByRole("button", { name: "다시 시도" })).toBeVisible();
+  await page.getByRole("button", { name: "검색어 지우기" }).click();
+  await expect(page.getByText("액션 검색 결과를 불러오지 못했어요")).toHaveCount(0);
+  await expect(page.getByText("기본 액션")).toBeVisible();
+});
+
 test("모바일 검색은 동작 줄이기에서도 포커스를 옮기고 닫으면 검색 버튼으로 돌려준다", async ({
   page,
 }) => {
@@ -569,7 +617,7 @@ test("열린 모바일 검색의 진입 버튼은 탭 순서에서 빠진다", a
   await page.getByRole("button", { name: "액션 검색" }).click();
   const field = page.getByPlaceholder("액션 검색");
   await field.fill("발표");
-  await expect(page.getByRole("button", { name: "액션 검색" })).toHaveAttribute("tabindex", "-1");
+  await expect(page.locator('button[aria-label="액션 검색"]')).toHaveAttribute("tabindex", "-1");
   await field.focus();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "검색어 지우기" })).toBeFocused();

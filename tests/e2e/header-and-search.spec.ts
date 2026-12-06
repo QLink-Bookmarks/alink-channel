@@ -64,7 +64,7 @@ test.describe("search results and shortcuts", () => {
     const withImage = makeLink({ id: 2, url: "https://velog.io/@a/b", title: "온보딩 회고" });
     await mockApi(page, { links: [withFavicon, withImage] });
     await page.goto("/links");
-    await expect(page.getByTestId("link-card")).toHaveCount(2);
+    await expect(page.getByTestId("link-card").filter({ visible: true })).toHaveCount(2);
     await page.getByText("⌘/Ctrl + K").first().click();
     const input = page.getByPlaceholder("링크 · 요약 · 태그 · 폴더 검색…");
     await input.fill("온보딩");
@@ -211,7 +211,7 @@ test.describe("search regressions (#58)", () => {
     await mockApi(page, { links: [makeLink({ id: 1 })] });
     if (isWideProject()) {
       await page.goto("/links");
-      await expect(page.getByTestId("link-card")).toHaveCount(1);
+      await expect(page.getByTestId("link-card").filter({ visible: true })).toHaveCount(1);
       await page.getByText("⌘/Ctrl + K").first().click();
       await expect(page.getByPlaceholder("링크 · 요약 · 태그 · 폴더 검색…")).toBeVisible();
     } else {
@@ -231,7 +231,7 @@ test.describe("search regressions (#58)", () => {
       details: { 1: makeDetail(first), 2: makeDetail(second) },
     });
     await page.goto("/links");
-    await expect(page.getByTestId("link-card")).toHaveCount(2);
+    await expect(page.getByTestId("link-card").filter({ visible: true })).toHaveCount(2);
     // No recent searches yet.
     await page.getByText("⌘/Ctrl + K").first().click();
     const dialog = page.getByRole("dialog");
