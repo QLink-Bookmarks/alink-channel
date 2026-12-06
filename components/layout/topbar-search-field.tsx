@@ -7,6 +7,7 @@ import { Text } from "@/components/ui/text";
 import { cn } from "@/lib/utils";
 
 import type { LucideIcon } from "lucide-react-native";
+import { X } from "lucide-react-native/icons";
 
 type TopbarSearchAction = {
   label?: string;
@@ -29,7 +30,7 @@ function TopbarSearchField({
   onChange,
   onSubmit,
 }: React.ComponentProps<typeof View> & {
-  variant?: "default" | "search";
+  variant?: "default" | "search" | "list" | "wide-list" | "sidebar-list" | "emoji";
   value?: string;
   placeholder?: string;
   leftSlot?: React.ReactNode;
@@ -45,18 +46,82 @@ function TopbarSearchField({
 }) {
   const SearchContainer = readOnly ? Pressable : View;
   const [isFocused, setIsFocused] = React.useState(false);
+  const searchInputRef = React.useRef<TextInput>(null);
+  const isComposing = React.useRef(false);
+  const [hasCompositionText, setHasCompositionText] = React.useState(false);
+  const isCompact = variant === "wide-list" || variant === "sidebar-list";
+  const showClear = !readOnly && onChange && (Boolean(value) || hasCompositionText);
+
+  React.useImperativeHandle(inputRef, () => searchInputRef.current!, []);
+
+  React.useEffect(() => {
+    if (process.env.EXPO_OS !== "web" || readOnly) return;
+    const input = searchInputRef.current as unknown as HTMLInputElement;
+    function handleCompositionStart() {
+      isComposing.current = true;
+    }
+    function handleCompositionEnd() {
+      isComposing.current = false;
+      setHasCompositionText(false);
+    }
+    function handleInput() {
+      if (isComposing.current) setHasCompositionText(Boolean(input.value));
+    }
+    input.addEventListener("compositionstart", handleCompositionStart);
+    input.addEventListener("compositionend", handleCompositionEnd);
+    input.addEventListener("input", handleInput);
+    return () => {
+      input.removeEventListener("compositionstart", handleCompositionStart);
+      input.removeEventListener("compositionend", handleCompositionEnd);
+      input.removeEventListener("input", handleInput);
+    };
+  }, [readOnly]);
+
+  function handleClear() {
+    const input = searchInputRef.current;
+    if (!input) return;
+
+    if (process.env.EXPO_OS === "web" && isComposing.current) {
+      input.blur();
+      input.clear();
+      (input as unknown as HTMLInputElement).dispatchEvent(new CompositionEvent("compositionend"));
+    } else {
+      input.clear();
+      onChange?.("");
+    }
+    input.focus();
+  }
 
   return (
     <SearchContainer
       className={cn(
-        "flex-row items-center gap-2 border border-input px-3 shadow-sm shadow-black/5",
-        variant === "search" ? "rounded-full bg-card py-1" : "rounded-2xl bg-card py-1",
+        "flex-row items-center gap-2",
+        variant === "emoji"
+          ? "h-11 pl-3"
+          : "border border-input bg-card px-3 shadow-sm shadow-black/5",
+        variant === "default" && "rounded-2xl py-1",
+        variant === "search" && (showClear ? "rounded-full" : "rounded-full py-1"),
+        variant === "list" && "h-11 rounded-full",
+        isCompact && "h-8 rounded-full pl-[11px] pr-0 shadow-none",
+        variant === "wide-list" && "border-border",
+        variant === "sidebar-list" && "border-sidebar-border bg-transparent",
         readOnly && "web:cursor-pointer web:hover:border-primary",
-        isFocused && "border-2 border-primary",
+        isFocused &&
+          variant !== "emoji" &&
+          (isCompact ? "border-primary" : "border-2 border-primary"),
         className,
       )}
       onPress={readOnly ? onPress : undefined}
     >
+      {variant === "emoji" ? (
+        <View
+          pointerEvents="none"
+          className={cn(
+            "absolute inset-x-0 top-1 h-9 rounded-xl border border-input bg-card shadow-sm shadow-black/5",
+            isFocused && "border-ring",
+          )}
+        />
+      ) : null}
       {leftSlot ? (
         <View
           className="shrink-0"
@@ -67,13 +132,14 @@ function TopbarSearchField({
         </View>
       ) : null}
       <Input
-        ref={inputRef}
+        ref={searchInputRef}
         editable={!readOnly}
         pointerEvents={readOnly ? "none" : undefined}
         variant="inline"
         className={cn(
-          "h-7 flex-1 border-none px-0 py-0",
-          variant === "search" ? "text-sm" : "text-base",
+          "h-7 min-w-0 flex-1 border-none px-0 py-0",
+          variant === "default" ? "text-base" : "text-sm",
+          variant === "emoji" && !showClear && "pr-3",
           readOnly && "web:pointer-events-none",
         )}
         placeholder={placeholder}
@@ -84,9 +150,29 @@ function TopbarSearchField({
         onBlur={() => setIsFocused(false)}
         onSubmitEditing={onSubmit}
       />
+      {showClear ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="검색어 지우기"
+          className={cn(
+            "group/clear-search shrink-0 items-center justify-center rounded-full web:outline-none web:focus-visible:ring-2 web:focus-visible:ring-inset web:focus-visible:ring-ring",
+            isCompact ? "size-8" : "size-11",
+          )}
+          {...(process.env.EXPO_OS === "web" && {
+            onMouseDown: (event: React.MouseEvent) => event.preventDefault(),
+          })}
+          onPress={handleClear}
+        >
+          <Icon
+            as={X}
+            className="size-4 text-muted-foreground web:group-hover/clear-search:text-foreground"
+          />
+        </Pressable>
+      ) : null}
       {rightSlot ? <View className="shrink-0">{rightSlot}</View> : null}
       {action ? (
         <Pressable
+          accessibilityRole="button"
           className="min-h-9 min-w-9 flex-row items-center justify-center gap-1 rounded-full bg-accent px-3"
           onPress={action.onPress}
         >

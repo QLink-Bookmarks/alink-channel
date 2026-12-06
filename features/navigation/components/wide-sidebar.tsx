@@ -223,6 +223,7 @@ function WideSidebar({
         >
           <View className="py-2">
             <ListSearchField
+              variant="sidebar-list"
               placeholder="폴더 검색"
               value={folderQuery}
               onChange={setFolderQuery}

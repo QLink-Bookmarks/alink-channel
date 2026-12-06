@@ -467,6 +467,7 @@ function WideTodosScreen() {
       />
       <View className="gap-5 px-6 pb-10 pt-4 md:pt-0">
         <ListSearchField
+          variant="wide-list"
           placeholder="액션 검색"
           value={state.query}
           onChange={state.setQuery}
