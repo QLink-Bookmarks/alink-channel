@@ -159,8 +159,11 @@ jest.mock("@gorhom/bottom-sheet", () => {
     BottomSheetScrollView: ({ children }: { children?: React.ReactNode }) => children,
     useBottomSheetTimingConfigs: (configs: object) => configs,
     useBottomSheetInternal: () => ({
-      animatedPosition: { value: 0 },
+      animatedPosition: { value: 0, get: () => 0 },
       animatedAnimationState: { value: { status: 0 } },
+      animatedLayoutState: {
+        get: () => ({ containerHeight: 0, handleHeight: 0, footerHeight: 0 }),
+      },
     }),
     ANIMATION_STATUS: { UNDETERMINED: 0, RUNNING: 1, STOPPED: 2, INTERRUPTED: 3 },
   };

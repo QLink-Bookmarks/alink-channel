@@ -1,6 +1,6 @@
 import * as React from "react";
 import { type LayoutChangeEvent, Pressable, View, useWindowDimensions } from "react-native";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { Gesture, GestureDetector, type GestureType } from "react-native-gesture-handler";
 import Animated, {
   Easing,
   ReduceMotion,
@@ -37,6 +37,7 @@ type ShareSheetFrameProps = {
   isSwipeEnabled: boolean;
   isDismissEnabled: boolean;
   hasRoundedCorners: boolean;
+  panRef?: React.RefObject<GestureType | undefined>;
   overlay?: React.ReactNode;
   children: React.ReactNode;
   onAvailableHeightChange?: (height: number) => void;
@@ -50,6 +51,7 @@ function ShareSheetFrame({
   isSwipeEnabled,
   isDismissEnabled,
   hasRoundedCorners,
+  panRef,
   overlay,
   children,
   onAvailableHeightChange,
@@ -139,46 +141,45 @@ function ShareSheetFrame({
     );
   }, [drag, isDismissEnabled, isDismissing, onDismiss, visible]);
 
-  const pan = React.useMemo(
-    () =>
-      Gesture.Pan()
-        .enabled(isSwipeEnabled)
-        .activeOffsetY(4)
-        .failOffsetX([-20, 20])
-        .onUpdate((event) => {
-          if (isDismissing.value) {
-            return;
-          }
-          drag.value = Math.max(0, event.translationY);
-        })
-        .onEnd((event) => {
-          if (isDismissing.value) {
-            return;
-          }
-          const shouldDismiss =
-            event.translationY > DISMISS_DISTANCE || event.velocityY > DISMISS_VELOCITY;
-          if (shouldDismiss) {
-            isDismissing.value = true;
-            drag.value = withTiming(
-              visible.value,
-              { duration: DISMISS_DURATION_MS, easing: DISMISS_EASING },
-              (finished) => {
-                if (finished) {
-                  scheduleOnRN(onDismiss);
-                }
-              },
-            );
-            return;
-          }
+  const pan = React.useMemo(() => {
+    const gesture = Gesture.Pan()
+      .enabled(isSwipeEnabled)
+      .activeOffsetY(4)
+      .failOffsetX([-20, 20])
+      .onUpdate((event) => {
+        if (isDismissing.value) {
+          return;
+        }
+        drag.value = Math.max(0, event.translationY);
+      })
+      .onEnd((event) => {
+        if (isDismissing.value) {
+          return;
+        }
+        const shouldDismiss =
+          event.translationY > DISMISS_DISTANCE || event.velocityY > DISMISS_VELOCITY;
+        if (shouldDismiss) {
+          isDismissing.value = true;
+          drag.value = withTiming(
+            visible.value,
+            { duration: DISMISS_DURATION_MS, easing: DISMISS_EASING },
+            (finished) => {
+              if (finished) {
+                scheduleOnRN(onDismiss);
+              }
+            },
+          );
+          return;
+        }
+        drag.value = withSpring(0, SPRING_BACK);
+      })
+      .onFinalize(() => {
+        if (!isDismissing.value && drag.value > 0) {
           drag.value = withSpring(0, SPRING_BACK);
-        })
-        .onFinalize(() => {
-          if (!isDismissing.value && drag.value > 0) {
-            drag.value = withSpring(0, SPRING_BACK);
-          }
-        }),
-    [drag, isDismissing, isSwipeEnabled, onDismiss, visible],
-  );
+        }
+      });
+    return panRef ? gesture.withRef(panRef) : gesture;
+  }, [drag, isDismissing, isSwipeEnabled, onDismiss, panRef, visible]);
 
   const sheetStyle = useAnimatedStyle(() => ({
     opacity: faceOpacity.value,
