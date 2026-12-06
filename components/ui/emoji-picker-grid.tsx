@@ -9,8 +9,8 @@ import {
   View,
 } from "react-native";
 
+import { TopbarSearchField } from "@/components/layout/topbar-search-field";
 import { Emoji } from "@/components/ui/emoji";
-import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
 import { cn } from "@/lib/utils";
 
@@ -139,11 +139,11 @@ function EmojiPickerGridBase({
 
   return (
     <View className="w-full gap-2">
-      <Input
-        className="h-9 rounded-xl px-3 text-sm"
+      <TopbarSearchField
+        variant="emoji"
         placeholder="이모지 검색 (예: 웃음, smile)"
         value={query}
-        onChangeText={setQuery}
+        onChange={setQuery}
       />
       <View
         className="w-full overflow-hidden rounded-2xl border border-border bg-card"

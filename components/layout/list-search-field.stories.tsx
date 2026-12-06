@@ -11,21 +11,30 @@ const meta = { title: "레이아웃/목록 검색", component: ListSearchField }
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function FolderSearchExample() {
-  const [value, setValue] = React.useState("");
+function FolderSearchExample({
+  variant,
+  value: initialValue,
+}: React.ComponentProps<typeof ListSearchField>) {
+  const [value, setValue] = React.useState(initialValue);
   return (
     <View className="p-4">
       <ListSearchField
         placeholder="폴더 검색"
+        variant={variant}
         value={value}
         onChange={setValue}
-        onClose={() => setValue("")}
+        onClose={variant === "list" ? () => setValue("") : undefined}
       />
     </View>
   );
 }
 
 export const Folder: Story = {
-  args: { value: "", onChange: () => {}, placeholder: "폴더 검색" },
-  render: () => <FolderSearchExample />,
+  args: { variant: "list", value: "여행", onChange: () => {}, placeholder: "폴더 검색" },
+  render: (args) => <FolderSearchExample {...args} />,
+};
+
+export const CompactSidebar: Story = {
+  ...Folder,
+  args: { ...Folder.args, variant: "sidebar-list" },
 };
