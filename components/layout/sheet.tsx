@@ -321,6 +321,9 @@ type SheetProps = {
   accent?: AccentName;
   mode?: ThemeMode;
   backgroundStyle?: StyleProp<ViewStyle>;
+  keyboardShouldPersistTaps?: React.ComponentProps<
+    typeof BottomSheetScrollView
+  >["keyboardShouldPersistTaps"];
   children?: React.ReactNode;
   /** 시트 아래에 고정되는 영역. 키보드가 올라오면 키보드 바로 위에 붙는다. */
   footer?: React.ReactNode;
@@ -363,6 +366,7 @@ function Sheet({
   accent,
   mode,
   backgroundStyle,
+  keyboardShouldPersistTaps,
   children,
   footer,
   onOpenChange,
@@ -719,6 +723,7 @@ function Sheet({
               <BottomSheetScrollView
                 ref={scrollViewRef}
                 className="scrollbar-none"
+                keyboardShouldPersistTaps={keyboardShouldPersistTaps}
                 showsVerticalScrollIndicator={false}
               >
                 {content}
