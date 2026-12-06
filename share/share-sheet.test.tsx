@@ -34,10 +34,15 @@ jest.mock("react-native-gesture-handler", () => {
     for (const key of [
       "enabled",
       "activeOffsetY",
+      "blocksExternalGesture",
       "failOffsetX",
+      "maxPointers",
+      "minDistance",
+      "onTouchesDown",
       "onUpdate",
       "onEnd",
       "onFinalize",
+      "withRef",
     ]) {
       gesture[key] = () => gesture;
     }
@@ -70,6 +75,7 @@ const mockClose = jest.mocked(close);
 const mockOpenHostApp = jest.mocked(openHostApp);
 
 const SHARED_URL = "https://www.jejutrail.kr/hallasan";
+const FAILURE_MESSAGE = "저장에 실패했어요. 잠시 후 다시 시도해주세요";
 const PREPROCESSING = {
   title: "document title",
   url: SHARED_URL,
@@ -375,7 +381,7 @@ describe("ShareSheet", () => {
     expect(screen.getByRole("button", { name: "저장", busy: true })).toBeTruthy();
   });
 
-  it("shows the fixed failure toast without the server message, hides it after 4s and allows a retry", async () => {
+  it("shows the fixed failure toast with a time bar, hides it after five seconds and allows a retry", async () => {
     mockCreateSharedLink.mockRejectedValueOnce(
       Object.assign(new Error("Request failed"), {
         isAxiosError: true,
@@ -388,15 +394,22 @@ describe("ShareSheet", () => {
     await flush();
     await flush();
 
-    expect(screen.getByText("저장에 실패했어요. 잠시 후 다시 시도해주세요")).toBeTruthy();
+    expect(screen.getByText(FAILURE_MESSAGE)).toBeTruthy();
+    expect(
+      within(screen.getByTestId("share-failure-toast")).getByTestId("toast-time-remaining"),
+    ).toBeTruthy();
     expect(screen.queryByText("서버 내부 오류 원문")).toBeNull();
     expect(screen.queryByLabelText("저장됨")).toBeNull();
     expect(screen.getByLabelText("폴더, 미분류")).toBeTruthy();
 
     act(() => {
-      jest.advanceTimersByTime(4000);
+      jest.advanceTimersByTime(4999);
     });
-    expect(screen.queryByText("저장에 실패했어요. 잠시 후 다시 시도해주세요")).toBeNull();
+    expect(screen.getByText(FAILURE_MESSAGE)).toBeTruthy();
+    act(() => {
+      jest.advanceTimersByTime(1);
+    });
+    expect(screen.queryByText(FAILURE_MESSAGE)).toBeNull();
 
     fireEvent.press(screen.getByText("저장"));
     await flush();
@@ -404,6 +417,43 @@ describe("ShareSheet", () => {
 
     expect(mockCreateSharedLink).toHaveBeenCalledTimes(2);
     expect(screen.getByLabelText("저장됨")).toBeTruthy();
+  });
+
+  it("restarts one toast on another failure and closes it from the X button", async () => {
+    mockCreateSharedLink.mockRejectedValue(new Error("Request failed"));
+    await renderReady();
+
+    fireEvent.press(screen.getByRole("button", { name: "저장" }));
+    await flush();
+    act(() => {
+      jest.advanceTimersByTime(4000);
+    });
+    fireEvent.press(screen.getByRole("button", { name: "저장" }));
+    await flush();
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+
+    expect(mockCreateSharedLink).toHaveBeenCalledTimes(2);
+    expect(screen.getAllByText(FAILURE_MESSAGE)).toHaveLength(1);
+    fireEvent.press(
+      within(screen.getByTestId("share-failure-toast")).getByRole("button", { name: "닫기" }),
+    );
+    expect(screen.queryByText(FAILURE_MESSAGE)).toBeNull();
+    expect(screen.getByRole("button", { name: "저장" })).toBeEnabled();
+  });
+
+  it("opens the folder picker while the failure toast is showing", async () => {
+    mockCreateSharedLink.mockRejectedValue(new Error("Request failed"));
+    await renderReady();
+
+    fireEvent.press(screen.getByRole("button", { name: "저장" }));
+    await flush();
+    expect(screen.getByText(FAILURE_MESSAGE)).toBeTruthy();
+
+    fireEvent.press(screen.getByLabelText("폴더, 미분류"));
+    expect(screen.getByLabelText("내 폴더 목록")).toBeTruthy();
+    expect(screen.queryByText(FAILURE_MESSAGE)).toBeNull();
   });
 
   it("saves once when the buttons are pressed repeatedly", async () => {

@@ -31,6 +31,7 @@ const SAVING_CAPTION = "보내는 중";
 
 type ShareMainStepProps = {
   header: React.ReactNode;
+  failureToast: React.ReactNode;
   isLoading: boolean;
   isLocked: boolean;
   folder: ShareFolderChoice;
@@ -46,6 +47,7 @@ type ShareMainStepProps = {
 
 function ShareMainStep({
   header,
+  failureToast,
   isLoading,
   isLocked,
   folder,
@@ -156,13 +158,16 @@ function ShareMainStep({
           </Text>
         ) : null}
       </ScrollView>
-      <ShareActions
-        hasAi={hasAi || isLoading}
-        isDisabled={isLoading || isLocked}
-        submitting={submitting}
-        onAiSave={onAiSave}
-        onSave={onSave}
-      />
+      <View className="shrink-0 gap-3 pt-3.5">
+        {failureToast}
+        <ShareActions
+          hasAi={hasAi || isLoading}
+          isDisabled={isLoading || isLocked}
+          submitting={submitting}
+          onAiSave={onAiSave}
+          onSave={onSave}
+        />
+      </View>
     </View>
   );
 }
@@ -225,7 +230,7 @@ function ShareActions({
   if (!hasAi) {
     const isSaving = submitting === "save";
     return (
-      <View className="pt-3.5">
+      <View className="shrink-0">
         <Button
           accessibilityHint="그대로 보관"
           accessibilityState={{ busy: isSaving, disabled: isDisabled || (isBusy && !isSaving) }}
@@ -258,7 +263,7 @@ function ShareActions({
   const isAiDisabled = isDisabled || (isBusy && !isAiSaving);
 
   return (
-    <View className="pt-3.5">
+    <View className="shrink-0">
       <View className="flex-row gap-2">
         <Button
           accessibilityHint="그대로 보관"
