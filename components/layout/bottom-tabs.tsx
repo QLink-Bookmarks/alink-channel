@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
+import { useToastScreenFocused } from "@/lib/hooks/use-toast-bottom-offset";
 import { cn } from "@/lib/utils";
 import { useChromeStore } from "@/stores/chrome";
 
@@ -32,17 +33,22 @@ function BottomTabs({
   onValueChange?: (value: string) => void;
 }) {
   const insets = useSafeAreaInsets();
+  const isFocused = useToastScreenFocused();
+  const height = React.useRef(0);
   const setBottomTabsHeight = useChromeStore((state) => state.setBottomTabsHeight);
 
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
+    if (!isFocused) return;
+    setBottomTabsHeight(height.current);
     return () => setBottomTabsHeight(0);
-  }, [setBottomTabsHeight]);
+  }, [isFocused, setBottomTabsHeight]);
 
   const handleLayout = React.useCallback(
     (event: LayoutChangeEvent) => {
-      setBottomTabsHeight(event.nativeEvent.layout.height);
+      height.current = event.nativeEvent.layout.height;
+      if (isFocused) setBottomTabsHeight(height.current);
     },
-    [setBottomTabsHeight],
+    [isFocused, setBottomTabsHeight],
   );
 
   return (

@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
+import { useRegisterToastFooterInset } from "@/lib/hooks/use-toast-bottom-offset";
 import { type AccentName, type ThemeMode, getThemeTokens } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { useDisplaySettings } from "@/stores/display-settings";
@@ -232,12 +233,26 @@ function SheetFooter({ children }: { children: React.ReactNode }) {
 }
 
 function SheetFooterContent({
+  animatedFooterPosition,
   store,
   onHeightChange,
 }: {
+  animatedFooterPosition: BottomSheetFooterProps["animatedFooterPosition"];
   store: SheetFooterStore;
   onHeightChange: (height: number) => void;
 }) {
+  const { animatedLayoutState, animatedPosition } = useBottomSheetInternal();
+  const inset = useDerivedValue(() => {
+    const { containerHeight, handleHeight, footerHeight } = animatedLayoutState.get();
+    if (containerHeight <= 0 || handleHeight < 0 || footerHeight <= 0) return 0;
+
+    // The footer sits inside the translated sheet body, below the handle.
+    const footerTop =
+      animatedPosition.get() + handleHeight + Math.max(0, animatedFooterPosition.get());
+    return Math.max(0, containerHeight - footerTop);
+  });
+  useRegisterToastFooterInset(inset);
+
   const snapshot = React.useSyncExternalStore(
     store.subscribe,
     store.getSnapshot,
@@ -247,6 +262,7 @@ function SheetFooterContent({
     <View
       className="border-t border-border-soft bg-background px-4 pt-3"
       style={{ paddingBottom: snapshot.bottomInset }}
+      testID="sheet-footer"
       onLayout={(event) => onHeightChange(event.nativeEvent.layout.height)}
     >
       {snapshot.propNode ?? snapshot.slotNode}
@@ -677,6 +693,7 @@ function Sheet({
     (props: BottomSheetFooterProps) => (
       <BottomSheetFooter {...props}>
         <SheetFooterContent
+          animatedFooterPosition={props.animatedFooterPosition}
           store={footerStore}
           onHeightChange={setFooterHeight}
         />
