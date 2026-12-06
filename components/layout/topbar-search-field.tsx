@@ -152,6 +152,7 @@ function TopbarSearchField({
       {showClear ? (
         <Pressable
           accessibilityRole="button"
+          role="button"
           accessibilityLabel="검색어 지우기"
           className={cn(
             "group/clear-search shrink-0 items-center justify-center rounded-full web:outline-none web:focus-visible:ring-2 web:focus-visible:ring-inset web:focus-visible:ring-ring",

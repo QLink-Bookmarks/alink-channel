@@ -523,7 +523,12 @@ test("폴더 검색 다음 페이지 실패 후 같은 조건으로 다시 불�
           });
           return;
         }
-        const contents = query === "여행" ? [folder(cursor ? 2 : 1)] : [];
+        const contents =
+          query === "여행"
+            ? cursor
+              ? [folder(13)]
+              : Array.from({ length: 12 }, (_, index) => folder(index + 1))
+            : [];
         await route.fulfill({
           json: {
             success: true,
@@ -543,12 +548,13 @@ test("폴더 검색 다음 페이지 실패 후 같은 조건으로 다시 불�
   if (!isWideProject()) await page.getByRole("button", { name: "폴더 검색" }).click();
   await page.getByPlaceholder("폴더 검색").fill("여행");
   await expect(page.getByText("여행 1")).toBeVisible();
+  await page.getByText("여행 12", { exact: true }).scrollIntoViewIfNeeded();
   await expect(page.getByText("폴더 검색 결과를 불러오지 못했어요")).toBeVisible({
     timeout: 15000,
   });
   await page.getByRole("button", { name: "다시 시도" }).click();
   await expect(page.getByText("여행 1")).toBeVisible();
-  await expect(page.getByText("여행 2")).toBeVisible();
+  await expect(page.getByText("여행 13", { exact: true })).toBeVisible();
   expect(requests.filter((request) => request === "여행|next")).toHaveLength(5);
 });
 
