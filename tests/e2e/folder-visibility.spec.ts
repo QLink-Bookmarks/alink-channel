@@ -94,7 +94,7 @@ test("a new folder defaults to private and returns its public address without co
   await expect(page.getByText(path, { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "공개 페이지 열기" })).toHaveCount(0);
   await copy.click();
-  await expect(page.getByText("공개 주소를 복사했어요.")).toBeVisible();
+  await expect(page.getByTestId("toast-card").getByText("공개 주소를 복사했어요.")).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(address);
 
   await context.clearPermissions();
@@ -109,7 +109,9 @@ test("a new folder defaults to private and returns its public address without co
     });
   }
   await copy.click();
-  await expect(page.getByText("공개 주소를 복사하지 못했어요. 다시 시도해주세요.")).toBeVisible();
+  await expect(
+    page.getByTestId("toast-card").getByText("공개 주소를 복사하지 못했어요. 다시 시도해주세요."),
+  ).toBeVisible();
   await expect(page.getByText(address, { exact: true })).toHaveCSS("user-select", "text");
 });
 
@@ -270,7 +272,9 @@ for (const committed of [false, true]) {
     await title.fill("이름과 함께 변경");
     await everyone.click();
     await save.click();
-    await expect(page.getByText("공개 설정을 저장하지 못했어요.")).toBeVisible();
+    await expect(
+      page.getByTestId("toast-card").getByText("공개 설정을 저장하지 못했어요."),
+    ).toBeVisible();
     await expect(title).toHaveValue("이름과 함께 변경");
     await expect(everyone).toBeChecked();
     expect(state.details[link.id].isPublic).toBe(committed);

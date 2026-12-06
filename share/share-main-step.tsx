@@ -31,6 +31,7 @@ const SAVING_CAPTION = "보내는 중";
 
 type ShareMainStepProps = {
   header: React.ReactNode;
+  failureToast: React.ReactNode;
   isLoading: boolean;
   isLocked: boolean;
   folder: ShareFolderChoice;
@@ -46,6 +47,7 @@ type ShareMainStepProps = {
 
 function ShareMainStep({
   header,
+  failureToast,
   isLoading,
   isLocked,
   folder,
@@ -64,6 +66,19 @@ function ShareMainStep({
   const [scrollFrameHeight, setScrollFrameHeight] = React.useState(0);
   const [scrollContentHeight, setScrollContentHeight] = React.useState(0);
   const isScrollable = scrollContentHeight > scrollFrameHeight + 0.5;
+  const hint =
+    isLoading || isHintShown ? (
+      <Text
+        aria-hidden={isLoading}
+        className={cn(
+          "mx-3.5 mt-1.5 shrink-0 text-[13px] leading-[18px] text-muted-foreground",
+          isLoading && "opacity-0",
+        )}
+        numberOfLines={1}
+      >
+        {UNCATEGORIZED_HINT}
+      </Text>
+    ) : null;
 
   const handleScrollLayout = React.useCallback(
     (event: LayoutChangeEvent) => setScrollFrameHeight(event.nativeEvent.layout.height),
@@ -88,7 +103,7 @@ function ShareMainStep({
         {header}
         <View
           aria-hidden
-          className="h-5"
+          className={failureToast ? "h-2" : "h-5"}
         />
         <View className="overflow-hidden rounded-[14px] border border-border-soft bg-card">
           <ShareSettingRow
@@ -143,26 +158,19 @@ function ShareMainStep({
             </ShareSettingRow>
           ) : null}
         </View>
-        {isLoading || isHintShown ? (
-          <Text
-            aria-hidden={isLoading}
-            className={cn(
-              "mx-3.5 mt-1.5 text-[13px] leading-[18px] text-muted-foreground",
-              isLoading && "opacity-0",
-            )}
-            numberOfLines={1}
-          >
-            {UNCATEGORIZED_HINT}
-          </Text>
-        ) : null}
+        {failureToast ? null : hint}
       </ScrollView>
-      <ShareActions
-        hasAi={hasAi || isLoading}
-        isDisabled={isLoading || isLocked}
-        submitting={submitting}
-        onAiSave={onAiSave}
-        onSave={onSave}
-      />
+      {failureToast ? hint : null}
+      <View className={cn("shrink-0 gap-3", failureToast ? "pt-1.5" : "pt-3.5")}>
+        {failureToast}
+        <ShareActions
+          hasAi={hasAi || isLoading}
+          isDisabled={isLoading || isLocked}
+          submitting={submitting}
+          onAiSave={onAiSave}
+          onSave={onSave}
+        />
+      </View>
     </View>
   );
 }
@@ -225,7 +233,7 @@ function ShareActions({
   if (!hasAi) {
     const isSaving = submitting === "save";
     return (
-      <View className="pt-3.5">
+      <View className="shrink-0">
         <Button
           accessibilityHint="그대로 보관"
           accessibilityState={{ busy: isSaving, disabled: isDisabled || (isBusy && !isSaving) }}
@@ -258,7 +266,7 @@ function ShareActions({
   const isAiDisabled = isDisabled || (isBusy && !isAiSaving);
 
   return (
-    <View className="pt-3.5">
+    <View className="shrink-0">
       <View className="flex-row gap-2">
         <Button
           accessibilityHint="그대로 보관"

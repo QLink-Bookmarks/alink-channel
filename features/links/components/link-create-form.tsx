@@ -325,12 +325,9 @@ function LinkCreateForm({
       });
       showToast({
         description: clipboardFeedback.description,
-        dismissible: true,
-        durationMs: 3000,
-        showProgress: true,
         sourceKey: "link-create-clipboard",
         title: clipboardFeedback.title,
-        variant: "warning",
+        variant: "info",
       });
     },
     [clipboardFeedback.description, clipboardFeedback.title, mode, showToast],
@@ -597,11 +594,9 @@ function LinkCreateForm({
     if (!target) {
       showToast({
         description: "사용할 AI 제공자를 먼저 선택해주세요.",
-        dismissible: true,
-        durationMs: 3000,
         sourceKey: "link-create-ai-model",
         title: "AI 제공자가 필요해요",
-        variant: "warning",
+        variant: "info",
       });
       return;
     }
@@ -673,8 +668,6 @@ function LinkCreateForm({
 
       showToast({
         description: "AI 정리 요청이 접수되었어요.",
-        dismissible: true,
-        durationMs: 3000,
         sourceKey: "link-create-ai-organize",
         title: "AI 정리 시작",
         variant: "success",
@@ -708,11 +701,9 @@ function LinkCreateForm({
             ? "링크는 나만 보기로 저장됐어요. 다음 시도에서 접수 여부를 확인해요."
             : "링크는 나만 보기로 저장됐어요. AI 정리만 다시 시도할 수 있어요."
           : "AI 정리 요청에 실패했어요. 잠시 후 다시 시도해주세요.",
-        dismissible: true,
-        durationMs: 3000,
         sourceKey: "link-create-ai-organize",
         title: "AI 정리 실패",
-        variant: "warning",
+        variant: "error",
       });
     } finally {
       setIsAiSubmitting(false);

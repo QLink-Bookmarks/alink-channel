@@ -138,9 +138,8 @@ apiClient.interceptors.response.use(
       useToastStore.getState().showToast({
         title: "다시 로그인해주세요",
         description: "인증 정보가 만료됐어요.",
-        variant: "warning",
+        variant: "info",
         sourceKey: "auth-refresh-failed",
-        dismissible: true,
       });
       throw error;
     }

@@ -21,8 +21,6 @@ function useConnectFeedback() {
           title: "계정을 연결했어요.",
           variant: "success",
           sourceKey: "auth-connect",
-          dismissible: true,
-          durationMs: 3000,
         });
         return;
       }
@@ -38,10 +36,8 @@ function useConnectFeedback() {
       showToast({
         title,
         description: isKnown ? undefined : "잠시 후 다시 시도해주세요.",
-        variant: isKnown ? "warning" : "error",
+        variant: "error",
         sourceKey: "auth-connect",
-        dismissible: true,
-        durationMs: 3000,
       });
     },
     [queryClient, showToast],

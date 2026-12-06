@@ -246,7 +246,7 @@ test("copies the full address, exposes it to keyboard selection on failure, and 
   expect(originalBox.width).toBeLessThan((await originalUrl.boundingBox())!.width);
   expect(await original.evaluate((node) => getComputedStyle(node).borderTopWidth)).toBe("0px");
   await copy.click();
-  await expect(page.getByText("공개 주소를 복사했어요.")).toBeVisible();
+  await expect(page.getByTestId("toast-card").getByText("공개 주소를 복사했어요.")).toBeVisible();
   await expect(copy).toBeVisible();
   const address = new URL(PATH, page.url()).href;
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(address);
@@ -262,7 +262,7 @@ test("copies the full address, exposes it to keyboard selection on failure, and 
     Object.defineProperty(navigator, "share", { value: undefined });
   });
   await copy.click();
-  await expect(page.getByText(COPY_FAILED)).toBeVisible();
+  await expect(page.getByTestId("toast-card").getByText(COPY_FAILED)).toBeVisible();
   const expanded = page.getByText(address, { exact: true });
   await copy.focus();
   await page.keyboard.press("Shift+Tab");
@@ -271,7 +271,9 @@ test("copies the full address, exposes it to keyboard selection on failure, and 
   await page.keyboard.press("ControlOrMeta+c");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(address);
   await original.click();
-  await expect(page.getByText("공유 실패", { exact: true })).toBeVisible();
+  await expect(
+    page.getByTestId("toast-card").getByText("공유 실패", { exact: true }),
+  ).toBeVisible();
 });
 
 test("anchors the 769px popover and reaches the copy button at 768px", async ({ page }) => {
@@ -337,7 +339,7 @@ test("moves focus into the wide popover while checking and reaches visibility an
   await page.keyboard.press("Tab");
   await expect(copy).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page.getByText("공개 주소를 복사했어요.")).toBeVisible();
+  await expect(page.getByTestId("toast-card").getByText("공개 주소를 복사했어요.")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
   await expect(heading).toHaveCount(0);

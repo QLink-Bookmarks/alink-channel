@@ -73,7 +73,6 @@ function useCopyFeedback(isPage: boolean) {
         return;
       }
       showToast({
-        durationMs: COPY_NOTICE_MS,
         sourceKey: "import-failure-copy",
         title: isSuccess ? COPY_SUCCESS : COPY_FAILURE,
         variant: isSuccess ? "success" : "error",
