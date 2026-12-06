@@ -56,6 +56,7 @@ test("폴더 검색은 두 그룹의 이름을 조회하고 지우면 기본 목
   await expect(search).toBeFocused();
   await expect(page.getByText("일치하는 폴더가 없어요")).toHaveCount(0);
   await expect(page.getByText("여행 계획")).toBeVisible();
+  await page.getByRole("button", { name: "공유 폴더 펼치기" }).click();
   await expect(page.getByText("여행 공유")).toBeVisible();
 });
 
@@ -344,6 +345,7 @@ test("웹 와이드 검색바의 높이, 표면과 포커스가 목록에 맞는
   });
   await page.goto("/todos");
   const activeChip = page.getByRole("radio", { name: /진행 중/ });
+  const chipSurface = activeChip.locator(":scope > div").first();
   const folder = page.getByRole("button", { name: /여행 계획/ });
   const folderEmoji = folder.getByText("📁");
   const folderSearch = page.getByPlaceholder("폴더 검색");
@@ -359,9 +361,9 @@ test("웹 와이드 검색바의 높이, 표면과 포커스가 목록에 맞는
 
   await expect(activeChip).toBeVisible();
   const actionStyle = await fieldStyle(actionField);
-  expect(actionStyle).toEqual({ ...(await fieldStyle(activeChip)), boxShadow: "none" });
+  expect(actionStyle).toEqual({ ...(await fieldStyle(chipSurface)), boxShadow: "none" });
   expect((await actionField.boundingBox())?.height).toBe(32);
-  expect((await activeChip.boundingBox())?.height).toBe(32);
+  expect((await chipSurface.boundingBox())?.height).toBe(32);
   expect(await fieldStyle(folderField)).toMatchObject({
     backgroundColor: "rgba(0, 0, 0, 0)",
     borderTopWidth: "1px",
@@ -567,7 +569,7 @@ test("열린 모바일 검색의 진입 버튼은 탭 순서에서 빠진다", a
   await page.getByRole("button", { name: "액션 검색" }).click();
   const field = page.getByPlaceholder("액션 검색");
   await field.fill("발표");
-  await expect(page.locator('[aria-label="액션 검색"]')).toHaveAttribute("tabindex", "-1");
+  await expect(page.getByRole("button", { name: "액션 검색" })).toHaveAttribute("tabindex", "-1");
   await field.focus();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "검색어 지우기" })).toBeFocused();
@@ -637,7 +639,7 @@ test("다크 테마에서도 검색 필드와 선택한 액션 상태가 보인�
   await expect(
     page.getByRole("radiogroup", { name: "액션 상태" }).getByRole("radio", { name: /진행 중/ }),
   ).toBeChecked();
-  const checkBackground = async (placeholder: string) => {
+  const checkBackground = async (placeholder: string, transparentField = false) => {
     const input = page.getByPlaceholder(placeholder);
     await expect(input).toBeVisible();
     const colors = await input.evaluate((input) => ({
@@ -645,13 +647,14 @@ test("다크 테마에서도 검색 필드와 선택한 액션 상태가 보인�
       field: getComputedStyle(input.parentElement!).backgroundColor,
     }));
     expect(colors.input).toBe("rgba(0, 0, 0, 0)");
-    expect(colors.field).not.toBe("rgba(0, 0, 0, 0)");
+    if (transparentField) expect(colors.field).toBe("rgba(0, 0, 0, 0)");
+    else expect(colors.field).not.toBe("rgba(0, 0, 0, 0)");
     console.log(JSON.stringify({ placeholder, ...colors }));
   };
   await checkBackground("액션 검색");
   await page.goto("/folders");
   if (!isWideProject()) await page.getByRole("button", { name: "폴더 검색" }).click();
-  await checkBackground("폴더 검색");
+  await checkBackground("폴더 검색", isWideProject());
   await page.goto("/home");
   if (isWideProject()) {
     await checkBackground("웹 검색 또는 내 링크 검색…");

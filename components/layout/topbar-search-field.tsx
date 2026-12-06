@@ -96,13 +96,12 @@ function TopbarSearchField({
     <SearchContainer
       className={cn(
         "flex-row items-center gap-2",
-        variant === "emoji"
-          ? "h-11 pl-3"
-          : "border border-input bg-card px-3 shadow-sm shadow-black/5",
+        variant === "emoji" ? "h-11 pl-3" : "border border-input bg-card px-3",
+        !isCompact && variant !== "emoji" && "shadow-sm shadow-black/5",
         variant === "default" && "rounded-2xl py-1",
         variant === "search" && (showClear ? "rounded-full" : "rounded-full py-1"),
         variant === "list" && "h-11 rounded-full",
-        isCompact && "h-8 rounded-full pl-[11px] pr-0 shadow-none",
+        isCompact && "h-8 rounded-full pl-[11px] pr-0",
         variant === "wide-list" && "border-border",
         variant === "sidebar-list" && "border-sidebar-border bg-transparent",
         readOnly && "web:cursor-pointer web:hover:border-primary",

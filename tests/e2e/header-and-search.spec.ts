@@ -189,20 +189,20 @@ for (const picker of ["새 폴더", "프로필 수정"]) {
       await page.getByRole("button", { name: "내 폴더에 폴더 추가" }).click();
     } else {
       await page.goto("/settings");
-      await page.getByText("테스터", { exact: true }).click();
+      await page.getByRole("main").getByText("테스터", { exact: true }).click();
     }
     const input = page.getByPlaceholder("이모지 검색 (예: 웃음, smile)");
     const clear = page.getByRole("button", { name: "검색어 지우기" });
     await expect(input).toBeVisible();
     await expect(clear).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "😀", exact: true })).toBeVisible();
+    await expect(page.getByText("😀", { exact: true })).toBeVisible();
     await input.fill("찾을 수 없는 이모지");
     await expect(page.getByText("검색 결과가 없어요")).toBeVisible();
     await expect(clear).toBeVisible();
     await clear.tap();
     await expect(input).toBeFocused();
     await expect(input).toHaveValue("");
-    await expect(page.getByRole("button", { name: "😀", exact: true })).toBeVisible();
+    await expect(page.getByText("😀", { exact: true })).toBeVisible();
   });
 }
 
