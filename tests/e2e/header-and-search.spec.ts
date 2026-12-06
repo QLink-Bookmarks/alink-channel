@@ -112,6 +112,8 @@ test("홈 검색의 X는 입력만 지우고 포커스를 돌려준다", async (
   await expect(clear).toHaveCount(0);
   const field = input.locator("..");
   const homeSize = await field.boundingBox();
+  expect(homeSize?.height).toBe(wide ? 48 : 44);
+  expect(await cssOf(input, "font-size")).toBe("12px");
   const linkScope = page.getByText("⊕ 내 링크", { exact: true });
   const submit = page.getByRole("button", { name: "검색", exact: true });
   if (wide) {
@@ -142,7 +144,7 @@ test("홈 검색의 X는 입력만 지우고 포커스를 돌려준다", async (
     await page.keyboard.press("Space");
     await expect(linkScope.locator("..")).toHaveAttribute("aria-checked", "true");
   } else {
-    await clear.tap();
+    await clear.tap({ position: { x: 22, y: 1 } });
     await expect(page.getByText("기본 링크")).toBeVisible();
   }
   await expect(input).toHaveValue("");

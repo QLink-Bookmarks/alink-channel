@@ -977,10 +977,16 @@ for (const [path, label] of [
   ["/folders", "폴더 검색"],
   ["/todos", "액션 검색"],
 ] as const) {
-  test(`모바일 ${label} 돋보기의 이동과 입력 바 확장이 이어진다`, async ({ page }) => {
+  test(`모바일 ${label} 돋보기가 이동하고 입력 바가 홈과 같은 너비로 펼쳐진다`, async ({
+    page,
+  }) => {
     test.skip(isWideProject());
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    await mockApi(page);
+    await mockApi(page, { links: [makeLink({ id: 1 })] });
+    await page.goto("/home");
+    const homeField = page.getByPlaceholder("링크 · 요약 · 태그 검색…").locator("..");
+    await expect(homeField).toBeVisible();
+    const homeBounds = (await homeField.boundingBox())!;
     await page.goto(path);
     const button = page.getByRole("button", { name: label });
     await expect(button).toBeVisible();
@@ -1050,7 +1056,11 @@ for (const [path, label] of [
     expect(
       samples.some((sample) => sample.inputWidth > 5 && sample.inputWidth < final.inputWidth - 5),
     ).toBe(true);
-    const slot = await page.getByPlaceholder(label).evaluate((input) => {
+    const input = page.getByPlaceholder(label);
+    const bounds = (await input.locator("..").boundingBox())!;
+    expect(bounds.x).toBe(homeBounds.x);
+    expect(bounds.width).toBe(homeBounds.width);
+    const slot = await input.evaluate((input) => {
       const rect = input.parentElement
         ?.querySelector('[data-testid="topbar-search-left-slot"]')
         ?.getBoundingClientRect();
