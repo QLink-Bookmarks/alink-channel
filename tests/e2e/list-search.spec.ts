@@ -459,14 +459,35 @@ test("모바일 목록 검색의 X와 닫기는 키보드와 터치에서 독립
   const input = page.getByPlaceholder("액션 검색");
   const clear = page.getByRole("button", { name: "검색어 지우기" });
   const close = page.getByRole("button", { name: "닫기" });
+  const fieldStyle = () =>
+    input.evaluate((element) => {
+      const { borderRadius, borderTopWidth } = getComputedStyle(element.parentElement!);
+      const { fontSize } = getComputedStyle(element);
+      return {
+        borderRadius,
+        borderTopWidth,
+        fontSize,
+        height: element.parentElement!.offsetHeight,
+      };
+    });
   await expect(input).toBeFocused();
-  expect((await input.locator("..").boundingBox())?.height).toBe(44);
+  const focusedStyle = {
+    borderRadius: "9999px",
+    borderTopWidth: "2px",
+    fontSize: "12px",
+    height: 45,
+  };
+  const idleStyle = { ...focusedStyle, borderTopWidth: "1px", height: 43 };
+  expect(await fieldStyle()).toEqual(focusedStyle);
   await page.keyboard.press("Tab");
   await expect(close).toBeFocused();
+  expect(await fieldStyle()).toEqual(idleStyle);
   await input.fill(" ");
   await input.blur();
+  expect(await fieldStyle()).toEqual(idleStyle);
   await expect(clear).toBeVisible();
   await input.focus();
+  expect(await fieldStyle()).toEqual(focusedStyle);
   await page.keyboard.press("Tab");
   await expect(clear).toBeFocused();
   expect(await clear.evaluate((element) => getComputedStyle(element).boxShadow)).not.toBe("none");

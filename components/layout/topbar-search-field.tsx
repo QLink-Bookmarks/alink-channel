@@ -102,7 +102,7 @@ function TopbarSearchField({
         !isCompact && variant !== "emoji" && "shadow-sm shadow-black/5",
         variant === "default" && "rounded-2xl py-1",
         variant === "search" && (showClear ? "rounded-full" : "rounded-full py-1"),
-        variant === "list" && "h-11 rounded-full",
+        variant === "list" && "rounded-full py-1",
         isCompact && "h-8 rounded-full pl-[11px] pr-0",
         variant === "wide-list" && "border-border",
         variant === "sidebar-list" && "border-sidebar-border bg-transparent",
@@ -163,6 +163,7 @@ function TopbarSearchField({
             "shrink-0 items-center justify-center rounded-full web:outline-none web:focus-visible:ring-2 web:focus-visible:ring-inset web:focus-visible:ring-ring",
             isWeb && "group/clear-search",
             showClear ? (isCompact ? "size-8" : "size-11") : "absolute right-0 size-0 opacity-0",
+            showClear && variant === "list" && "-my-1.5",
           )}
           {...(isWeb && {
             onMouseDown: (event: React.MouseEvent) => event.preventDefault(),
