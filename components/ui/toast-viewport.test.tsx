@@ -1,6 +1,7 @@
 import { AccessibilityInfo } from "react-native";
 import "react-native-gesture-handler/jestSetup";
 
+import { notifyToastBottomControlPress } from "@/lib/hooks/use-toast-bottom-offset";
 import { useToastStore } from "@/stores/toast-store";
 import { act, fireEvent, renderAsync, screen } from "@testing-library/react-native";
 
@@ -104,3 +105,30 @@ test.each([undefined, { title: "이동 실패", description: "폴더를 다시 �
     }
   },
 );
+
+test("pressing a lower control collapses the stack and leaves the front toast visible", async () => {
+  jest.spyOn(AccessibilityInfo, "announceForAccessibilityWithOptions").mockImplementation(() => {});
+  jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(false);
+  jest.spyOn(AccessibilityInfo, "isScreenReaderEnabled").mockResolvedValue(false);
+  const { showToast, dismissAllToasts } = useToastStore.getState();
+
+  try {
+    await renderAsync(<ToastViewport />);
+    act(() => {
+      showToast({ title: "뒤 알림", variant: "info" });
+      showToast({ title: "앞 알림", variant: "error" });
+    });
+    fireEvent(screen.getByText("앞 알림"), "accessibilityAction", {
+      nativeEvent: { actionName: "알림 2개 모두 보기" },
+    });
+    expect(screen.getByText("뒤 알림")).toBeOnTheScreen();
+
+    act(notifyToastBottomControlPress);
+
+    expect(screen.queryByText("뒤 알림")).toBeNull();
+    expect(screen.getByText("앞 알림")).toBeOnTheScreen();
+  } finally {
+    act(dismissAllToasts);
+    jest.restoreAllMocks();
+  }
+});

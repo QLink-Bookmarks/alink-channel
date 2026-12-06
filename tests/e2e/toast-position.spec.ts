@@ -2,7 +2,7 @@ import { type Locator, type Page, expect, test } from "@playwright/test";
 
 import { isWideProject } from "./support/helpers";
 import { buildDetailFixtures } from "./support/link-detail-fixtures";
-import { mockApi } from "./support/mock-api";
+import { envelope, mockApi } from "./support/mock-api";
 
 function tabs(page: Page) {
   return page.getByRole("navigation", { name: "하단 내비게이션" });
@@ -137,4 +137,39 @@ test("follows a reported mobile keyboard while keeping the focused input clear",
     viewport.dispatchEvent(new Event("resize"));
   });
   await expectPosition(toast(page), 358, (await offsetFromTop(footer)) + 12);
+});
+
+test("a lower save button still submits while collapsing the expanded stack", async ({ page }) => {
+  test.skip(isWideProject(), "하단 저장 버튼이 있는 웹 모바일 시트에서 실행한다.");
+  await page.clock.setFixedTime(new Date());
+  await mockApi(page, {
+    ...buildDetailFixtures(),
+    handlers: {
+      "POST /api/links": (route) =>
+        route.fulfill({ status: 400, json: { ...envelope(null), success: false } }),
+    },
+  });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.clipboard, "readText", {
+      value: () => Promise.reject(new Error("clipboard denied")),
+    });
+  });
+  await page.goto("/home");
+  await page.getByLabel("새 링크").click();
+  await page.getByRole("textbox", { name: "URL", exact: true }).fill("https://example.com");
+  await page.getByRole("textbox", { name: "제목", exact: true }).fill("위치 검증");
+  await page.getByRole("button", { name: "AI 정리", exact: true }).click();
+
+  const front = toast(page).filter({ hasText: "AI 제공자가 필요해요" });
+  await front.tap();
+  await expect(toast(page).getByRole("button", { name: "닫기" })).toHaveCount(2);
+  const saveRequest = page.waitForRequest(
+    (request) => request.method() === "POST" && new URL(request.url()).pathname === "/api/links",
+  );
+  await page.getByRole("button", { name: "저장", exact: true }).tap();
+  expect((await saveRequest).postDataJSON()).toMatchObject({
+    title: "위치 검증",
+    url: "https://example.com",
+  });
+  await expect(toast(page).getByRole("button", { name: "닫기" })).toHaveCount(1);
 });

@@ -5,7 +5,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
-import { useRegisterToastFooterInset } from "@/lib/hooks/use-toast-bottom-offset";
+import {
+  notifyToastBottomControlPress,
+  useRegisterToastFooterInset,
+} from "@/lib/hooks/use-toast-bottom-offset";
 import { type AccentName, type ThemeMode, getThemeTokens } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { useDisplaySettings } from "@/stores/display-settings";
@@ -264,6 +267,7 @@ function SheetFooterContent({
       style={{ paddingBottom: snapshot.bottomInset }}
       testID="sheet-footer"
       onLayout={(event) => onHeightChange(event.nativeEvent.layout.height)}
+      onTouchStart={notifyToastBottomControlPress}
     >
       {snapshot.propNode ?? snapshot.slotNode}
     </View>

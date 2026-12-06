@@ -27,6 +27,21 @@ const useToastFooters = create<ToastFooters>((set) => ({
   },
 }));
 
+const bottomControlListeners = new Set<() => void>();
+
+function useToastBottomControlPress(listener: () => void) {
+  React.useEffect(() => {
+    bottomControlListeners.add(listener);
+    return () => {
+      bottomControlListeners.delete(listener);
+    };
+  }, [listener]);
+}
+
+function notifyToastBottomControlPress() {
+  for (const listener of bottomControlListeners) listener();
+}
+
 function useRegisterToastFooterInset(inset: SharedValue<number>) {
   const register = useToastFooters((state) => state.register);
   const focused = useToastScreenFocused();
@@ -190,7 +205,9 @@ function useToastBottomOffset({
 
 export {
   getToastBottomOffset,
+  notifyToastBottomControlPress,
   useRegisterToastFooterInset,
+  useToastBottomControlPress,
   useToastBottomOffset,
   useToastScreenFocused,
 };

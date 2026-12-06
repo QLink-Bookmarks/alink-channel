@@ -4,7 +4,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
-import { useToastScreenFocused } from "@/lib/hooks/use-toast-bottom-offset";
+import {
+  notifyToastBottomControlPress,
+  useToastScreenFocused,
+} from "@/lib/hooks/use-toast-bottom-offset";
 import { cn } from "@/lib/utils";
 import { useChromeStore } from "@/stores/chrome";
 
@@ -51,6 +54,11 @@ function BottomTabs({
     [isFocused, setBottomTabsHeight],
   );
 
+  const handleTabPress = (key: string) => {
+    notifyToastBottomControlPress();
+    onValueChange?.(key);
+  };
+
   return (
     <View
       {...(isWeb ? { role: "navigation", "aria-label": "하단 내비게이션" } : {})}
@@ -76,7 +84,7 @@ function BottomTabs({
             accessibilityRole={isWeb ? "button" : undefined}
             aria-current={isWeb && active ? "page" : undefined}
             className="flex-1 items-center gap-1 py-1"
-            onPress={() => onValueChange?.(item.key)}
+            onPress={() => handleTabPress(item.key)}
           >
             <View className={cn("rounded-full p-2", active && "bg-primary/10")}>
               <Icon
