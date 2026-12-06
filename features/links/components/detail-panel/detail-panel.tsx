@@ -9,11 +9,12 @@ import {
 } from "react-native";
 import Animated, { SlideInRight, SlideOutRight } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { FullWindowOverlay as RNFullWindowOverlay } from "react-native-screens";
+import { FullWindowOverlay } from "react-native-screens";
 
 import { EmptyState } from "@/components/ui/empty-state";
 import { IconButton } from "@/components/ui/icon-button";
 import { LoadErrorState } from "@/components/ui/load-error-state";
+import { ToastOverlayHost } from "@/components/ui/toast-viewport";
 import { isLinkNotFound } from "@/features/links/lib/is-link-not-found";
 import { useLinkDetailQuery } from "@/features/links/queries";
 import type { LinkDetail, PublicLinkDetail } from "@/features/links/types";
@@ -25,8 +26,6 @@ import { getDetailPanelWidth } from "./detail-panel-width";
 import { X } from "lucide-react-native/icons";
 
 // View scope: 와이드뷰 전용. md >= 769px에서 사용한다.
-
-const FullWindowOverlay = Platform.OS === "ios" ? RNFullWindowOverlay : React.Fragment;
 
 function useNativeOverlayStyle(): StyleProp<ViewStyle> {
   const { width } = useWindowDimensions();
@@ -288,7 +287,8 @@ function DetailPanel({
     );
 
   if (mode === "overlay") {
-    const Overlay = overlayWithinParent ? React.Fragment : FullWindowOverlay;
+    const usesWindowOverlay = process.env.EXPO_OS === "ios" && !overlayWithinParent;
+    const Overlay = usesWindowOverlay ? FullWindowOverlay : React.Fragment;
     return (
       <Overlay>
         <View
@@ -323,6 +323,7 @@ function DetailPanel({
             </Animated.View>
           </View>
         </View>
+        {usesWindowOverlay ? <ToastOverlayHost /> : null}
       </Overlay>
     );
   }

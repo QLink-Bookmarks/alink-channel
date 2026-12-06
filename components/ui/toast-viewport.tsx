@@ -28,6 +28,9 @@ import { useWideView } from "@/lib/hooks/use-wide-view";
 import { cn } from "@/lib/utils";
 import { subscribeToToastBottomControlPress } from "@/stores/toast-bottom-controls";
 import { type ToastItem, hasToastAction, useToastStore } from "@/stores/toast-store";
+import { Portal, PortalHost } from "@rn-primitives/portal";
+
+import { create } from "zustand";
 
 const isStorybookVite = typeof process !== "undefined" && process.env.STORYBOOK_VITE === "true";
 const isWeb = isStorybookVite || process.env.EXPO_OS === "web";
@@ -42,6 +45,25 @@ const ENTER = FadeInDown.duration(MOTION_MS);
 const EXIT = FadeOutDown.duration(MOTION_MS);
 const ENTER_REDUCED = FadeIn.duration(MOTION_MS).reduceMotion(ReduceMotion.Never);
 const EXIT_REDUCED = FadeOut.duration(MOTION_MS).reduceMotion(ReduceMotion.Never);
+const TOAST_OVERLAY_HOST = "toast-overlay";
+
+const useToastOverlayHosts = create<{ names: string[] }>(() => ({ names: [] }));
+
+function ToastOverlayHost() {
+  const name = React.useId();
+  const isActive = useToastOverlayHosts((state) => state.names.at(-1) === name);
+
+  React.useLayoutEffect(() => {
+    useToastOverlayHosts.setState(({ names }) => ({ names: [...names, name] }));
+    return () => {
+      useToastOverlayHosts.setState(({ names }) => ({
+        names: names.filter((host) => host !== name),
+      }));
+    };
+  }, [name]);
+
+  return isActive ? <PortalHost name={TOAST_OVERLAY_HOST} /> : null;
+}
 
 const webPortal =
   process.env.EXPO_OS === "web" && !isStorybookVite
@@ -411,6 +433,7 @@ function ToastStackItem({
 function ToastViewport() {
   const wideView = useWideView();
   const isWideView = isWeb && wideView;
+  const hasOverlayHost = useToastOverlayHosts((state) => state.names.length > 0);
   const items = useToastStore((state) => state.items);
   const interaction = useToastStore((state) => state.interaction);
   const setInteraction = useToastStore((state) => state.setInteraction);
@@ -694,12 +717,26 @@ function ToastViewport() {
     </View>
   );
 
+  let renderedViewport: React.ReactNode = viewport;
+  if (isIOS && hasOverlayHost) {
+    renderedViewport = (
+      <Portal
+        hostName={TOAST_OVERLAY_HOST}
+        name="toast-viewport"
+      >
+        {viewport}
+      </Portal>
+    );
+  } else if (dialog && webPortal) {
+    renderedViewport = webPortal.createPortal(viewport, dialog);
+  }
+
   return (
     <>
       <ToastAnnouncements items={items} />
-      {dialog && webPortal ? webPortal.createPortal(viewport, dialog) : viewport}
+      {renderedViewport}
     </>
   );
 }
 
-export { ToastViewport };
+export { ToastOverlayHost, ToastViewport };

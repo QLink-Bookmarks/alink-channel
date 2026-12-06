@@ -1,10 +1,11 @@
 import * as React from "react";
 import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { FullWindowOverlay } from "react-native-screens";
 
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
-import { ToastViewport } from "@/components/ui/toast-viewport";
+import { ToastOverlayHost, ToastViewport } from "@/components/ui/toast-viewport";
 import { useToastStore } from "@/stores/toast-store";
 import type { Meta, StoryObj } from "@storybook/react-native";
 
@@ -28,7 +29,14 @@ const notices = {
   },
 } as const;
 
-function ToastViewportStory({ initialStack = false }: { initialStack?: boolean }) {
+function ToastViewportStory({
+  initialStack = false,
+  nativeOverlay = false,
+}: {
+  initialStack?: boolean;
+  nativeOverlay?: boolean;
+}) {
+  const [overlayOpen, setOverlayOpen] = React.useState(false);
   const showToast = useToastStore((state) => state.showToast);
   const dismissAllToasts = useToastStore((state) => state.dismissAllToasts);
   const handleStack = React.useCallback(() => {
@@ -66,8 +74,29 @@ function ToastViewportStory({ initialStack = false }: { initialStack?: boolean }
         >
           <Text>모두 닫기</Text>
         </Button>
+        {nativeOverlay && process.env.EXPO_OS === "ios" ? (
+          <Button onPress={() => setOverlayOpen(true)}>
+            <Text>오버레이 열기</Text>
+          </Button>
+        ) : null}
       </View>
       {process.env.EXPO_PUBLIC_STORYBOOK_ENABLED !== "true" ? <ToastViewport /> : null}
+      {overlayOpen ? (
+        <FullWindowOverlay>
+          <View className="absolute inset-0 items-center justify-center gap-2 bg-overlay">
+            <Button onPress={() => showToast(notices.error)}>
+              <Text>실패</Text>
+            </Button>
+            <Button
+              variant="outline"
+              onPress={() => setOverlayOpen(false)}
+            >
+              <Text>오버레이 닫기</Text>
+            </Button>
+          </View>
+          <ToastOverlayHost />
+        </FullWindowOverlay>
+      ) : null}
     </GestureHandlerRootView>
   );
 }
@@ -84,4 +113,9 @@ type Story = StoryObj<typeof meta>;
 export const StackDemo: Story = {
   name: "겹쳐 쌓기",
   args: { initialStack: true },
+};
+
+export const NativeOverlay: Story = {
+  name: "iOS 오버레이 위 토스트",
+  args: { nativeOverlay: true },
 };
