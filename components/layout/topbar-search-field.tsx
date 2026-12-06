@@ -50,7 +50,9 @@ function TopbarSearchField({
   const isComposing = React.useRef(false);
   const [hasCompositionText, setHasCompositionText] = React.useState(false);
   const isCompact = variant === "wide-list" || variant === "sidebar-list";
-  const showClear = !readOnly && onChange && (Boolean(value) || hasCompositionText);
+  const canClear = !readOnly && Boolean(onChange);
+  const showClear = canClear && (Boolean(value) || hasCompositionText);
+  const isWeb = process.env.EXPO_OS === "web";
 
   React.useImperativeHandle(inputRef, () => searchInputRef.current!, []);
 
@@ -149,21 +151,27 @@ function TopbarSearchField({
         onBlur={() => setIsFocused(false)}
         onSubmitEditing={onSubmit}
       />
-      {showClear ? (
+      {canClear && (showClear || !isWeb) ? (
         <Pressable
-          accessibilityRole="button"
-          role="button"
+          accessible={showClear}
+          accessibilityElementsHidden={!showClear}
+          importantForAccessibility={showClear ? "auto" : "no-hide-descendants"}
+          accessibilityRole={showClear ? "button" : "none"}
           accessibilityLabel="검색어 지우기"
+          pointerEvents={showClear ? "auto" : "none"}
           className={cn(
-            "group/clear-search shrink-0 items-center justify-center rounded-full web:outline-none web:focus-visible:ring-2 web:focus-visible:ring-inset web:focus-visible:ring-ring",
-            isCompact ? "size-8" : "size-11",
+            "shrink-0 items-center justify-center rounded-full web:outline-none web:focus-visible:ring-2 web:focus-visible:ring-inset web:focus-visible:ring-ring",
+            isWeb && "group/clear-search",
+            showClear ? (isCompact ? "size-8" : "size-11") : "absolute right-0 size-0 opacity-0",
           )}
-          {...(process.env.EXPO_OS === "web" && {
+          {...(isWeb && {
             onMouseDown: (event: React.MouseEvent) => event.preventDefault(),
           })}
           onPress={handleClear}
         >
           <Icon
+            aria-hidden
+            accessibilityElementsHidden
             as={X}
             className="size-4 text-muted-foreground web:group-hover/clear-search:text-foreground"
           />
