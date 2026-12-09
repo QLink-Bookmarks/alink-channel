@@ -14,6 +14,9 @@ test("guests can read the extension privacy article after opening and reloading 
   const title = page.getByText(extensionTitle, { exact: true });
   const article = title.locator("..");
   const articleTitles = page.getByText(/^제\d+조 \(/);
+  const processors = page
+    .getByText("제3조 (개인정보 처리의 위탁 및 국외 이전)", { exact: true })
+    .locator("..");
 
   for (const navigation of ["direct", "reload"]) {
     if (navigation === "reload") await page.reload();
@@ -24,6 +27,14 @@ test("guests can read the extension privacy article after opening and reloading 
     expect((await articleTitles.allTextContents()).map((text) => text.split(" ")[0])).toEqual(
       articleNumbers,
     );
+
+    await expect(processors.getByText("Google LLC", { exact: true })).toBeVisible();
+    await expect(processors.getByText("OpenAI, L.L.C.", { exact: true })).toBeVisible();
+    const anthropic = processors.getByText("Anthropic, PBC", { exact: true });
+    await expect(anthropic).toBeVisible();
+    const anthropicRow = anthropic.locator("../..");
+    await expect(anthropicRow.getByText("미국", { exact: true })).toBeVisible();
+    await expect(anthropicRow.getByText("콘텐츠 AI 요약·분류", { exact: true })).toBeVisible();
 
     for (const disclosure of [
       /현재 페이지.*URL과 제목/,

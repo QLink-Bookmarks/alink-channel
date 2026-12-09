@@ -116,6 +116,7 @@ function ProcessorTable() {
         ]}
       />
       <TableRow cells={["OpenAI, L.L.C.", "미국", "콘텐츠 AI 요약·분류"]} />
+      <TableRow cells={["Anthropic, PBC", "미국", "콘텐츠 AI 요약·분류"]} />
     </View>
   );
 }
