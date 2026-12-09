@@ -4,8 +4,8 @@ import { splitFoldersBySection } from "../lib/folder-pages";
 import { useFolderPagesQuery } from "../queries";
 import type { FolderListStatus } from "../types";
 
-function useFolderSectionData() {
-  const pagesQuery = useFolderPagesQuery();
+function useFolderSectionData(query?: string) {
+  const pagesQuery = useFolderPagesQuery({ query });
   const { fetchNextPage, refetch } = pagesQuery;
 
   const sections = React.useMemo(

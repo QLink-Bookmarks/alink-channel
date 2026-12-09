@@ -5,6 +5,8 @@ import { act, fireEvent, render, screen } from "@testing-library/react-native";
 
 import { ResponsiveShell } from "./responsive-shell";
 
+jest.mock("@/components/layout/list-search-field", () => ({ ListSearchField: () => null }));
+
 const mockRoute = {
   pathname: "/notifications",
   params: {} as Record<string, string>,

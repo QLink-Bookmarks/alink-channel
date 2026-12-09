@@ -187,6 +187,7 @@ function CreateFolderDialog({
     <Sheet
       open={open}
       fitContent
+      keyboardShouldPersistTaps="handled"
       footer={
         created ? undefined : (
           <FolderFormActions
@@ -428,6 +429,7 @@ function EditFolderDialog({ mode, open, folder, onOpenChange, onUpdated }: EditF
       <Sheet
         open={open}
         fitContent
+        keyboardShouldPersistTaps="handled"
         footer={
           useSheetActions && !notice ? (
             <FolderFormActions

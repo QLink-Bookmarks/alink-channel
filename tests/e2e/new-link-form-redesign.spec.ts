@@ -300,7 +300,7 @@ test.describe("AI 정리 옵션 provider (#74)", () => {
     }
     await page.getByRole("textbox", { name: "URL", exact: true }).fill(LINK_URL);
     await aiButton(page).click();
-    await expect(page.getByText("AI 제공자가 필요해요").first()).toBeVisible();
+    await expect(page.getByTestId("toast-card").getByText("AI 제공자가 필요해요")).toBeVisible();
     expect(server.aiRequests).toHaveLength(0);
     expect(server.linkCreates).toHaveLength(0);
   });

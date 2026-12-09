@@ -1,4 +1,5 @@
 import * as React from "react";
+import type { GestureType } from "react-native-gesture-handler";
 import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -122,6 +123,8 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
   const [submitting, setSubmitting] = React.useState<ShareSubmitKind | null>(null);
   const [hasSucceeded, setHasSucceeded] = React.useState(false);
   const [toastKey, setToastKey] = React.useState<number | null>(null);
+  const nextToastKeyRef = React.useRef(0);
+  const sheetPanRef = React.useRef<GestureType>(undefined);
   const submitLockRef = React.useRef(false);
   const [availableHeight, setAvailableHeight] = React.useState(DEFAULT_SHEET_HEIGHT);
   const [measuredHeights, setMeasuredHeights] = React.useState<MeasuredHeights>({});
@@ -160,7 +163,6 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
       if (submitLockRef.current || phase !== "ready") return;
       if (kind === "ai" && !model) return;
       submitLockRef.current = true;
-      setToastKey(null);
       setSubmitting(kind);
       try {
         const thumbnailUrl = await storeSharedThumbnail(sharedUrl, await getThumbnailCandidates());
@@ -180,11 +182,12 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
           });
         }
         setSubmitting(null);
+        setToastKey(null);
         setHasSucceeded(true);
       } catch {
         submitLockRef.current = false;
         setSubmitting(null);
-        setToastKey((key) => (key ?? 0) + 1);
+        setToastKey(++nextToastKeyRef.current);
       }
     },
     [folder.id, generateTodo, getThumbnailCandidates, model, phase, sharedUrl, title],
@@ -210,7 +213,9 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
     setStep("main");
   }, []);
 
-  const handleToastHide = React.useCallback(() => setToastKey(null), []);
+  const handleToastHide = React.useCallback((key: number) => {
+    setToastKey((current) => (current === key ? null : current));
+  }, []);
 
   const handleFinished = React.useCallback(() => close(), []);
 
@@ -306,6 +311,7 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
       isReducedMotion={isReducedMotion}
       isSwipeEnabled={step === "main" && !isInputLocked}
       overlay={hasSucceeded ? <ArchivedSuccess onFinished={handleFinished} /> : null}
+      panRef={sheetPanRef}
       onAvailableHeightChange={setAvailableHeight}
       onDismiss={handleDismiss}
     >
@@ -318,6 +324,16 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
         onHeightChange={handleMainHeight}
       >
         <ShareMainStep
+          failureToast={
+            toastKey === null ? null : (
+              <ShareFailureToast
+                message={SAVE_FAILURE_MESSAGE}
+                sheetPanRef={sheetPanRef}
+                showKey={toastKey}
+                onHide={handleToastHide}
+              />
+            )
+          }
           folder={folder}
           generateTodo={generateTodo}
           header={header}
@@ -365,14 +381,6 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
             onSelectModel={setModel}
           />
         </ShareStepLayer>
-      ) : null}
-      {toastKey !== null ? (
-        <ShareFailureToast
-          key={toastKey}
-          message={SAVE_FAILURE_MESSAGE}
-          showKey={toastKey}
-          onHide={handleToastHide}
-        />
       ) : null}
     </ShareSheetFrame>
   );

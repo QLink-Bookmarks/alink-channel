@@ -8,7 +8,6 @@ function notifyLoginFailed() {
     description: "잠시 후 다시 시도해주세요.",
     variant: "error",
     sourceKey: "auth-login",
-    dismissible: true,
   });
 }
 

@@ -2,6 +2,7 @@ import * as React from "react";
 import { type LayoutChangeEvent, ScrollView, View } from "react-native";
 
 import { BrandHeader } from "@/components/layout/brand-header";
+import { ListSearchField } from "@/components/layout/list-search-field";
 import {
   SIDEBAR_ITEM_HEIGHT,
   Sidebar,
@@ -11,6 +12,7 @@ import {
 } from "@/components/layout/sidebar";
 import { Kbd } from "@/components/ui/kbd";
 import { Text } from "@/components/ui/text";
+import { FolderSearchResults } from "@/features/folders/components/folder-search-results";
 import { FolderSections } from "@/features/folders/components/folder-sections";
 import { useUncategorizedCount } from "@/features/folders/hooks/use-uncategorized-count";
 import { UNCATEGORIZED_FOLDER_ID } from "@/features/folders/lib/folder-pages";
@@ -18,6 +20,7 @@ import { useFolderQuery } from "@/features/folders/queries";
 import type { Folder } from "@/features/folders/types";
 import { useDisplaySettings } from "@/stores/display-settings";
 import type { FolderSection } from "@/stores/folder-navigation";
+import { useListSearch } from "@/stores/list-search";
 
 import { useNewLinkShortcutLabel } from "../hooks/use-new-link-shortcut-label";
 import { getFolderIdFromPath } from "../lib/folder-path";
@@ -73,6 +76,7 @@ function WideSidebar({
   onAddFolderPress,
   onProfilePress,
 }: WideSidebarProps) {
+  const { folderQuery, setFolderQuery } = useListSearch();
   const accent = useDisplaySettings((state) => state.display.accent);
   const theme = useDisplaySettings((state) => state.display.theme);
   const uncategorizedCount = useUncategorizedCount();
@@ -217,21 +221,37 @@ function WideSidebar({
           className="min-h-0 shrink border-t border-sidebar-border pt-1.5"
           onLayout={handleBlockLayout("folderArea")}
         >
+          <View className="py-2">
+            <ListSearchField
+              variant="sidebar-list"
+              placeholder="폴더 검색"
+              value={folderQuery}
+              onChange={setFolderQuery}
+            />
+          </View>
           <View
             className="min-h-0 shrink"
             onLayout={handleBlockLayout("folderSections")}
           >
-            <FolderSections
-              availableHeight={getFolderSectionsAvailableHeight}
-              currentFolder={currentFolderQuery.folder}
-              listKey={folderListKey}
-              minVisibleRows={MIN_VISIBLE_FOLDER_ROWS}
-              rowHeight={SIDEBAR_ITEM_HEIGHT}
-              surface="sidebar"
-              renderRow={renderFolderRow}
-              onAddPress={onAddFolderPress}
-              onMinHeightChange={handleFolderMinHeightChange}
-            />
+            {folderQuery.trim() ? (
+              <FolderSearchResults
+                compact
+                query={folderQuery}
+                renderRow={renderFolderRow}
+              />
+            ) : (
+              <FolderSections
+                availableHeight={getFolderSectionsAvailableHeight}
+                currentFolder={currentFolderQuery.folder}
+                listKey={folderListKey}
+                minVisibleRows={MIN_VISIBLE_FOLDER_ROWS}
+                rowHeight={SIDEBAR_ITEM_HEIGHT}
+                surface="sidebar"
+                renderRow={renderFolderRow}
+                onAddPress={onAddFolderPress}
+                onMinHeightChange={handleFolderMinHeightChange}
+              />
+            )}
           </View>
         </View>
 

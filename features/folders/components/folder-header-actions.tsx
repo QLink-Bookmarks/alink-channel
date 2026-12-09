@@ -353,14 +353,12 @@ function ShareFolderPlaceholder({
 
     if (result === "copied") {
       showToast({
-        durationMs: 3000,
         sourceKey: "folder-invite-share",
         title: "초대 링크를 복사했어요.",
         variant: "success",
       });
     } else if (result === "failed") {
       showToast({
-        durationMs: 3000,
         sourceKey: "folder-invite-share",
         title: "초대 링크 공유에 실패했어요.",
         variant: "error",
@@ -384,8 +382,6 @@ function ShareFolderPlaceholder({
     setSelectedMember(null);
     onOpenChange(false);
     showToast({
-      dismissible: true,
-      durationMs: 3000,
       sourceKey: "folder-member-delete",
       title: "공유 폴더 멤버에서 제외됐습니다.",
       variant: "success",

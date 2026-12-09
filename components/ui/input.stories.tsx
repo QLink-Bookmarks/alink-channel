@@ -87,10 +87,12 @@ export const Variants: Story = {
         variant="pill"
         placeholder="필"
       />
-      <Input
-        variant="inline"
-        placeholder="인라인"
-      />
+      <View className="rounded-md bg-card px-3">
+        <Input
+          variant="inline"
+          placeholder="인라인 검색"
+        />
+      </View>
     </View>
   ),
 };

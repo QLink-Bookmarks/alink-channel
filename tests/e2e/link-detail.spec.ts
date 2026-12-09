@@ -607,7 +607,9 @@ test.describe("refresh", () => {
     failing = true;
     await refresh.click();
     // React Query retries three times before giving up.
-    await expect(page.getByText("새로고침에 실패했어요.")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("toast-card").getByText("새로고침에 실패했어요.")).toBeVisible({
+      timeout: 30_000,
+    });
     await expect(refresh).toHaveAttribute("aria-label", "새로고침 실패, 다시 시도");
     await expect(refresh).toBeEnabled();
     await expect(page.getByTestId("link-detail-title")).toContainText("Reanimated 3");
