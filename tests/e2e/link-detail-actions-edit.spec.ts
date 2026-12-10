@@ -754,8 +754,8 @@ test.describe("editing actions in place", () => {
 
     const save = page.getByTestId("link-detail-todos-save");
     const summary = page.getByTestId("todo-error-summary");
-    const alert = page.getByText("아무것도 저장되지 않았어요. 표시한 액션을 확인해주세요.");
-    const error = page.getByText("이 액션은 저장할 수 없어요. 고치거나 지운 뒤 다시 저장해주세요.");
+    const alert = page.getByText("액션을 확인해주세요.", { exact: true });
+    const error = page.getByText("액션 저장을 실패했어요.", { exact: true });
     for (const attempt of [1, 2]) {
       await save.click();
       await expect(alert).toBeVisible();
@@ -799,9 +799,7 @@ test.describe("editing actions in place", () => {
       await editor(page).getByPlaceholder("액션 제목").last().fill("저장하지 못한 새 액션");
       state.details[1].todos = state.details[1].todos.filter((todo) => todo.id !== 21);
       await page.getByTestId("link-detail-todos-save").click();
-      await expect(
-        page.getByText("아무것도 저장되지 않았어요. 표시한 액션을 확인해주세요."),
-      ).toBeVisible();
+      await expect(page.getByText("액션을 확인해주세요.", { exact: true })).toBeVisible();
       if (exit === "cancel") await page.getByTestId("link-detail-todos-cancel").click();
       else await page.reload();
       await expect(card(page, "항공권 가격 확인").getByRole("checkbox")).not.toBeChecked();
@@ -853,25 +851,19 @@ test.describe("editing actions in place", () => {
     await editorRow(page, longTitle).getByPlaceholder("액션 제목").fill(`${longTitle}!`);
     state.details[1].todos = state.details[1].todos.filter((todo) => todo.id !== 111);
     const save = page.getByTestId("link-detail-todos-save");
-    const alert = page.getByText("아무것도 저장되지 않았어요. 표시한 액션을 확인해주세요.");
+    const alert = page.getByText("액션을 확인해주세요.", { exact: true });
     await save.click();
     await expect(alert).toBeVisible();
     await expect(page.getByTestId("todo-error-summary")).toHaveText("확인할 액션이 1개 있어요");
     const row = editorRow(page, `${longTitle}!`);
-    const error = row.getByText("이 액션은 저장할 수 없어요. 고치거나 지운 뒤 다시 저장해주세요.");
+    const error = row.getByText("액션 저장을 실패했어요.", { exact: true });
     await error.scrollIntoViewIfNeeded();
     await expect(error).toBeInViewport();
-    const dimensions = await error.evaluate((node) => {
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      return {
-        scrollWidth: node.scrollWidth,
-        width: node.clientWidth,
-        lines: new Set([...range.getClientRects()].map((rect) => rect.top)).size,
-      };
-    });
+    const dimensions = await error.evaluate((node) => ({
+      scrollWidth: node.scrollWidth,
+      width: node.clientWidth,
+    }));
     expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.width + 1);
-    if (!isWideProject()) expect(dimensions.lines).toBeGreaterThan(1);
 
     await (
       isWideProject()

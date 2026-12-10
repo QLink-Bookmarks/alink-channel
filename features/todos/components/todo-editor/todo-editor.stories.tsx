@@ -142,7 +142,7 @@ export const SaveRejected: Story = {
       draft({
         id: "rejected",
         title: "렌터카 예약 확인",
-        saveError: "이 액션은 저장할 수 없어요. 고치거나 지운 뒤 다시 저장해주세요.",
+        saveError: "액션 저장을 실패했어요.",
       }),
       draft({ id: "other", title: "숙소 2박 결제" }),
     ],

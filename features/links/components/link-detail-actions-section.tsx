@@ -21,7 +21,7 @@ import { UnsavedChangesDialog } from "./unsaved-changes-dialog";
 import { CircleAlert } from "lucide-react-native/icons";
 
 const SAVE_FAILED_MESSAGE = "액션을 저장하지 못했어요. 잠시 후 다시 시도해주세요.";
-const SAVE_REJECTED_MESSAGE = "아무것도 저장되지 않았어요. 표시한 액션을 확인해주세요.";
+const SAVE_REJECTED_MESSAGE = "액션을 확인해주세요.";
 
 type LinkDetailActionsSectionProps = {
   linkId: number;

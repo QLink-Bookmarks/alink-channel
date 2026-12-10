@@ -40,7 +40,7 @@ type DraftPatch = Partial<Omit<TodoDraftEditorItem, "id">>;
 
 const LINK_LISTS_QUERY_KEY = ["links", "list"] as const;
 const TODO_NOT_FOUND_CODE = "TODO_404_0003";
-const REJECTED_TODO_MESSAGE = "이 액션은 저장할 수 없어요. 고치거나 지운 뒤 다시 저장해주세요.";
+const REJECTED_TODO_MESSAGE = "액션 저장을 실패했어요.";
 
 // A saved action that lost its title is refused like a new one: an action needs a title.
 function requireSavedTitles(

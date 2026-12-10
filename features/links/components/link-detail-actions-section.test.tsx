@@ -18,7 +18,7 @@ jest.mock("./unsaved-changes-dialog", () => ({ UnsavedChangesDialog: () => null 
 afterEach(() => jest.restoreAllMocks());
 
 it.each([
-  ["rejected", "아무것도 저장되지 않았어요. 표시한 액션을 확인해주세요."],
+  ["rejected", "액션을 확인해주세요."],
   ["failed", "액션을 저장하지 못했어요. 잠시 후 다시 시도해주세요."],
 ])("announces the %s save message on iOS", (saveError, message) => {
   jest.replaceProperty(process, "env", { ...process.env, EXPO_OS: "ios" });
