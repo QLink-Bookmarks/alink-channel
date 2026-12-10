@@ -183,6 +183,10 @@ test.describe("내 정리 rows", () => {
     await expect(
       page.getByTestId("toast-card").getByText("수정했어요.", { exact: true }),
     ).toBeVisible();
+    await page.goto("/links");
+    await expect(
+      page.getByTestId("link-card").getByText("온보딩 문서 v2", { exact: true }),
+    ).toBeVisible();
   });
 
   test("a blank title blocks saving and a rejected title stays in the editor", async ({ page }) => {
@@ -457,7 +461,10 @@ test.describe("editing actions in place", () => {
     await expect(card(page, "숙소 2박 결제")).toHaveCount(0);
     await expect(card(page, "렌터카 예약 확인")).toBeVisible();
 
-    await page.reload();
+    await page.goto("/links");
+    const updatedLink = page.getByTestId("link-card").filter({ hasText: state.details[1].title });
+    await expect(updatedLink.getByTestId("todo-count-badge")).toHaveAccessibleName("액션 3개");
+    await updatedLink.getByTestId("link-card-body").click();
     await expect(card(page, "항공권 최저가 확인")).toBeVisible();
     await expect(card(page, "공항 픽업 예약")).toBeVisible();
     await expect(card(page, "숙소 2박 결제")).toHaveCount(0);
@@ -788,6 +795,8 @@ test.describe("editing actions in place", () => {
       await card(page, "렌터카 예약 확인").getByTestId("todo-item-title").click();
       await editorRow(page, "렌터카 예약 확인").getByPlaceholder("액션 제목").fill("동시 수정");
       await editorRow(page, "항공권 가격 확인").getByRole("checkbox").click();
+      await todosRow(page).getByRole("button", { name: "액션 추가" }).click();
+      await editor(page).getByPlaceholder("액션 제목").last().fill("저장하지 못한 새 액션");
       state.details[1].todos = state.details[1].todos.filter((todo) => todo.id !== 21);
       await page.getByTestId("link-detail-todos-save").click();
       await expect(
@@ -798,6 +807,7 @@ test.describe("editing actions in place", () => {
       await expect(card(page, "항공권 가격 확인").getByRole("checkbox")).not.toBeChecked();
       await expect(card(page, "렌터카 예약 확인")).toHaveCount(0);
       await expect(card(page, "동시 수정")).toHaveCount(0);
+      await expect(card(page, "저장하지 못한 새 액션")).toHaveCount(0);
       await expect(editor(page)).toHaveCount(0);
     });
   }
@@ -826,6 +836,7 @@ test.describe("editing actions in place", () => {
   test("leaving a long rejected edit and choosing save keeps the detail and its draft open", async ({
     page,
   }) => {
+    if (!isWideProject()) await page.setViewportSize({ width: 320, height: 844 });
     const { state } = await setUpDetail(page);
     const longTitle = "공항 셔틀 첫차, 렌터카 반납 장소와 주차 요금까지 한 번에 확인하기";
     state.details[1].todos = [
@@ -850,11 +861,17 @@ test.describe("editing actions in place", () => {
     const error = row.getByText("이 액션은 저장할 수 없어요. 고치거나 지운 뒤 다시 저장해주세요.");
     await error.scrollIntoViewIfNeeded();
     await expect(error).toBeInViewport();
-    const dimensions = await error.evaluate((node) => ({
-      scrollWidth: node.scrollWidth,
-      width: node.clientWidth,
-    }));
+    const dimensions = await error.evaluate((node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return {
+        scrollWidth: node.scrollWidth,
+        width: node.clientWidth,
+        lines: new Set([...range.getClientRects()].map((rect) => rect.top)).size,
+      };
+    });
     expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.width + 1);
+    if (!isWideProject()) expect(dimensions.lines).toBeGreaterThan(1);
 
     await (
       isWideProject()
@@ -920,6 +937,7 @@ test.describe("editing actions in place", () => {
     await expect(save.getByLabel("저장 중")).toBeVisible();
     await expect(title).not.toBeEditable();
     await expect(page.getByTestId("link-detail-todos-cancel")).toBeDisabled();
+    await expect(todosRow(page).getByRole("button", { name: "액션 추가" })).toBeDisabled();
     await save.click({ force: true });
     await expect(editor(page)).toHaveCount(0);
     expect(writes(state)).toEqual(["PATCH /api/links/2/todos"]);
