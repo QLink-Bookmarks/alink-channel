@@ -470,6 +470,7 @@ for (const { entry, expectedReturn } of [
       faviconUrl: null,
       isVideo: false,
       content: { excerpt: null },
+      access: "PUBLIC",
       todos: null,
     };
     const accessTokens: (string | undefined)[] = [];
@@ -621,6 +622,7 @@ for (const { label, href, fromLink } of [
                 faviconUrl: null,
                 isVideo: false,
                 content: { excerpt: null },
+                access: "PUBLIC",
                 todos: null,
               }
             : { id: folder.id, name: folder.name, emoji: folder.emoji, myLinkCounts: 0 };

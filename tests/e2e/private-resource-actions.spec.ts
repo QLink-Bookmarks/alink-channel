@@ -135,6 +135,7 @@ for (const [role, actorId] of [
               isVideo,
               ...folderFields,
               content: { excerpt: null },
+              access: "PUBLIC",
               todos: null,
             }),
           });

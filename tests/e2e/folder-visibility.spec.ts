@@ -241,7 +241,7 @@ for (const committed of [false, true]) {
       links: [link],
       details: { [link.id]: makeDetail(link, { isOwner: true, isPublic: false }) },
       handlers: {
-        "PUT /api/links/1": (route, request) => {
+        "PATCH /api/links/1": (route, request) => {
           const { title } = request.postDataJSON() as { title: string };
           state.details[link.id] = {
             ...state.details[link.id],
@@ -883,6 +883,7 @@ for (const kind of [
         folderId: destination.id,
         isPublic: false,
         memo: "숨길 메모",
+        access: "MEMBER",
         sourceType: "INPUT",
         tags: [],
         title: "example.com/private-ai",

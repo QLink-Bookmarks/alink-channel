@@ -60,6 +60,7 @@ async function mockPublicFolder(page: Page) {
           faviconUrl: null,
           isVideo: false,
           content: { excerpt: null },
+          access: "PUBLIC",
           todos: null,
         });
       } else if (url.pathname.endsWith("/links")) {
