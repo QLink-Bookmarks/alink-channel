@@ -300,7 +300,13 @@ for (const committed of [false, true]) {
     await expect(overlay.getByRole("button", { name: "전체 공개", pressed: true })).toBeVisible();
     const privateOption = overlay.getByRole("button", { name: "나만 보기" });
     await privateOption.focus();
-    expect(state.requests.filter(({ method }) => method === "PUT")).toHaveLength(committed ? 2 : 3);
+    const writesForEdit = () =>
+      state.requests.filter(
+        ({ method, path }) =>
+          (method === "PATCH" && path === "/api/links/1") ||
+          (method === "PUT" && path === "/api/links/1/privacy"),
+      );
+    expect(writesForEdit()).toHaveLength(committed ? 2 : 3);
     await page.keyboard.press("Enter");
     await expect(privateOption).toHaveAttribute("aria-pressed", "true");
     if (isWideProject()) {
@@ -310,9 +316,9 @@ for (const committed of [false, true]) {
       await page.getByLabel("닫기", { exact: true }).click();
     }
 
-    const writes = state.requests.filter(({ method }) => method === "PUT");
+    const writes = writesForEdit();
     expect(writes.map(({ path, body }) => [path, body])).toEqual([
-      ["/api/links/1", expect.objectContaining({ title: "이름과 함께 변경", folderId: FOLDER_ID })],
+      ["/api/links/1", { title: "이름과 함께 변경" }],
       ["/api/links/1/privacy", { isPublic: true }],
       ...(committed ? [] : [["/api/links/1/privacy", { isPublic: true }]]),
       ["/api/links/1/privacy", { isPublic: false }],

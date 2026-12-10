@@ -180,7 +180,31 @@ test.describe("내 정리 rows", () => {
       { method: "PATCH", body: { title: "온보딩 문서 v2" } },
     ]);
     expect(state.details[2]).toMatchObject(concurrent);
-    await expect(page.getByText("수정했어요.", { exact: true })).toBeVisible();
+    await expect(
+      page.getByTestId("toast-card").getByText("수정했어요.", { exact: true }),
+    ).toBeVisible();
+  });
+
+  test("a blank title blocks saving and a rejected title stays in the editor", async ({ page }) => {
+    const { state } = await setUpDetail(page);
+    await openDetail(page, 2);
+    const title = page.getByPlaceholder("링크 제목");
+    const save = page.getByRole("button", { name: "저장", exact: true });
+    const toast = page.getByTestId("toast-card");
+    await page.getByTestId("link-detail-edit").click();
+    await title.fill(" ");
+    await save.click();
+    await expect(toast.getByText("제목을 입력해주세요.", { exact: true })).toBeVisible();
+    expect(state.requests.some(({ method }) => method === "PATCH")).toBe(false);
+    await page.route("**/api/links/2", (route) =>
+      route.request().method() === "PATCH"
+        ? route.fulfill({ status: 500, json: { success: false, data: null } })
+        : route.fallback(),
+    );
+    await title.fill("저장할 제목");
+    await save.click();
+    await expect(toast.getByText("수정에 실패했어요.", { exact: true })).toBeVisible();
+    await expect(title).toHaveValue("저장할 제목");
   });
 });
 
@@ -492,6 +516,35 @@ test.describe("editing actions in place", () => {
     expect(state.details[4].todos[0]).toMatchObject({ title: "물때 확인 완료", reminderAt });
   });
 
+  test("a changed past time blocks saving until reverted", async ({ page }) => {
+    const { state } = await setUpDetail(page);
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    yesterday.setHours(9, 0, 0, 0);
+    const reminderAt = yesterday.toISOString();
+    state.details[4].todos[0].reminderAt = reminderAt;
+    await openDetail(page, 4);
+    await card(page, "물때 확인").getByTestId("todo-item-title").click();
+    const row = editorRow(page, "물때 확인");
+    const chooseHour = async (shown: string, hour: string) => {
+      await row.getByText(shown, { exact: true }).click();
+      const picker = page.getByText("시간선택", { exact: true }).locator("..");
+      await picker.getByText(hour, { exact: true }).first().click();
+      await picker.getByRole("button", { name: "확인", exact: true }).click();
+      await expect(picker).toHaveCount(0);
+    };
+    const save = page.getByTestId("link-detail-todos-save");
+    await chooseHour("오전 9:00", "10");
+    await expect(row.getByText("이미 지난 시간이에요", { exact: true })).toBeVisible();
+    await save.click();
+    expect(writes(state)).toHaveLength(0);
+    await chooseHour("오전 10:00", "09");
+    await expect(row.getByText("이미 지난 시간이에요", { exact: true })).toHaveCount(0);
+    await save.click();
+    await expect(card(page, "물때 확인")).toContainText("(지남)");
+    expect(state.details[4].todos[0].reminderAt).toBe(reminderAt);
+  });
+
   test("saving unchanged closes the editor without writing, and deleting all leaves the add button", async ({
     page,
   }) => {
@@ -768,6 +821,52 @@ test.describe("editing actions in place", () => {
     await page.getByTestId("link-detail-todos-cancel").click();
     await expect(card(page, "항공권 가격 확인")).toBeVisible();
     await expect(card(page, "렌터카 예약 확인")).toHaveCount(0);
+  });
+
+  test("leaving a long rejected edit and choosing save keeps the detail and its draft open", async ({
+    page,
+  }) => {
+    const { state } = await setUpDetail(page);
+    const longTitle = "공항 셔틀 첫차, 렌터카 반납 장소와 주차 요금까지 한 번에 확인하기";
+    state.details[1].todos = [
+      ...Array.from({ length: 11 }, (_, index) => ({
+        id: 100 + index,
+        title: `여행 준비 ${index + 1}`,
+        reminderAt: null,
+        completedAt: null,
+      })),
+      { id: 111, title: longTitle, reminderAt: null, completedAt: null },
+    ];
+    await openDetail(page, 1);
+    await card(page, longTitle).getByTestId("todo-item-title").click();
+    await editorRow(page, longTitle).getByPlaceholder("액션 제목").fill(`${longTitle}!`);
+    state.details[1].todos = state.details[1].todos.filter((todo) => todo.id !== 111);
+    const save = page.getByTestId("link-detail-todos-save");
+    const alert = page.getByText("아무것도 저장되지 않았어요. 표시한 액션을 확인해주세요.");
+    await save.click();
+    await expect(alert).toBeVisible();
+    await expect(page.getByTestId("todo-error-summary")).toHaveText("확인할 액션이 1개 있어요");
+    const row = editorRow(page, `${longTitle}!`);
+    const error = row.getByText("이 액션은 저장할 수 없어요. 고치거나 지운 뒤 다시 저장해주세요.");
+    await error.scrollIntoViewIfNeeded();
+    await expect(error).toBeInViewport();
+    const dimensions = await error.evaluate((node) => ({
+      scrollWidth: node.scrollWidth,
+      width: node.clientWidth,
+    }));
+    expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.width + 1);
+
+    await (
+      isWideProject()
+        ? page.getByTestId("link-detail-close")
+        : page.getByRole("button", { name: "뒤로", exact: true })
+    ).click();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog.getByText("저장하지 않은 변경사항이 있어요")).toBeVisible();
+    await dialog.getByRole("button", { name: "저장", exact: true }).click();
+    await expect(alert).toBeVisible();
+    await expect(row).toBeAttached();
+    expect(writes(state)).toHaveLength(2);
   });
 
   test("after a completion failure retry keeps the saved batch and sends only the remaining completion", async ({
