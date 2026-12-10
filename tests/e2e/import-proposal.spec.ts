@@ -81,7 +81,6 @@ test.describe("proposal contents", () => {
       "aws",
       "읽을거리",
       "취업",
-      "팀 위키",
       "새 폴더 자바",
       "새 폴더 취업 2",
       "새 폴더 여행",
@@ -92,6 +91,7 @@ test.describe("proposal contents", () => {
     await expect(folderRow(scope, "aws")).toContainText("+2");
     await expect(folderRow(scope, "읽을거리")).not.toContainText("+");
     await expect(folderRow(scope, "새 폴더 자바")).toContainText("+3");
+    await expect(folderRow(scope, "팀 위키")).toHaveCount(0);
   });
 
   test("every new folder and link is listed without being cut to 외 N개", async ({ page }) => {
