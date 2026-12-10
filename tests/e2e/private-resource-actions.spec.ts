@@ -76,16 +76,19 @@ for (const [role, actorId] of [
           }),
         ...Object.fromEntries(
           entries.map((entry) => [
-            `PUT /api/todos/${entry.todoId}`,
+            `PATCH /api/links/${entry.id}/todos`,
             (route: Route) => {
-              const { title } = route.request().postDataJSON();
+              const { todosToUpdate } = route.request().postDataJSON();
+              expect(todosToUpdate).toHaveLength(1);
+              const [{ id, title }] = todosToUpdate;
+              expect(id).toBe(entry.todoId);
               writes.push(title);
               const updated = {
                 ...details[entry.id],
                 todos: [{ ...details[entry.id].todos[0], title }],
               };
               details[entry.id] = updated;
-              return route.fulfill({ json: envelope({ id: entry.todoId }) });
+              return route.fulfill({ json: envelope({ todos: updated.todos }) });
             },
           ]),
         ),

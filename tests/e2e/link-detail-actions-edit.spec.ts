@@ -861,8 +861,8 @@ test.describe("editing actions in place", () => {
         ? page.getByTestId("link-detail-close")
         : page.getByRole("button", { name: "뒤로", exact: true })
     ).click();
-    const dialog = page.getByRole("alertdialog");
-    await expect(dialog.getByText("저장하지 않은 변경사항이 있어요")).toBeVisible();
+    const dialog = page.getByRole("dialog", { name: "저장하지 않은 변경사항이 있어요" });
+    await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: "저장", exact: true }).click();
     await expect(alert).toBeVisible();
     await expect(row).toBeAttached();

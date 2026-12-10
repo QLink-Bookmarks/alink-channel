@@ -313,7 +313,10 @@ for (const committed of [false, true]) {
       await page.keyboard.press("Escape");
       await expect(share).toBeFocused();
     } else {
-      await page.getByLabel("닫기", { exact: true }).click();
+      await page
+        .getByRole("dialog", { name: "내 링크 페이지 공유" })
+        .getByLabel("닫기", { exact: true })
+        .click();
     }
 
     const writes = writesForEdit();
