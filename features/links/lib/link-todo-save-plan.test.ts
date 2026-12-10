@@ -141,6 +141,22 @@ describe("planTodoSave", () => {
     ]);
   });
 
+  it("omits a newly chosen past reminder when creating a completed action", () => {
+    const draft = { ...saved[0], id: "new", title: "완료한 새 액션", done: true };
+
+    expect(planTodoSave(saved, [...saved, draft]).batch.todosToCreate).toMatchObject([
+      { title: draft.title, reminderAt: null },
+    ]);
+  });
+
+  it("clears a completed action's reminder changed to a different past time", () => {
+    const draft = { ...saved[0], date: { year: 2020, month: 10, day: 15 }, done: true };
+
+    expect(planTodoSave(saved, [draft, ...saved.slice(1)]).batch.todosToUpdate).toMatchObject([
+      { id: 1, reminderAt: null },
+    ]);
+  });
+
   it("keeps the acknowledged batch out of a completion retry and associates new rows with returned IDs", () => {
     const fresh = { ...createEmptyTodoDraft(), title: "새 액션", done: true };
     const drafts = [editTitle(saved[0], "렌터카 반납"), saved[1], fresh];

@@ -11,7 +11,6 @@ import type {
 import {
   TITLE_REQUIRED_ERROR,
   countTodoDraftErrors,
-  getLivePastError,
   validateTodoDrafts,
 } from "@/features/todos/lib/todo-schedule";
 import { useToggleTodoCompletedMutation } from "@/features/todos/mutations";
@@ -189,14 +188,7 @@ function useLinkTodoEdit({ linkId, todos }: { linkId: number; todos: LinkTodo[] 
     if (isSavingRef.current) return false;
 
     const checked = validateTodoDrafts(draftsRef.current);
-    let current: TodoDraftEditorItem[] = requireSavedTitles(checked.todos, savedRef.current).map(
-      (draft) => ({
-        ...draft,
-        validationError:
-          draft.validationError ??
-          (draft.done ? getLivePastError({ ...draft, done: false }) : null),
-      }),
-    );
+    let current = requireSavedTitles(checked.todos, savedRef.current);
     if (current.some((draft) => draft.titleError || draft.validationError)) {
       setSaveError(null);
       setDrafts(current);

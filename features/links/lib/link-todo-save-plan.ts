@@ -114,7 +114,19 @@ function hasUnsavedTodoChanges(
   });
 }
 
-function planTodoSave(saved: SavedTodoDraft[], drafts: TodoDraftEditorItem[]): TodoSavePlan {
+function buildChangedSchedule(draft: TodoDraftEditorItem, nowMs: number): TodoScheduleApiFields {
+  const schedule = buildScheduleApiFields(draft);
+  if (draft.done && schedule.reminderAt && Date.parse(schedule.reminderAt) <= nowMs) {
+    return { ...schedule, reminderAt: null };
+  }
+  return schedule;
+}
+
+function planTodoSave(
+  saved: SavedTodoDraft[],
+  drafts: TodoDraftEditorItem[],
+  nowMs = Date.now(),
+): TodoSavePlan {
   const savedById = new Map(saved.map((todo) => [String(todo.id), todo]));
   const draftIds = new Set(drafts.map((draft) => String(draft.id)));
   const batch: PatchLinkTodosRequest = {
@@ -132,14 +144,14 @@ function planTodoSave(saved: SavedTodoDraft[], drafts: TodoDraftEditorItem[]): T
     const title = draft.title.trim();
     if (!savedTodo) {
       if (hasTodoDraftContent(draft)) {
-        batch.todosToCreate.push({ title, ...buildScheduleApiFields(draft) });
+        batch.todosToCreate.push({ title, ...buildChangedSchedule(draft, nowMs) });
         createDraftIds.push(draft.id);
       }
       continue;
     }
     if (isTodoDraftChanged(savedTodo, draft)) {
       const schedule = isTodoScheduleChanged(savedTodo, draft)
-        ? buildScheduleApiFields(draft)
+        ? buildChangedSchedule(draft, nowMs)
         : savedTodo.savedSchedule;
       batch.todosToUpdate.push({
         id: Number(draft.id),
