@@ -34,7 +34,7 @@ const serverToWeekday: Record<RepeatDay, WeekdayValue> = {
 
 const DEFAULT_WEEKDAYS: WeekdayValue[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
-/** Schedule fields shared by CreateLinkTodoRequest, CreateTodoRequest, UpdateTodoRequest. */
+/** Schedule fields shared by the link and action write requests. */
 type TodoScheduleApiFields = {
   reminderAt?: string | null;
   repeatUntil?: string | null;

@@ -39,6 +39,7 @@ type LinkTodoEditMode = "view" | "edit";
 type DraftPatch = Partial<Omit<TodoDraftEditorItem, "id">>;
 
 const LINK_LISTS_QUERY_KEY = ["links", "list"] as const;
+const TODO_NOT_FOUND_CODE = "TODO_404_0003";
 const REJECTED_TODO_MESSAGE = "이 액션은 저장할 수 없어요. 고치거나 지운 뒤 다시 저장해주세요.";
 
 // A saved action that lost its title is refused like a new one: an action needs a title.
@@ -249,7 +250,7 @@ function useLinkTodoEdit({ linkId, todos }: { linkId: number; todos: LinkTodo[] 
       const rejectedId = batchPending ? getRejectedTodoDraftId(plan, detail?.target) : undefined;
       if (rejectedId !== undefined && current.some((draft) => draft.id === rejectedId)) {
         failure = "rejected";
-        if (detail?.code === "TODO_404_0003" && plan.updateDraftIds.includes(rejectedId)) {
+        if (detail?.code === TODO_NOT_FOUND_CODE && plan.updateDraftIds.includes(rejectedId)) {
           missingUpdateIdsRef.current.add(rejectedId);
         }
         setDrafts(
