@@ -1,5 +1,5 @@
 import * as React from "react";
-import { View } from "react-native";
+import { AccessibilityInfo, View } from "react-native";
 
 import { ActivityIndicator } from "@/components/ui/activity-indicator";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,7 @@ import { UnsavedChangesDialog } from "./unsaved-changes-dialog";
 import { CircleAlert } from "lucide-react-native/icons";
 
 const SAVE_FAILED_MESSAGE = "액션을 저장하지 못했어요. 잠시 후 다시 시도해주세요.";
+const SAVE_REJECTED_MESSAGE = "아무것도 저장되지 않았어요. 표시한 액션을 확인해주세요.";
 
 type LinkDetailActionsSectionProps = {
   linkId: number;
@@ -30,7 +31,11 @@ type LinkDetailActionsSectionProps = {
   onEditingChange: (editing: boolean) => void;
 };
 
-function SaveFailedAlert() {
+function SaveFailedAlert({ message }: { message: string }) {
+  React.useEffect(() => {
+    if (process.env.EXPO_OS === "ios") AccessibilityInfo.announceForAccessibility(message);
+  }, [message]);
+
   return (
     <View
       accessibilityLiveRegion="polite"
@@ -42,9 +47,7 @@ function SaveFailedAlert() {
         as={CircleAlert}
         className="size-4 shrink-0 text-destructive"
       />
-      <Text className="min-w-0 flex-1 text-[13px] font-medium text-foreground">
-        {SAVE_FAILED_MESSAGE}
-      </Text>
+      <Text className="min-w-0 flex-1 text-[13px] font-medium text-foreground">{message}</Text>
     </View>
   );
 }
@@ -188,7 +191,11 @@ function LinkDetailActionsSection({
             onRemoveTodo={edit.handleRemove}
           />
           {leaveConfirm}
-          {edit.saveFailed ? <SaveFailedAlert /> : null}
+          {edit.saveError ? (
+            <SaveFailedAlert
+              message={edit.saveError === "rejected" ? SAVE_REJECTED_MESSAGE : SAVE_FAILED_MESSAGE}
+            />
+          ) : null}
           {isWide ? null : <TodoErrorSummary count={edit.errorCount} />}
           <View className="flex-row items-center gap-3 pt-1">
             {isWide ? (

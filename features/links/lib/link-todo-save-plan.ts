@@ -2,21 +2,22 @@ import type { TodoDraftEditorItem } from "@/features/todos/components/todo-draft
 import type { WeekdayValue } from "@/features/todos/components/todo-editor/todo-editor";
 import {
   DEFAULT_WEEKDAYS,
+  type TodoScheduleApiFields,
   buildScheduleApiFields,
-  isReminderAtPast,
   readScheduleFromTodo,
 } from "@/features/todos/lib/todo-schedule";
-import type { CreateTodoRequest, UpdateTodoRequest } from "@/features/todos/types";
 
-import type { LinkTodo } from "../types";
+import type { LinkTodo, PatchLinkTodosRequest } from "../types";
 
 type TodoId = TodoDraftEditorItem["id"];
 
-type LinkTodoSaveStep =
-  | { kind: "delete"; todoId: TodoId }
-  | { kind: "update"; todoId: TodoId; payload: UpdateTodoRequest }
-  | { kind: "complete"; todoId: TodoId; isCompleted: boolean }
-  | { kind: "create"; draftId: TodoId; payload: CreateTodoRequest; isCompleted: boolean };
+type SavedTodoDraft = TodoDraftEditorItem & { savedSchedule: TodoScheduleApiFields };
+
+type TodoSavePlan = {
+  batch: PatchLinkTodosRequest;
+  createDraftIds: TodoId[];
+  updateDraftIds: TodoId[];
+};
 
 function getLinkTodoTitle(todo: LinkTodo): string {
   return todo.title ?? todo.content ?? "액션";
@@ -27,7 +28,7 @@ function isLinkTodoDone(todo: LinkTodo): boolean {
 }
 
 // A saved action as an editor row. It may keep a past reminder until it is changed.
-function buildSavedTodoDrafts(todos: LinkTodo[]): TodoDraftEditorItem[] {
+function buildSavedTodoDrafts(todos: LinkTodo[]): SavedTodoDraft[] {
   return todos.map((todo) => {
     const schedule = readScheduleFromTodo({
       reminderAt: todo.reminderAt,
@@ -47,6 +48,13 @@ function buildSavedTodoDrafts(todos: LinkTodo[]): TodoDraftEditorItem[] {
         : DEFAULT_WEEKDAYS,
       done: isLinkTodoDone(todo),
       allowPast: true,
+      savedSchedule: {
+        reminderAt: todo.reminderAt ?? todo.dueAt ?? null,
+        repeatUntil: todo.repeatUntil ?? null,
+        repeatDays: todo.repeatDays ?? null,
+        repeatTime: todo.repeatTime ?? null,
+        repeatTimezone: todo.repeatTimezone ?? null,
+      },
     };
   });
 }
@@ -71,14 +79,17 @@ function sameValue<T extends object>(left: T | null, right: T | null): boolean {
   return JSON.stringify(left) === JSON.stringify(right);
 }
 
-// True when the title or the schedule differs from the saved action; done is separate.
-function isTodoDraftChanged(saved: TodoDraftEditorItem, draft: TodoDraftEditorItem): boolean {
-  if (saved.title.trim() !== draft.title.trim() || saved.mode !== draft.mode) return true;
+function isTodoScheduleChanged(saved: TodoDraftEditorItem, draft: TodoDraftEditorItem): boolean {
+  if (saved.mode !== draft.mode) return true;
   if (draft.mode === "none") return false;
   if (!sameValue(saved.date, draft.date) || !sameValue(saved.time, draft.time)) return true;
   return (
     draft.mode === "recurring" && !sameWeekdays(saved.selectedWeekdays, draft.selectedWeekdays)
   );
+}
+
+function isTodoDraftChanged(saved: TodoDraftEditorItem, draft: TodoDraftEditorItem): boolean {
+  return saved.title.trim() !== draft.title.trim() || isTodoScheduleChanged(saved, draft);
 }
 
 function hasTodoDraftContent(draft: TodoDraftEditorItem): boolean {
@@ -103,109 +114,97 @@ function hasUnsavedTodoChanges(
   });
 }
 
-// The server refuses a past one-time reminder on every create and update, done or not. A
-// done action is never reminded and hides its schedule, so its past reminder is dropped
-// instead of blocking the save; a pending one is checked by the editor before this.
-function buildSendableSchedule(draft: TodoDraftEditorItem, nowMs: number) {
-  const schedule = buildScheduleApiFields(draft);
-  if (draft.done === true && isReminderAtPast(draft, nowMs)) {
-    return { ...schedule, reminderAt: null };
-  }
-  return schedule;
-}
-
-// The requests that turn the saved actions into the drafts, in the order they are sent:
-// deletes, then changed titles or schedules, then done changes, then new actions. A new
-// action checked as done is created and then completed. Rows without a title are not sent.
-function planTodoSave(
-  saved: TodoDraftEditorItem[],
-  drafts: TodoDraftEditorItem[],
-  linkId: number,
-  nowMs: number = Date.now(),
-): LinkTodoSaveStep[] {
+function planTodoSave(saved: SavedTodoDraft[], drafts: TodoDraftEditorItem[]): TodoSavePlan {
   const savedById = new Map(saved.map((todo) => [String(todo.id), todo]));
   const draftIds = new Set(drafts.map((draft) => String(draft.id)));
-  const deletes: LinkTodoSaveStep[] = saved
-    .filter((todo) => !draftIds.has(String(todo.id)))
-    .map((todo) => ({ kind: "delete", todoId: todo.id }));
-  const updates: LinkTodoSaveStep[] = [];
-  const completes: LinkTodoSaveStep[] = [];
-  const creates: LinkTodoSaveStep[] = [];
+  const batch: PatchLinkTodosRequest = {
+    todosToCreate: [],
+    todosToUpdate: [],
+    todoIdsToDelete: saved
+      .filter((todo) => !draftIds.has(String(todo.id)))
+      .map((todo) => Number(todo.id)),
+  };
+  const createDraftIds: TodoId[] = [];
+  const updateDraftIds: TodoId[] = [];
 
   for (const draft of drafts) {
-    const payload = { linkId, title: draft.title.trim(), ...buildSendableSchedule(draft, nowMs) };
     const savedTodo = savedById.get(String(draft.id));
+    const title = draft.title.trim();
     if (!savedTodo) {
       if (hasTodoDraftContent(draft)) {
-        creates.push({
-          kind: "create",
-          draftId: draft.id,
-          payload,
-          isCompleted: draft.done === true,
-        });
+        batch.todosToCreate.push({ title, ...buildScheduleApiFields(draft) });
+        createDraftIds.push(draft.id);
       }
       continue;
     }
     if (isTodoDraftChanged(savedTodo, draft)) {
-      updates.push({ kind: "update", todoId: draft.id, payload });
-    }
-    if ((savedTodo.done === true) !== (draft.done === true)) {
-      completes.push({ kind: "complete", todoId: draft.id, isCompleted: draft.done === true });
+      const schedule = isTodoScheduleChanged(savedTodo, draft)
+        ? buildScheduleApiFields(draft)
+        : savedTodo.savedSchedule;
+      batch.todosToUpdate.push({
+        id: Number(draft.id),
+        title,
+        ...schedule,
+        repeatTimezone:
+          draft.mode === "recurring"
+            ? (savedTodo.savedSchedule.repeatTimezone ?? schedule.repeatTimezone)
+            : schedule.repeatTimezone,
+      });
+      updateDraftIds.push(draft.id);
     }
   }
 
-  return [...deletes, ...updates, ...completes, ...creates];
+  return { batch, createDraftIds, updateDraftIds };
 }
 
-// The saved actions after one request of the plan succeeded, so a retry after a failure
-// sends only what is still missing.
-function applySavedStep(
-  saved: TodoDraftEditorItem[],
+function getRejectedTodoDraftId(plan: TodoSavePlan, target: string | null | undefined) {
+  const match = /^(todosToCreate|todosToUpdate)\[(0|[1-9]\d*)\]$/.exec(target ?? "");
+  if (!match) return undefined;
+  const ids = match[1] === "todosToCreate" ? plan.createDraftIds : plan.updateDraftIds;
+  return ids[Number(match[2])];
+}
+
+function applySavedBatch(
+  saved: SavedTodoDraft[],
   drafts: TodoDraftEditorItem[],
-  step: LinkTodoSaveStep,
-  createdId?: TodoId,
-): TodoDraftEditorItem[] {
-  switch (step.kind) {
-    case "delete":
-      return saved.filter((todo) => String(todo.id) !== String(step.todoId));
-    case "update": {
-      const draft = drafts.find((item) => String(item.id) === String(step.todoId));
-      return saved.map((todo) =>
-        String(todo.id) === String(step.todoId) && draft
-          ? { ...draft, done: todo.done, allowPast: true, titleError: null, validationError: null }
-          : todo,
-      );
+  plan: TodoSavePlan,
+  todos: LinkTodo[],
+) {
+  const { batch, createDraftIds } = plan;
+  // The response is sorted by ID, and inserts follow the order of todosToCreate.
+  const created = createDraftIds.length ? todos.slice(-createDraftIds.length) : [];
+  const createdIds = new Map(createDraftIds.map((draftId, index) => [draftId, created[index].id]));
+  const updatedIds = new Set(plan.updateDraftIds);
+  const savedById = new Map(saved.map((todo) => [todo.id, todo]));
+  const idsToDelete = new Set(batch.todoIdsToDelete);
+  const savedSchedules = new Map(
+    buildSavedTodoDrafts(todos).map((todo) => [Number(todo.id), todo.savedSchedule]),
+  );
+  const nextSaved = saved.filter(
+    (todo) => !idsToDelete.has(Number(todo.id)) && !updatedIds.has(todo.id),
+  );
+  const nextDrafts = drafts.map((draft) => {
+    const id = createdIds.get(draft.id) ?? draft.id;
+    if (id === draft.id && !updatedIds.has(id)) return draft;
+    const next = { ...draft, id, allowPast: true };
+    const savedSchedule = savedSchedules.get(Number(id));
+    if (savedSchedule) {
+      nextSaved.push({ ...next, savedSchedule, done: savedById.get(id)?.done ?? false });
     }
-    case "complete":
-      return saved.map((todo) =>
-        String(todo.id) === String(step.todoId) ? { ...todo, done: step.isCompleted } : todo,
-      );
-    case "create": {
-      const draft = drafts.find((item) => String(item.id) === String(step.draftId));
-      if (!draft || createdId == null) return saved;
-      return [
-        ...saved,
-        {
-          ...draft,
-          id: createdId,
-          done: false,
-          allowPast: true,
-          titleError: null,
-          validationError: null,
-        },
-      ];
-    }
-  }
+    return next;
+  });
+  return { createdIds, nextDrafts, nextSaved };
 }
 
 export {
-  applySavedStep,
+  applySavedBatch,
   buildSavedTodoDrafts,
   createEmptyTodoDraft,
   getLinkTodoTitle,
+  getRejectedTodoDraftId,
   hasUnsavedTodoChanges,
   isLinkTodoDone,
-  isTodoDraftChanged,
+  isTodoScheduleChanged,
   planTodoSave,
 };
-export type { LinkTodoSaveStep };
+export type { SavedTodoDraft };

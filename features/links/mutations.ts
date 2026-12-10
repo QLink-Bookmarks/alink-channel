@@ -7,6 +7,7 @@ import {
   createLink,
   deleteLink,
   patchLink,
+  patchLinkTodos,
   setLinkFavorite,
   setLinkPrivacy,
   updateLink,
@@ -17,6 +18,7 @@ import type {
   CreateLinkRequest,
   LinkDetail,
   PatchLinkRequest,
+  PatchLinkTodosRequest,
   SetLinkFavoriteRequest,
   UpdateLinkRequest,
 } from "./types";
@@ -75,6 +77,13 @@ function usePatchLinkMutation(linkId: string | number) {
     onSuccess: () => {
       invalidateLinkQueries(linkId);
     },
+  });
+}
+
+function usePatchLinkTodosMutation(linkId: number) {
+  return useMutation({
+    mutationFn: (payload: PatchLinkTodosRequest) => patchLinkTodos(linkId, payload),
+    networkMode: "always",
   });
 }
 
@@ -153,6 +162,7 @@ export {
   useCreateLinkMutation,
   useDeleteLinkMutation,
   usePatchLinkMutation,
+  usePatchLinkTodosMutation,
   useSetLinkFavoriteMutation,
   useSetLinkPrivacyMutation,
   useUpdateLinkMutation,

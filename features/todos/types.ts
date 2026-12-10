@@ -130,7 +130,7 @@ type DeleteTodoResponse = {
 type CompleteTodoResponse = {
   success: boolean;
   data: {
-    completeAt?: string | null;
+    completedAt: string | null;
   } | null;
   error: {
     code: string;

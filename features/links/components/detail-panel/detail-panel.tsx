@@ -277,7 +277,7 @@ function DetailPanel({
     onOpenChange,
   };
   const body =
-    observeAuthenticatedDetail && !notFound && detail && "sourceType" in detail ? (
+    observeAuthenticatedDetail && !notFound && detail?.access === "MEMBER" ? (
       <AuthenticatedDetailPanelBody
         {...bodyProps}
         detail={detail}

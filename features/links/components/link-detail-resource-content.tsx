@@ -15,7 +15,7 @@ function LinkDetailResourceContent({
   onClose?: () => void;
   onDeleted?: () => void;
 }) {
-  if (!("sourceType" in detail)) {
+  if (detail.access === "PUBLIC") {
     return (
       <PublicLinkContent
         link={detail}

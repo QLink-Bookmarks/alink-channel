@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { createTodo, deleteTodo, toggleTodoCompleted, updateTodo } from "./api";
+import { createTodo, deleteTodo, toggleTodoCompleted } from "./api";
 import { todoQueryKeys } from "./queries";
-import type { CompleteTodoRequest, CreateTodoRequest, UpdateTodoRequest } from "./types";
+import type { CompleteTodoRequest, CreateTodoRequest } from "./types";
 
 function useInvalidateTodoLists() {
   const queryClient = useQueryClient();
@@ -13,17 +13,6 @@ function useCreateTodoMutation() {
   const invalidateTodoLists = useInvalidateTodoLists();
   return useMutation({
     mutationFn: (payload: CreateTodoRequest) => createTodo(payload),
-    onSuccess: () => {
-      void invalidateTodoLists();
-    },
-  });
-}
-
-function useUpdateTodoMutation() {
-  const invalidateTodoLists = useInvalidateTodoLists();
-  return useMutation({
-    mutationFn: ({ payload, todoId }: { todoId: number | string; payload: UpdateTodoRequest }) =>
-      updateTodo(todoId, payload),
     onSuccess: () => {
       void invalidateTodoLists();
     },
@@ -51,9 +40,4 @@ function useToggleTodoCompletedMutation() {
   });
 }
 
-export {
-  useCreateTodoMutation,
-  useDeleteTodoMutation,
-  useToggleTodoCompletedMutation,
-  useUpdateTodoMutation,
-};
+export { useCreateTodoMutation, useDeleteTodoMutation, useToggleTodoCompletedMutation };
