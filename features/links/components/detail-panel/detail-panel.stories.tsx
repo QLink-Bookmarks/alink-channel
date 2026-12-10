@@ -45,6 +45,7 @@ const meta = {
   args: {
     open: true,
     detail: {
+      access: "MEMBER",
       id: 1,
       isPublic: false,
       url: "https://qlink.app/reference",
@@ -122,6 +123,7 @@ export const NoImage: Story = {
   args: {
     mode: "overlay",
     detail: {
+      access: "MEMBER",
       id: 2,
       isPublic: false,
       url: "https://www.notion.so/team/onboarding",
@@ -150,6 +152,7 @@ export const PublicReadOnly: Story = {
   args: {
     mode: "inline",
     detail: {
+      access: "PUBLIC",
       id: 4,
       url: "https://visitjeju.net/kr/detail/view",
       title: "성산일출봉 일출 시간표와 입장 마감 안내",
@@ -178,6 +181,7 @@ export const AiInProgress: Story = {
   args: {
     mode: "overlay",
     detail: {
+      access: "MEMBER",
       id: 3,
       isPublic: false,
       url: "https://visitjeju.net/kr/detail/view",

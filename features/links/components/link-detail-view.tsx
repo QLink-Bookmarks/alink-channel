@@ -74,7 +74,6 @@ function buildUpdateLinkPayload(
   detail: LinkDetail,
   overrides: LinkFieldsOverride = {},
 ): UpdateLinkRequest {
-  // TODO: Switch link detail field updates to PATCH /api/links/{id} when the server exposes partial update support.
   // PUT replaces the whole link, so every preserved field (esp. folderId) must be
   // resent — otherwise the server drops the link back to uncategorized, and clears
   // the representative image, the favicon and the video flag.
@@ -543,11 +542,15 @@ function LinkDetailView({
       const summary = summaryDraft.trim();
       const titleChanged = nextTitle !== initialEditText.current.title;
       const summaryChanged = summary !== initialEditText.current.summary;
-      if (titleChanged || summaryChanged) {
+      if (summaryChanged) {
         await updateLinkFields({
           ...(titleChanged ? { title: nextTitle } : {}),
-          ...(summaryChanged ? { summary: summary || null } : {}),
+          summary: summary || null,
         });
+        initialEditText.current = { title: nextTitle, summary };
+      } else if (titleChanged) {
+        const { data } = await patchLinkMutation.mutateAsync({ title: nextTitle });
+        handleDetailUpdated({ title: data.title });
         initialEditText.current = { title: nextTitle, summary };
       }
       if (changedPrivacy !== undefined) {
@@ -577,6 +580,8 @@ function LinkDetailView({
   }, [
     changedPrivacy,
     detail.id,
+    handleDetailUpdated,
+    patchLinkMutation,
     privacyMutation,
     refetchFolders,
     setEditSheetOpen,

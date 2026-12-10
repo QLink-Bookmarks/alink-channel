@@ -82,8 +82,6 @@ type GetTodosResponse = {
 
 type CreateTodoRequest = TodoRequest;
 
-type UpdateTodoRequest = TodoRequest;
-
 type CompleteTodoRequest = {
   isCompleted: boolean;
 };
@@ -92,21 +90,6 @@ type CreateTodoResponse = {
   success: boolean;
   data: {
     id: number;
-  };
-  error: {
-    code: string;
-    message: string;
-    cause?: string | null;
-    causeMessage?: string | null;
-  } | null;
-};
-
-type UpdateTodoResponse = {
-  success: boolean;
-  data: {
-    linkId: number;
-    title: string;
-    reminderAt?: string | null;
   };
   error: {
     code: string;
@@ -130,7 +113,7 @@ type DeleteTodoResponse = {
 type CompleteTodoResponse = {
   success: boolean;
   data: {
-    completeAt?: string | null;
+    completedAt: string | null;
   } | null;
   error: {
     code: string;
@@ -154,6 +137,4 @@ export type {
   TodoOrderKey,
   TodoRequest,
   TodoStatus,
-  UpdateTodoRequest,
-  UpdateTodoResponse,
 };

@@ -106,6 +106,7 @@ for (const member of [true, false]) {
             ...row,
             ...folderFields,
             content: { excerpt: savedExcerpt },
+            access: "PUBLIC",
             todos: null,
           }),
         });
@@ -365,6 +366,7 @@ for (const role of ["guest", "outsider", "former-member-owner"] as const) {
               ...folderFields,
               title,
               content: { excerpt },
+              access: "PUBLIC",
               todos: null,
             };
       return route.fulfill({ json: envelope(data) });
@@ -435,7 +437,7 @@ for (const withdrawal of ["404", "public-projection"] as const) {
         });
       }
       const data = withdrawn
-        ? { ...publicVideo, ...folderFields, content: { excerpt }, todos: null }
+        ? { ...publicVideo, ...folderFields, content: { excerpt }, access: "PUBLIC", todos: null }
         : { ...details[publicVideo.id], isOwner: true };
       return route.fulfill({ json: envelope(data) });
     });

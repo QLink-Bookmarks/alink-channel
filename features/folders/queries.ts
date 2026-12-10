@@ -23,7 +23,7 @@ const MAX_FOLDER_PAGES = 500;
 const COMMON_CURSOR_MALFORMED_CODE = "COM_400_0004";
 const FOLDER_LIST_SORT = { orderKey: "created_at", order: "desc" } as const;
 
-type FolderListParams = Pick<GetFoldersParams, "orderKey" | "order" | "query">;
+type FolderListParams = Pick<GetFoldersParams, "orderKey" | "order" | "query" | "isOwner">;
 type FolderPagesParams = typeof FOLDER_LIST_SORT & { size: number; query?: string };
 type TimestampedFolderPage = FolderScrollResponse & { fetchedAt: number };
 
@@ -77,6 +77,7 @@ function useFoldersQuery(params: GetFoldersParams = {}, options?: { enabled?: bo
     orderKey: params.orderKey ?? FOLDER_LIST_SORT.orderKey,
     order: params.order ?? FOLDER_LIST_SORT.order,
     query: params.query,
+    ...(params.isOwner !== undefined && { isOwner: params.isOwner }),
   };
 
   return useQuery({

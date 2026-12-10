@@ -66,7 +66,7 @@ describe("DetailPanel", () => {
       withSafeArea(
         <DetailPanel
           mode="overlay"
-          detail={{ id: 1, sourceType: "INPUT" } as LinkDetail}
+          detail={{ id: 1, access: "MEMBER", sourceType: "INPUT" } as LinkDetail}
           open
         />,
       ),

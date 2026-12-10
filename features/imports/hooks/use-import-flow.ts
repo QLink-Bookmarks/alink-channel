@@ -19,7 +19,7 @@ import type { ImportPreview } from "../types";
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const HTML_FILE_NAME = /\.html?$/i;
-const FOLDER_LIST_PARAMS = { ...FOLDER_LIST_SORT, query: undefined };
+const FOLDER_LIST_PARAMS = { ...FOLDER_LIST_SORT, isOwner: true };
 
 type UploadError = "type" | "size" | "format";
 

@@ -57,7 +57,7 @@ function updateTodo(
   todoId: TodoDraftEditorItem["id"],
   patch: Partial<TodoDraftEditorItem>,
 ) {
-  return todos.map((todo) => (todo.id === todoId ? { ...todo, ...patch } : todo));
+  return todos.map((todo) => (todo.id === todoId ? { ...todo, saveError: null, ...patch } : todo));
 }
 
 function TodoEditorStory({
@@ -132,6 +132,21 @@ type Story = StoryObj<typeof meta>;
 
 export const Basic: Story = {
   name: "기본",
+};
+
+export const SaveRejected: Story = {
+  name: "저장 거절",
+  args: {
+    check: true,
+    initialTodos: [
+      draft({
+        id: "rejected",
+        title: "렌터카 예약 확인",
+        saveError: "액션 저장을 실패했어요.",
+      }),
+      draft({ id: "other", title: "숙소 2박 결제" }),
+    ],
+  },
 };
 
 export const Once: Story = {

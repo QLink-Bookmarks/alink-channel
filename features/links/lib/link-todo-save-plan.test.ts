@@ -2,15 +2,14 @@ import type { TodoDraftEditorItem } from "@/features/todos/components/todo-draft
 
 import type { LinkTodo } from "../types";
 import {
-  applySavedStep,
+  applySavedBatch,
   buildSavedTodoDrafts,
   createEmptyTodoDraft,
+  getRejectedTodoDraftId,
   hasUnsavedTodoChanges,
-  isTodoDraftChanged,
+  isTodoScheduleChanged,
   planTodoSave,
 } from "./link-todo-save-plan";
-
-const LINK_ID = 7;
 
 const savedTodos: LinkTodo[] = [
   { id: 1, title: "렌터카 예약 확인", reminderAt: "2020-11-20T00:00:00.000Z", completed: false },
@@ -19,6 +18,7 @@ const savedTodos: LinkTodo[] = [
     title: "항공권 가격 확인",
     repeatDays: ["MON", "THU"],
     repeatTime: "08:00",
+    repeatTimezone: "America/Los_Angeles",
     repeatUntil: "2099-12-31T14:59:59.999Z",
     completed: false,
   },
@@ -42,24 +42,23 @@ describe("buildSavedTodoDrafts", () => {
   });
 });
 
-describe("isTodoDraftChanged", () => {
+describe("isTodoScheduleChanged", () => {
   const [once, repeat] = buildSavedTodoDrafts(savedTodos);
 
-  it("ignores spaces around the title and the done state", () => {
-    expect(isTodoDraftChanged(once, { ...once, title: " 렌터카 예약 확인 ", done: true })).toBe(
+  it("ignores the title and done state", () => {
+    expect(isTodoScheduleChanged(once, { ...once, title: " 렌터카 예약 확인 ", done: true })).toBe(
       false,
     );
   });
 
-  it("sees a new title, mode, time or weekday", () => {
-    expect(isTodoDraftChanged(once, editTitle(once, "렌터카 반납"))).toBe(true);
-    expect(isTodoDraftChanged(once, { ...once, mode: "none" })).toBe(true);
-    expect(isTodoDraftChanged(once, { ...once, time: { hour: 10, minute: 0 } })).toBe(true);
-    expect(isTodoDraftChanged(repeat, { ...repeat, selectedWeekdays: ["mon"] })).toBe(true);
+  it("sees a new mode, time or weekday", () => {
+    expect(isTodoScheduleChanged(once, { ...once, mode: "none" })).toBe(true);
+    expect(isTodoScheduleChanged(once, { ...once, time: { hour: 10, minute: 0 } })).toBe(true);
+    expect(isTodoScheduleChanged(repeat, { ...repeat, selectedWeekdays: ["mon"] })).toBe(true);
   });
 
   it("does not look at the weekdays of a one-time reminder", () => {
-    expect(isTodoDraftChanged(once, { ...once, selectedWeekdays: ["sun"] })).toBe(false);
+    expect(isTodoScheduleChanged(once, { ...once, selectedWeekdays: ["sun"] })).toBe(false);
   });
 });
 
@@ -90,107 +89,89 @@ describe("hasUnsavedTodoChanges", () => {
 
 describe("planTodoSave", () => {
   const saved = buildSavedTodoDrafts(savedTodos);
+  const unchanged = { todosToCreate: [], todosToUpdate: [], todoIdsToDelete: [] };
 
-  it("sends nothing when nothing changed", () => {
-    expect(planTodoSave(saved, saved, LINK_ID)).toEqual([]);
+  it("leaves completion-only and unchanged rows out of the batch", () => {
+    const drafts = [{ ...saved[0], done: true }, ...saved.slice(1)];
+    expect(planTodoSave(saved, drafts).batch).toEqual(unchanged);
   });
 
-  it("sends only the changed actions, in delete → update → done → create order", () => {
+  it("builds one batch for added, edited and deleted rows", () => {
     const fresh = { ...createEmptyTodoDraft(), title: "새 액션", done: true };
-    const drafts = [
-      { ...saved[1], done: true },
-      editTitle(saved[2], "숙소 3박 결제"),
-      fresh,
-      { ...createEmptyTodoDraft(), title: "   " },
-    ];
+    const drafts = [saved[0], editTitle(saved[1], "항공권 최저가 확인"), fresh];
 
-    const steps = planTodoSave(saved, drafts, LINK_ID);
+    const plan = planTodoSave(saved, drafts);
 
-    expect(steps.map((step) => step.kind)).toEqual(["delete", "update", "complete", "create"]);
-    expect(steps[0]).toEqual({ kind: "delete", todoId: 1 });
-    expect(steps[1]).toMatchObject({
-      kind: "update",
-      todoId: 3,
-      payload: { linkId: LINK_ID, title: "숙소 3박 결제", reminderAt: null },
+    expect(plan.batch).toMatchObject({
+      todosToCreate: [{ title: "새 액션", reminderAt: null }],
+      todosToUpdate: [
+        {
+          id: 2,
+          title: "항공권 최저가 확인",
+          repeatDays: ["MON", "THU"],
+          repeatTime: "08:00",
+          repeatUntil: savedTodos[1].repeatUntil,
+          repeatTimezone: "America/Los_Angeles",
+        },
+      ],
+      todoIdsToDelete: [3],
     });
-    expect(steps[2]).toEqual({ kind: "complete", todoId: 2, isCompleted: true });
-    expect(steps[3]).toMatchObject({
-      kind: "create",
-      draftId: fresh.id,
-      isCompleted: true,
-      payload: { linkId: LINK_ID, title: "새 액션" },
-    });
+    expect(getRejectedTodoDraftId(plan, "todosToCreate[0]")).toBe(fresh.id);
+    expect(getRejectedTodoDraftId(plan, "todosToUpdate[0]")).toBe(2);
+    for (const target of [null, "todosToUpdate[2]", "todosToUpdate[-1]", "todoIdsToDelete[0]"]) {
+      expect(getRejectedTodoDraftId(plan, target)).toBeUndefined();
+    }
   });
 
-  it("keeps the past reminder of an unchanged action out of the requests", () => {
-    const drafts = [saved[0], { ...saved[1], title: "항공권 최저가 확인" }, saved[2]];
+  it.each([true, false])("preserves the exact past reminder when done is %s", (done) => {
+    const plan = planTodoSave(saved, [
+      { ...saved[0], title: "렌터카 반납", done },
+      ...saved.slice(1),
+    ]);
 
-    const steps = planTodoSave(saved, drafts, LINK_ID);
-
-    expect(steps).toHaveLength(1);
-    expect(steps[0]).toMatchObject({ kind: "update", todoId: 2 });
-  });
-});
-
-describe("planTodoSave with a done action whose reminder has passed", () => {
-  const saved = buildSavedTodoDrafts(savedTodos);
-  const NOW = Date.parse("2026-11-07T00:00:00.000Z");
-
-  it("drops the past reminder of a done action it has to send, as the server refuses it", () => {
-    const pastDone = { ...saved[0], done: true, title: "렌터카 예약 확인함" };
-
-    const [update] = planTodoSave(saved, [pastDone, saved[1], saved[2]], LINK_ID, NOW);
-
-    expect(update).toMatchObject({ kind: "update", todoId: 1, payload: { reminderAt: null } });
+    expect(plan.batch.todosToUpdate).toMatchObject([
+      { id: 1, title: "렌터카 반납", reminderAt: savedTodos[0].reminderAt },
+    ]);
   });
 
-  it("drops it from a new done action too, and keeps a future reminder", () => {
-    const fresh = { ...saved[0], id: "draft-1", done: true, allowPast: false };
-    const future = {
-      ...saved[0],
-      id: "draft-2",
-      title: "앞으로",
-      date: { year: 2027, month: 1, day: 5 },
-    };
-
-    const steps = planTodoSave(saved, [...saved, fresh, future], LINK_ID, NOW);
-
-    expect(steps[0]).toMatchObject({ kind: "create", payload: { reminderAt: null } });
-    expect(steps[1]).toMatchObject({ kind: "create", payload: { reminderAt: expect.any(String) } });
-  });
-});
-
-describe("applySavedStep", () => {
-  const saved = buildSavedTodoDrafts(savedTodos);
-
-  it("does not send a done step twice after it succeeded", () => {
-    const drafts = [saved[0], { ...saved[1], done: true }, saved[2]];
-    const [step] = planTodoSave(saved, drafts, LINK_ID);
-
-    const next = applySavedStep(saved, drafts, step);
-
-    expect(planTodoSave(next, drafts, LINK_ID)).toEqual([]);
+  it("reuses a saved repeat timezone on edits to its schedule", () => {
+    const drafts = [saved[0], { ...saved[1], time: { hour: 9, minute: 30 } }, saved[2]];
+    expect(planTodoSave(saved, drafts).batch.todosToUpdate).toMatchObject([
+      { id: 2, repeatTime: "09:30", repeatTimezone: "America/Los_Angeles" },
+    ]);
   });
 
-  it("turns a created row into a saved one under its server id", () => {
-    const fresh = { ...createEmptyTodoDraft(), title: "새 액션" };
-    const drafts = [...saved, fresh];
-    const [step] = planTodoSave(saved, drafts, LINK_ID);
+  it("omits a newly chosen past reminder when creating a completed action", () => {
+    const draft = { ...saved[0], id: "new", title: "완료한 새 액션", done: true };
 
-    const next = applySavedStep(saved, drafts, step, 99);
-    const renamed = drafts.map((draft) => (draft.id === fresh.id ? { ...draft, id: 99 } : draft));
-
-    expect(next.at(-1)).toMatchObject({ id: 99, title: "새 액션", done: false });
-    expect(planTodoSave(next, renamed, LINK_ID)).toEqual([]);
+    expect(planTodoSave(saved, [...saved, draft]).batch.todosToCreate).toMatchObject([
+      { title: draft.title, reminderAt: null },
+    ]);
   });
 
-  it("forgets a deleted action and keeps an updated one", () => {
-    const drafts = [editTitle(saved[0], "렌터카 반납"), saved[2]];
-    const steps = planTodoSave(saved, drafts, LINK_ID);
+  it("clears a completed action's reminder changed to a different past time", () => {
+    const draft = { ...saved[0], date: { year: 2020, month: 10, day: 15 }, done: true };
 
-    const next = steps.reduce((current, step) => applySavedStep(current, drafts, step), saved);
+    expect(planTodoSave(saved, [draft, ...saved.slice(1)]).batch.todosToUpdate).toMatchObject([
+      { id: 1, reminderAt: null },
+    ]);
+  });
 
-    expect(next.map((todo) => todo.id)).toEqual([1, 3]);
-    expect(planTodoSave(next, drafts, LINK_ID)).toEqual([]);
+  it("keeps the acknowledged batch out of a completion retry and associates new rows with returned IDs", () => {
+    const fresh = { ...createEmptyTodoDraft(), title: "새 액션", done: true };
+    const drafts = [editTitle(saved[0], "렌터카 반납"), saved[1], fresh];
+    const plan = planTodoSave(saved, drafts);
+    const { createdIds, nextSaved, nextDrafts } = applySavedBatch(saved, drafts, plan, [
+      { ...savedTodos[0], title: "렌터카 반납" },
+      savedTodos[1],
+      { id: 97, title: "다른 기기에서 추가한 액션" },
+      { id: 99, title: fresh.title },
+    ]);
+
+    expect(createdIds.get(fresh.id)).toBe(99);
+    expect(nextDrafts.at(-1)).toMatchObject({ id: 99, done: true });
+    expect(nextSaved.at(-1)).toMatchObject({ id: 99, done: false });
+    expect(planTodoSave(nextSaved, nextDrafts).batch).toEqual(unchanged);
+    expect(hasUnsavedTodoChanges(nextSaved, nextDrafts)).toBe(true);
   });
 });

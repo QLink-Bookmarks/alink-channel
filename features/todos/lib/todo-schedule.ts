@@ -34,7 +34,7 @@ const serverToWeekday: Record<RepeatDay, WeekdayValue> = {
 
 const DEFAULT_WEEKDAYS: WeekdayValue[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
-/** Schedule fields shared by CreateLinkTodoRequest, CreateTodoRequest, UpdateTodoRequest. */
+/** Schedule fields shared by the link and action write requests. */
 type TodoScheduleApiFields = {
   reminderAt?: string | null;
   repeatUntil?: string | null;
@@ -163,7 +163,8 @@ function validateTodoDrafts(
 // from the last save attempt plus a past time picked since.
 function countTodoDraftErrors(todos: TodoDraftEditorItem[], nowMs: number = Date.now()): number {
   return todos.filter(
-    (todo) => todo.titleError || todo.validationError || getLivePastError(todo, nowMs),
+    (todo) =>
+      todo.titleError || todo.validationError || todo.saveError || getLivePastError(todo, nowMs),
   ).length;
 }
 

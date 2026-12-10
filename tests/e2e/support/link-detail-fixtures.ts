@@ -31,6 +31,7 @@ export const FULL_TODOS = [
     reminderAt: null,
     repeatDays: ["MON", "THU"],
     repeatTime: "08:00",
+    repeatTimezone: "America/Los_Angeles",
     repeatUntil: iso(54 * DAY_MS),
     completedAt: null,
   },
