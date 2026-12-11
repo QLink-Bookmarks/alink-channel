@@ -5,7 +5,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { AiProviderWithModels } from "@/features/ai/types";
 import type { Folder } from "@/features/folders/types";
-import { getThumbnailCandidatesFromMeta } from "@/features/links/lib/link-preview/parse-link-preview-html";
 
 import { ArchivedSuccess } from "./archived-success";
 import { ShareAiStep } from "./share-ai-step";
@@ -22,9 +21,8 @@ import { ShareLinkHeader } from "./share-link-header";
 import {
   type FetchedPage,
   fetchPage,
-  getPreprocessedMeta,
   getSharedDomain,
-  getSharedTitle,
+  getSharedPagePreview,
   getSharedUrl,
   isHttpUrl,
   isUrlLikeTitle,
@@ -67,49 +65,43 @@ function getStepPosition(step: ShareStep, current: ShareStep): ShareStepPosition
 
 function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
   const sharedUrl = getSharedUrl(url, text, preprocessingResults);
-  // Title from the in-page preprocessing if present; otherwise fetch the page
-  // <title>. URL is only the last-resort fallback.
-  const preprocessedTitle = getSharedTitle(preprocessingResults, "");
-  // Main image candidates come from the preprocessing meta tags when there are
-  // any; otherwise from the page HTML fetched below.
-  const preprocessedMeta = getPreprocessedMeta(preprocessingResults);
-  const hasPreprocessedMeta = preprocessedMeta !== null;
-  const metaThumbnailCandidates = React.useMemo(
-    () => getThumbnailCandidatesFromMeta(preprocessedMeta, sharedUrl),
-    [preprocessedMeta, sharedUrl],
+  const preprocessedPreview = React.useMemo(
+    () => getSharedPagePreview(preprocessingResults, sharedUrl),
+    [preprocessingResults, sharedUrl],
   );
-  const [fetchedPage, setFetchedPage] = React.useState<FetchedPage | null>(null);
-  const [isPageFetching, setIsPageFetching] = React.useState(false);
+  const { hasAmbiguousTitle, needsThumbnail } = preprocessedPreview;
+  const needsTitle = hasAmbiguousTitle || !preprocessedPreview.title;
+  const needsPage = (needsTitle || needsThumbnail) && isHttpUrl(sharedUrl);
+  const [fetchedPage, setFetchedPage] = React.useState<{ url: string; page: FetchedPage | null }>();
   const fetchedPageRef = React.useRef<Promise<FetchedPage | null> | null>(null);
-  const title = preprocessedTitle || fetchedPage?.title || sharedUrl;
-  const thumbnailUri = hasPreprocessedMeta
-    ? (metaThumbnailCandidates[0] ?? null)
-    : (fetchedPage?.thumbnailCandidates[0] ?? null);
+
+  const getPreview = React.useCallback(
+    (page: FetchedPage | null) => ({
+      title: (needsTitle && page?.title) || preprocessedPreview.title || sharedUrl,
+      thumbnailCandidates:
+        needsThumbnail && page ? page.thumbnailCandidates : preprocessedPreview.thumbnailCandidates,
+    }),
+    [needsThumbnail, needsTitle, preprocessedPreview, sharedUrl],
+  );
+  const page = fetchedPage?.url === sharedUrl ? fetchedPage.page : undefined;
+  const { title, thumbnailCandidates } = getPreview(page ?? null);
+  const isThumbnailPending = needsPage && needsThumbnail && page === undefined;
+  const thumbnailUri = isThumbnailPending ? null : (thumbnailCandidates[0] ?? null);
 
   React.useEffect(() => {
     fetchedPageRef.current = null;
-    if ((preprocessedTitle && hasPreprocessedMeta) || !isHttpUrl(sharedUrl)) {
-      return;
-    }
+    setFetchedPage(undefined);
+    if (!needsPage) return;
     let active = true;
-    const pagePromise = fetchPage(sharedUrl);
+    const pagePromise = fetchPage(sharedUrl, hasAmbiguousTitle);
     fetchedPageRef.current = pagePromise;
-    setIsPageFetching(true);
     void pagePromise.then((page) => {
-      if (!active) return;
-      setFetchedPage(page);
-      setIsPageFetching(false);
+      if (active) setFetchedPage({ url: sharedUrl, page });
     });
     return () => {
       active = false;
     };
-  }, [hasPreprocessedMeta, preprocessedTitle, sharedUrl]);
-
-  const getThumbnailCandidates = React.useCallback(async () => {
-    if (hasPreprocessedMeta) return metaThumbnailCandidates;
-    const page = await fetchedPageRef.current;
-    return page?.thumbnailCandidates ?? [];
-  }, [hasPreprocessedMeta, metaThumbnailCandidates]);
+  }, [hasAmbiguousTitle, needsPage, sharedUrl]);
 
   const [phase, setPhase] = React.useState<Phase>(() =>
     isHttpUrl(sharedUrl) ? "loading" : "invalid",
@@ -165,7 +157,8 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
       submitLockRef.current = true;
       setSubmitting(kind);
       try {
-        const thumbnailUrl = await storeSharedThumbnail(sharedUrl, await getThumbnailCandidates());
+        const { title, thumbnailCandidates } = getPreview(await fetchedPageRef.current);
+        const thumbnailUrl = await storeSharedThumbnail(sharedUrl, thumbnailCandidates);
         if (kind === "save") {
           await createSharedLink({ url: sharedUrl, title, folderId: folder.id, thumbnailUrl });
         } else if (model) {
@@ -190,7 +183,7 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
         setToastKey(++nextToastKeyRef.current);
       }
     },
-    [folder.id, generateTodo, getThumbnailCandidates, model, phase, sharedUrl, title],
+    [folder.id, generateTodo, getPreview, model, phase, sharedUrl],
   );
 
   const handleSave = React.useCallback(() => void submit("save"), [submit]);
@@ -262,7 +255,7 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
   const header = (
     <ShareLinkHeader
       domain={getSharedDomain(sharedUrl)}
-      isThumbnailPending={!hasPreprocessedMeta && isPageFetching}
+      isThumbnailPending={isThumbnailPending}
       thumbnailUri={thumbnailUri}
       title={title}
     />
