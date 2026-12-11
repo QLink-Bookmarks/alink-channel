@@ -69,8 +69,8 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
     () => getSharedPagePreview(preprocessingResults, sharedUrl),
     [preprocessingResults, sharedUrl],
   );
-  const { hasAmbiguousTitle, needsThumbnail } = preprocessedPreview;
-  const needsTitle = hasAmbiguousTitle || !preprocessedPreview.title;
+  const { shouldRefetchTitle, needsThumbnail } = preprocessedPreview;
+  const needsTitle = shouldRefetchTitle || !preprocessedPreview.title;
   const needsPage = (needsTitle || needsThumbnail) && isHttpUrl(sharedUrl);
   const [fetchedPage, setFetchedPage] = React.useState<{ url: string; page: FetchedPage | null }>();
   const fetchedPageRef = React.useRef<Promise<FetchedPage | null> | null>(null);
@@ -93,7 +93,7 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
     setFetchedPage(undefined);
     if (!needsPage) return;
     let active = true;
-    const pagePromise = fetchPage(sharedUrl, hasAmbiguousTitle);
+    const pagePromise = fetchPage(sharedUrl, shouldRefetchTitle);
     fetchedPageRef.current = pagePromise;
     void pagePromise.then((page) => {
       if (active) setFetchedPage({ url: sharedUrl, page });
@@ -101,7 +101,7 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
     return () => {
       active = false;
     };
-  }, [hasAmbiguousTitle, needsPage, sharedUrl]);
+  }, [shouldRefetchTitle, needsPage, sharedUrl]);
 
   const [phase, setPhase] = React.useState<Phase>(() =>
     isHttpUrl(sharedUrl) ? "loading" : "invalid",

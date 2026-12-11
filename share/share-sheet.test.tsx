@@ -92,6 +92,15 @@ const DUPLICATE_PREPROCESSING = {
     "og:image": ["/page.jpg", "/site.jpg"],
   },
 };
+const STALE_PREPROCESSING = {
+  title: "현재 문서 제목",
+  meta: { "og:title": "이전 문서 제목", "og:image": "/old.jpg" },
+  metaValues: {
+    "og:url": [`${SHARED_URL}?item=old`],
+    "og:title": ["이전 문서 제목"],
+    "og:image": ["/old.jpg"],
+  },
+};
 
 function htmlResponse(html: string): Response {
   return new Response(html, { headers: { "Content-Type": "text/html" } });
@@ -240,6 +249,44 @@ describe("ShareSheet", () => {
     fireEvent.press(screen.getByText("저장"));
     await flush();
     expect(storeThumbnail).toHaveBeenCalledWith(SHARED_URL, ["https://www.jejutrail.kr/page.jpg"]);
+  });
+
+  it("uses both fetched values for stale metadata from the same path", async () => {
+    jest.spyOn(globalThis, "fetch").mockResolvedValue(
+      htmlResponse(`
+      <meta property="og:title" content="현재 HTML 제목">
+      <meta property="og:image" content="/current.jpg">`),
+    );
+    const storeThumbnail = jest
+      .spyOn(shareLinkInfo, "storeSharedThumbnail")
+      .mockResolvedValue(null);
+    const url = `${SHARED_URL}?item=current`;
+    await renderReady({ url, preprocessingResults: STALE_PREPROCESSING });
+
+    expect(screen.getByText("현재 HTML 제목")).toBeTruthy();
+    fireEvent.press(screen.getByText("저장"));
+    await flush();
+    expect(storeThumbnail).toHaveBeenCalledWith(url, ["https://www.jejutrail.kr/current.jpg"]);
+    expect(mockCreateSharedLink).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "현재 HTML 제목" }),
+    );
+  });
+
+  it("uses the document title and previous image if fetching stale metadata fails", async () => {
+    jest.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 503 }));
+    const storeThumbnail = jest
+      .spyOn(shareLinkInfo, "storeSharedThumbnail")
+      .mockResolvedValue(null);
+    const url = `${SHARED_URL}?item=current`;
+    await renderReady({ url, preprocessingResults: STALE_PREPROCESSING });
+
+    expect(screen.getByText("현재 문서 제목")).toBeTruthy();
+    fireEvent.press(screen.getByText("저장"));
+    await flush();
+    expect(storeThumbnail).toHaveBeenCalledWith(url, ["https://www.jejutrail.kr/old.jpg"]);
+    expect(mockCreateSharedLink).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "현재 문서 제목" }),
+    );
   });
 
   it("falls back to the in-page title and image when the HTML body times out", async () => {

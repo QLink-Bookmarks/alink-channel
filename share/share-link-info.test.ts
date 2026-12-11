@@ -38,7 +38,7 @@ describe("getSharedPagePreview", () => {
     expect(getSharedPagePreview(pre, `${JOB_URL}?utm_source=test`)).toEqual({
       title: JOB_TITLE,
       thumbnailCandidates: [JOB_IMAGE],
-      hasAmbiguousTitle: false,
+      shouldRefetchTitle: false,
       needsThumbnail: false,
     });
   });
@@ -52,7 +52,7 @@ describe("getSharedPagePreview", () => {
     expect(getSharedPagePreview(pre, CAREERS_HOME)).toEqual({
       title: SITE_TITLE,
       thumbnailCandidates: [],
-      hasAmbiguousTitle: false,
+      shouldRefetchTitle: false,
       needsThumbnail: false,
     });
   });
@@ -72,7 +72,7 @@ describe("getSharedPagePreview", () => {
     expect(getSharedPagePreview(pre, url)).toEqual({
       title: "Current video",
       thumbnailCandidates: [image],
-      hasAmbiguousTitle: false,
+      shouldRefetchTitle: false,
       needsThumbnail: false,
     });
   });
@@ -95,19 +95,70 @@ describe("getSharedPagePreview", () => {
     ).toMatchObject({
       title: "Second video",
       thumbnailCandidates: ["https://WWW.EXAMPLE.COM/second.png"],
-      hasAmbiguousTitle: false,
+      shouldRefetchTitle: false,
     });
   });
 
-  it("falls back to the unique path when the content query does not match", () => {
+  it("falls back to the unique path when a parameter is present on only one side", () => {
     const pre = preprocessing({
       "og:url": [`${JOB_URL}?tab=details`, CAREERS_HOME],
       "og:title": [JOB_TITLE, SITE_TITLE],
     });
 
-    expect(getSharedPagePreview(pre, `${JOB_URL}?tab=apply`)).toMatchObject({
+    expect(getSharedPagePreview(pre, `${JOB_URL}?from=home`)).toMatchObject({
       title: JOB_TITLE,
-      hasAmbiguousTitle: false,
+      shouldRefetchTitle: false,
+    });
+  });
+
+  it("rereads stale YouTube OG metadata when the shared video id differs", () => {
+    const oldUrl = "https://www.youtube.com/watch?v=jNQXAC9IVRw";
+    const oldImage = "https://i.ytimg.com/vi/jNQXAC9IVRw/hqdefault.jpg";
+    const pre = preprocessing(
+      {
+        "og:url": [oldUrl, oldUrl],
+        "og:title": ["Me at the zoo"],
+        "og:image": [oldImage],
+      },
+      "Current video - YouTube",
+    );
+
+    expect(getSharedPagePreview(pre, "https://m.youtube.com/watch?v=second&ra=m")).toEqual({
+      title: "Current video - YouTube",
+      thumbnailCandidates: [oldImage],
+      shouldRefetchTitle: true,
+      needsThumbnail: true,
+    });
+  });
+
+  it("preserves the existing title as a fallback when stale metadata lacks a document title", () => {
+    const legacyPre = {
+      meta: { "og:url": "https://www.example.com/view?id=old", "og:title": "Old title" },
+    };
+
+    expect(getSharedPagePreview(legacyPre, "https://m.example.com/view?id=new")).toMatchObject({
+      title: "Old title",
+      shouldRefetchTitle: true,
+      needsThumbnail: true,
+    });
+  });
+
+  it.each([
+    "https://m.example.com/other?id=2",
+    "https://m.othersite.com/view?id=2",
+    "https://m.example.com/view?locale=ko",
+    "https://m.example.com/view?id=1&utm_source=new",
+  ])("keeps the only OG values without a conflicting content parameter (%s)", (url) => {
+    const pre = preprocessing({
+      "og:url": ["https://www.example.com/view?id=1&utm_source=old"],
+      "og:title": ["OG title"],
+      "og:image": ["/preview.png"],
+    });
+
+    expect(getSharedPagePreview(pre, url)).toMatchObject({
+      title: "OG title",
+      shouldRefetchTitle: false,
+      needsThumbnail: false,
     });
   });
 
@@ -127,7 +178,7 @@ describe("getSharedPagePreview", () => {
       expect(getSharedPagePreview(pre, JOB_URL)).toEqual({
         title: SITE_TITLE,
         thumbnailCandidates: [JOB_IMAGE],
-        hasAmbiguousTitle: true,
+        shouldRefetchTitle: true,
         needsThumbnail: false,
       });
     },
@@ -143,7 +194,7 @@ describe("getSharedPagePreview", () => {
     expect(getSharedPagePreview(pre, JOB_URL)).toEqual({
       title: JOB_TITLE,
       thumbnailCandidates: ["https://careers.kakaopay.com/last.png"],
-      hasAmbiguousTitle: false,
+      shouldRefetchTitle: false,
       needsThumbnail: true,
     });
   });
@@ -173,7 +224,7 @@ describe("getSharedPagePreview", () => {
       getSharedPagePreview({ title: "Document", meta: { "twitter:title": "Social" } }, JOB_URL),
     ).toMatchObject({
       title: "Social",
-      hasAmbiguousTitle: false,
+      shouldRefetchTitle: false,
     });
   });
 });
