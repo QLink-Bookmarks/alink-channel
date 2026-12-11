@@ -84,9 +84,10 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
     [needsThumbnail, needsTitle, preprocessedPreview, sharedUrl],
   );
   const page = fetchedPage?.url === sharedUrl ? fetchedPage.page : undefined;
-  const { title, thumbnailCandidates } = getPreview(page ?? null);
+  const preview = getPreview(page ?? null);
+  const title = needsPage && needsTitle && page === undefined ? sharedUrl : preview.title;
   const isThumbnailPending = needsPage && needsThumbnail && page === undefined;
-  const thumbnailUri = isThumbnailPending ? null : (thumbnailCandidates[0] ?? null);
+  const thumbnailUri = isThumbnailPending ? null : (preview.thumbnailCandidates[0] ?? null);
 
   React.useEffect(() => {
     fetchedPageRef.current = null;

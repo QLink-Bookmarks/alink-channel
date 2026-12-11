@@ -171,6 +171,7 @@ function getSharedPagePreview(preprocessingResults: unknown, sharedUrl: string):
   const documentTitle = readMetaValue(pre?.title);
   const fallbackTitle = readMetaValue(meta?.["og:title"]) ?? readMetaValue(meta?.["twitter:title"]);
   const title = (selectedTitle === undefined ? fallbackTitle : selectedTitle) ?? documentTitle;
+  const staleFallbackTitle = isStale ? documentTitle : null;
   const ogImage = selectValue("og:image");
   const twitterImage = selectValue("twitter:image");
   const candidates = getThumbnailCandidatesFromMeta(
@@ -181,15 +182,16 @@ function getSharedPagePreview(preprocessingResults: unknown, sharedUrl: string):
     (!meta && !metaValues) ||
     ogImage === undefined ||
     (candidates.length === 0 && twitterImage === undefined);
+  const fallbackCandidates = needsThumbnail
+    ? getThumbnailCandidatesFromMeta(
+        { "og:image": meta?.["og:image"], "twitter:image": meta?.["twitter:image"] },
+        baseUrl,
+      )
+    : candidates;
 
   return {
-    title: isStale ? (documentTitle ?? title) : title,
-    thumbnailCandidates: needsThumbnail
-      ? getThumbnailCandidatesFromMeta(
-          { "og:image": meta?.["og:image"], "twitter:image": meta?.["twitter:image"] },
-          baseUrl,
-        )
-      : candidates,
+    title: staleFallbackTitle ?? title,
+    thumbnailCandidates: staleFallbackTitle ? [] : fallbackCandidates,
     shouldRefetchTitle: isStale || selectedTitle === undefined,
     needsThumbnail: isStale || needsThumbnail,
   };

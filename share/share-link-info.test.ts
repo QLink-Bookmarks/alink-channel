@@ -125,7 +125,7 @@ describe("getSharedPagePreview", () => {
 
     expect(getSharedPagePreview(pre, "https://m.youtube.com/watch?v=second&ra=m")).toEqual({
       title: "Current video - YouTube",
-      thumbnailCandidates: [oldImage],
+      thumbnailCandidates: [],
       shouldRefetchTitle: true,
       needsThumbnail: true,
     });
@@ -133,11 +133,16 @@ describe("getSharedPagePreview", () => {
 
   it("preserves the existing title as a fallback when stale metadata lacks a document title", () => {
     const legacyPre = {
-      meta: { "og:url": "https://www.example.com/view?id=old", "og:title": "Old title" },
+      meta: {
+        "og:url": "https://www.example.com/view?id=old",
+        "og:title": "Old title",
+        "og:image": "/old.png",
+      },
     };
 
     expect(getSharedPagePreview(legacyPre, "https://m.example.com/view?id=new")).toMatchObject({
       title: "Old title",
+      thumbnailCandidates: ["https://m.example.com/old.png"],
       shouldRefetchTitle: true,
       needsThumbnail: true,
     });

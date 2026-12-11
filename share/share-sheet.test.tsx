@@ -200,7 +200,8 @@ describe("ShareSheet", () => {
       .mockResolvedValue("https://cdn.example.com/stored.jpg");
     await renderReady({ preprocessingResults: DUPLICATE_PREPROCESSING });
 
-    expect(screen.getByText("사이트 기본 제목")).toBeTruthy();
+    expect(screen.getByText(SHARED_URL)).toBeTruthy();
+    expect(screen.queryByText("사이트 기본 제목", { includeHiddenElements: true })).toBeNull();
     fireEvent.press(screen.getByText("저장"));
     expect(mockCreateSharedLink).not.toHaveBeenCalled();
 
@@ -272,7 +273,7 @@ describe("ShareSheet", () => {
     );
   });
 
-  it("uses the document title and previous image if fetching stale metadata fails", async () => {
+  it("uses the document title without the stale image if fetching stale metadata fails", async () => {
     jest.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 503 }));
     const storeThumbnail = jest
       .spyOn(shareLinkInfo, "storeSharedThumbnail")
@@ -283,7 +284,7 @@ describe("ShareSheet", () => {
     expect(screen.getByText("현재 문서 제목")).toBeTruthy();
     fireEvent.press(screen.getByText("저장"));
     await flush();
-    expect(storeThumbnail).toHaveBeenCalledWith(url, ["https://www.jejutrail.kr/old.jpg"]);
+    expect(storeThumbnail).toHaveBeenCalledWith(url, []);
     expect(mockCreateSharedLink).toHaveBeenCalledWith(
       expect.objectContaining({ title: "현재 문서 제목" }),
     );
