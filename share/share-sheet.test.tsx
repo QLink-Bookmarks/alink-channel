@@ -11,9 +11,11 @@ import {
   hasAuth,
   requestSharedAiSummary,
 } from "./share-api";
+import * as shareLinkInfo from "./share-link-info";
 import { ShareSheet } from "./share-sheet";
 import { FACE_FALLBACK_MS } from "./share-sheet-frame";
 
+import { Image } from "expo-image";
 import { close, openHostApp } from "expo-share-extension";
 
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock factories must require */
@@ -81,6 +83,19 @@ const PREPROCESSING = {
   url: SHARED_URL,
   meta: { "og:title": "한라산 성판악 코스 완벽 가이드" },
 };
+const DUPLICATE_PREPROCESSING = {
+  ...PREPROCESSING,
+  meta: { "og:title": "사이트 기본 제목", "og:image": "/site.jpg" },
+  metaValues: {
+    "og:url": [SHARED_URL, SHARED_URL],
+    "og:title": ["공유한 페이지 제목", "사이트 기본 제목"],
+    "og:image": ["/page.jpg", "/site.jpg"],
+  },
+};
+
+function htmlResponse(html: string): Response {
+  return new Response(html, { headers: { "Content-Type": "text/html" } });
+}
 
 function folder(id: number, name: string, emoji: string | null, isShared = false): Folder {
   return {
@@ -163,10 +178,115 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  jest.restoreAllMocks();
   jest.useRealTimers();
 });
 
 describe("ShareSheet", () => {
+  it("waits for ambiguous metadata before saving the same HTML title and image shown in the sheet", async () => {
+    const response = deferred<Response>();
+    const fetchPage = jest.spyOn(globalThis, "fetch").mockReturnValue(response.promise);
+    const storeThumbnail = jest
+      .spyOn(shareLinkInfo, "storeSharedThumbnail")
+      .mockResolvedValue("https://cdn.example.com/stored.jpg");
+    await renderReady({ preprocessingResults: DUPLICATE_PREPROCESSING });
+
+    expect(screen.getByText("사이트 기본 제목")).toBeTruthy();
+    fireEvent.press(screen.getByText("저장"));
+    expect(mockCreateSharedLink).not.toHaveBeenCalled();
+
+    await act(async () => {
+      response.resolve(
+        htmlResponse(`
+        <meta property="og:title" content="공유한 페이지 제목">
+        <meta property="og:title" content="사이트 기본 제목">
+        <meta property="og:image" content="/page.jpg">`),
+      );
+    });
+
+    expect(fetchPage).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("공유한 페이지 제목", { includeHiddenElements: true })).toBeTruthy();
+    expect(
+      screen
+        .UNSAFE_getAllByType(Image)
+        .some(({ props }) => props.source?.uri === "https://www.jejutrail.kr/page.jpg"),
+    ).toBe(true);
+    expect(storeThumbnail).toHaveBeenCalledWith(SHARED_URL, ["https://www.jejutrail.kr/page.jpg"]);
+    expect(mockCreateSharedLink).toHaveBeenCalledWith({
+      url: SHARED_URL,
+      title: "공유한 페이지 제목",
+      folderId: null,
+      thumbnailUrl: "https://cdn.example.com/stored.jpg",
+    });
+  });
+
+  it("uses only the unresolved title from the fetched HTML", async () => {
+    jest.spyOn(globalThis, "fetch").mockResolvedValue(
+      htmlResponse(`
+      <meta property="og:title" content="HTML 제목">
+      <meta property="og:image" content="/ignored.jpg">`),
+    );
+    const storeThumbnail = jest
+      .spyOn(shareLinkInfo, "storeSharedThumbnail")
+      .mockResolvedValue(null);
+    await renderReady({
+      preprocessingResults: {
+        ...DUPLICATE_PREPROCESSING,
+        metaValues: { ...DUPLICATE_PREPROCESSING.metaValues, "og:image": ["/page.jpg"] },
+      },
+    });
+
+    expect(screen.getByText("HTML 제목")).toBeTruthy();
+    fireEvent.press(screen.getByText("저장"));
+    await flush();
+    expect(storeThumbnail).toHaveBeenCalledWith(SHARED_URL, ["https://www.jejutrail.kr/page.jpg"]);
+  });
+
+  it("falls back to the in-page title and image when the HTML body times out", async () => {
+    const body = deferred<string>();
+    const response = htmlResponse("");
+    jest.spyOn(response, "text").mockReturnValue(body.promise);
+    jest.spyOn(globalThis, "fetch").mockResolvedValue(response);
+    const storeThumbnail = jest
+      .spyOn(shareLinkInfo, "storeSharedThumbnail")
+      .mockResolvedValue(null);
+    await renderReady({ preprocessingResults: DUPLICATE_PREPROCESSING });
+    fireEvent.press(screen.getByText("저장"));
+
+    await act(async () => {
+      jest.advanceTimersByTime(5000);
+    });
+
+    expect(screen.getByText("사이트 기본 제목", { includeHiddenElements: true })).toBeTruthy();
+    expect(storeThumbnail).toHaveBeenCalledWith(SHARED_URL, ["https://www.jejutrail.kr/site.jpg"]);
+    expect(mockCreateSharedLink).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "사이트 기본 제목" }),
+    );
+  });
+
+  it("fetches and saves a preview for a URL shared as text", async () => {
+    jest.spyOn(globalThis, "fetch").mockResolvedValue(
+      htmlResponse(`
+      <meta name="twitter:title" content="텍스트 공유 제목">
+      <meta property="og:image" content="/text.jpg">`),
+    );
+    const storeThumbnail = jest
+      .spyOn(shareLinkInfo, "storeSharedThumbnail")
+      .mockResolvedValue(null);
+    await renderReady({ url: undefined, text: SHARED_URL, preprocessingResults: undefined });
+
+    expect(screen.getByText("텍스트 공유 제목")).toBeTruthy();
+    fireEvent.press(screen.getByText("저장"));
+    await flush();
+    expect(storeThumbnail).toHaveBeenCalledWith(SHARED_URL, ["https://www.jejutrail.kr/text.jpg"]);
+    expect(mockCreateSharedLink).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: SHARED_URL,
+        title: "텍스트 공유 제목",
+      }),
+    );
+  });
+
   it("shows the link, 미분류 folder, AI option summary, hint and both buttons once loaded", async () => {
     await renderReady();
 
