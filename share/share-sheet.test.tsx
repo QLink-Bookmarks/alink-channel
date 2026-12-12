@@ -11,6 +11,7 @@ import {
   hasAuth,
   requestSharedAiSummary,
 } from "./share-api";
+import * as shareLinkInfo from "./share-link-info";
 import { ShareSheet } from "./share-sheet";
 import { FACE_FALLBACK_MS } from "./share-sheet-frame";
 
@@ -77,9 +78,9 @@ const mockOpenHostApp = jest.mocked(openHostApp);
 const SHARED_URL = "https://www.jejutrail.kr/hallasan";
 const FAILURE_MESSAGE = "저장에 실패했어요. 잠시 후 다시 시도해주세요";
 const PREPROCESSING = {
-  title: "document title",
+  title: "한라산 성판악 코스 완벽 가이드",
   url: SHARED_URL,
-  meta: { "og:title": "한라산 성판악 코스 완벽 가이드" },
+  meta: { "og:title": "사이트 기본 제목" },
 };
 
 function folder(id: number, name: string, emoji: string | null, isShared = false): Folder {
@@ -163,10 +164,67 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  jest.restoreAllMocks();
   jest.useRealTimers();
 });
 
 describe("ShareSheet", () => {
+  it("shows and saves the document title ahead of the Open Graph title", async () => {
+    await renderReady();
+
+    expect(screen.getByText(PREPROCESSING.title)).toBeTruthy();
+    fireEvent.press(screen.getByText("저장"));
+    await flush();
+
+    expect(mockCreateSharedLink).toHaveBeenCalledWith(
+      expect.objectContaining({ title: PREPROCESSING.title }),
+    );
+  });
+
+  it.each([
+    { ogTitle: "Open Graph title", title: "Open Graph title" },
+    { ogTitle: " ", title: "Twitter title" },
+  ])("uses $title when the document title is blank", async ({ ogTitle, title }) => {
+    await renderReady({
+      preprocessingResults: {
+        title: " ",
+        meta: { "og:title": ogTitle, "twitter:title": "Twitter title" },
+      },
+    });
+
+    expect(screen.getByText(title)).toBeTruthy();
+  });
+
+  it("keeps the fetched title and image for a URL shared without browser preprocessing", async () => {
+    const request = jest.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(`
+        <title>Document title</title>
+        <meta name="twitter:title" content="Fetched title">
+        <meta property="og:image" content="/preview.jpg">
+      `),
+    );
+    const thumbnailUrl = "https://cdn.example.com/preview.jpg";
+    const storeThumbnail = jest
+      .spyOn(shareLinkInfo, "storeSharedThumbnail")
+      .mockResolvedValue(thumbnailUrl);
+    await renderReady({ url: undefined, text: SHARED_URL, preprocessingResults: undefined });
+
+    expect(request).toHaveBeenCalledWith(SHARED_URL, expect.anything());
+    expect(screen.getByText("Fetched title")).toBeTruthy();
+    fireEvent.press(screen.getByText("저장"));
+    await flush();
+
+    expect(storeThumbnail).toHaveBeenCalledWith(SHARED_URL, [
+      "https://www.jejutrail.kr/preview.jpg",
+    ]);
+    expect(mockCreateSharedLink).toHaveBeenCalledWith({
+      url: SHARED_URL,
+      title: "Fetched title",
+      folderId: null,
+      thumbnailUrl,
+    });
+  });
+
   it("shows the link, 미분류 folder, AI option summary, hint and both buttons once loaded", async () => {
     await renderReady();
 
