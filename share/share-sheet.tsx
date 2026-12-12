@@ -79,9 +79,18 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
   );
   const [fetchedPage, setFetchedPage] = React.useState<{ url: string; page: FetchedPage | null }>();
   const fetchedPageRef = React.useRef<Promise<FetchedPage | null> | null>(null);
+  const getPreview = React.useCallback(
+    (page: FetchedPage | null) => ({
+      title: page?.title ?? preprocessedPreview.title,
+      thumbnailCandidates: page?.thumbnailCandidates.length
+        ? page.thumbnailCandidates
+        : preprocessedPreview.thumbnailCandidates,
+    }),
+    [preprocessedPreview],
+  );
   const page = fetchedPage?.url === sharedUrl ? fetchedPage.page : undefined;
   const isPageFetching = isHttpUrl(sharedUrl) && page === undefined;
-  const preview = isPageFetching ? null : (page ?? preprocessedPreview);
+  const preview = isPageFetching ? null : getPreview(page ?? null);
 
   React.useEffect(() => {
     fetchedPageRef.current = null;
@@ -152,9 +161,7 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
       submitLockRef.current = true;
       setSubmitting(kind);
       try {
-        const preview = (await fetchedPageRef.current) ?? preprocessedPreview;
-        const title = preview.title ?? sharedUrl;
-        const { thumbnailCandidates } = preview;
+        const { title, thumbnailCandidates } = getPreview(await fetchedPageRef.current);
         const thumbnailUrl = await storeSharedThumbnail(sharedUrl, thumbnailCandidates);
         if (kind === "save") {
           await createSharedLink({ url: sharedUrl, title, folderId: folder.id, thumbnailUrl });
@@ -180,7 +187,7 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
         setToastKey(++nextToastKeyRef.current);
       }
     },
-    [folder.id, generateTodo, model, phase, preprocessedPreview, sharedUrl],
+    [folder.id, generateTodo, getPreview, model, phase, sharedUrl],
   );
 
   const handleSave = React.useCallback(() => void submit("save"), [submit]);

@@ -1,3 +1,4 @@
+import { fetchPageHtml } from "@/features/links/lib/link-preview/extract-link-preview";
 import { parseLinkPreviewHtml } from "@/features/links/lib/link-preview/parse-link-preview-html";
 import {
   LINK_PREVIEW_TIME_LIMIT_MS,
@@ -84,22 +85,14 @@ function getPreprocessedMeta(preprocessingResults: unknown): Record<string, unkn
 }
 
 async function fetchPage(url: string): Promise<FetchedPage | null> {
-  const controller = new AbortController();
   const deadlineAt = Date.now() + 5000;
   try {
-    const response = await runBeforeDeadline(
-      fetch(url, { signal: controller.signal, headers: { Accept: "text/html" } }),
-      deadlineAt,
-    );
-    const contentType = response.headers.get("content-type");
-    if (!response.ok || (contentType && !/html|xml/i.test(contentType))) return null;
-    const html = await runBeforeDeadline(response.text(), deadlineAt);
-    const { title, thumbnailCandidates } = parseLinkPreviewHtml(html, response.url || url);
+    const page = await runBeforeDeadline(fetchPageHtml(url, deadlineAt), deadlineAt);
+    if (!page) return null;
+    const { title, thumbnailCandidates } = parseLinkPreviewHtml(page.html, page.pageUrl);
     return { title, thumbnailCandidates };
   } catch {
     return null;
-  } finally {
-    controller.abort();
   }
 }
 

@@ -221,14 +221,14 @@ describe("ShareSheet", () => {
     });
   });
 
-  it("uses the fetched document title and no image when the HTML has no preview tags", async () => {
+  it("uses the fetched document title without an image when neither source has one", async () => {
     jest
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(htmlResponse("<title>현재 문서 제목</title>"));
     const storeThumbnail = jest
       .spyOn(shareLinkInfo, "storeSharedThumbnail")
       .mockResolvedValue(null);
-    await renderReady({ preprocessingResults: PAGE_WITH_IMAGE });
+    await renderReady();
 
     expect(screen.getByText("현재 문서 제목")).toBeTruthy();
     fireEvent.press(screen.getByText("저장"));
@@ -238,6 +238,45 @@ describe("ShareSheet", () => {
       expect.objectContaining({ title: "현재 문서 제목" }),
     );
   });
+
+  it.each([
+    {
+      missing: "title",
+      html: '<meta property="og:image" content="/page.jpg">',
+      title: "사이트 기본 제목",
+      image: "https://www.jejutrail.kr/page.jpg",
+    },
+    {
+      missing: "image",
+      html: "<title>현재 문서 제목</title>",
+      title: "현재 문서 제목",
+      image: "https://www.jejutrail.kr/site.jpg",
+    },
+  ])(
+    "shows and saves the in-page $missing when the fetched HTML omits it",
+    async ({ html, title, image }) => {
+      jest.spyOn(globalThis, "fetch").mockResolvedValue(htmlResponse(html));
+      const thumbnailUrl = "https://cdn.example.com/stored.jpg";
+      const storeThumbnail = jest
+        .spyOn(shareLinkInfo, "storeSharedThumbnail")
+        .mockResolvedValue(thumbnailUrl);
+      await renderReady({ preprocessingResults: PAGE_WITH_IMAGE });
+
+      expect(screen.getByText(title)).toBeTruthy();
+      expect(
+        screen.UNSAFE_getAllByType(Image).some(({ props }) => props.source?.uri === image),
+      ).toBe(true);
+      fireEvent.press(screen.getByText("저장"));
+      await flush();
+      expect(storeThumbnail).toHaveBeenCalledWith(SHARED_URL, [image]);
+      expect(mockCreateSharedLink).toHaveBeenCalledWith({
+        url: SHARED_URL,
+        title,
+        folderId: null,
+        thumbnailUrl,
+      });
+    },
+  );
 
   it("shows and saves the in-page title and image when fetching fails", async () => {
     const storeThumbnail = jest
