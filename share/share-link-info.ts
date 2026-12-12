@@ -1,8 +1,4 @@
-import {
-  getThumbnailCandidatesFromMeta,
-  parseLinkPreviewHtml,
-  resolveHttpUrl,
-} from "@/features/links/lib/link-preview/parse-link-preview-html";
+import { parseLinkPreviewHtml } from "@/features/links/lib/link-preview/parse-link-preview-html";
 import {
   LINK_PREVIEW_TIME_LIMIT_MS,
   runBeforeDeadline,
@@ -15,30 +11,6 @@ type FetchedPage = {
   title: string | null;
   thumbnailCandidates: string[];
 };
-
-type SharedPagePreview = FetchedPage & {
-  shouldRefetchTitle: boolean;
-  needsThumbnail: boolean;
-};
-
-type PageAddress = {
-  path: string;
-  pathWithoutMobilePrefix: string;
-  query: string;
-  params: Map<string, string[]>;
-};
-
-const TRACKING_PARAMS = new Set([
-  "fbclid",
-  "gclid",
-  "gbraid",
-  "wbraid",
-  "msclkid",
-  "igshid",
-  "mc_cid",
-  "mc_eid",
-  "ref",
-]);
 
 function isHttpUrl(value: string): boolean {
   return /^https?:\/\//i.test(value.trim());
@@ -66,135 +38,27 @@ function isUrlLikeTitle(title: string, url: string): boolean {
   return false;
 }
 
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === "object" ? (value as Record<string, unknown>) : null;
-}
-
-function readMetaValue(value: unknown): string | null {
-  return typeof value === "string" ? value.trim() || null : null;
-}
-
-function decodeQueryPart(part: string): string {
-  try {
-    return decodeURIComponent(part.replace(/\+/g, " "));
-  } catch {
-    return part;
+function getMetaTitle(meta: unknown): string | null {
+  if (!meta || typeof meta !== "object") return null;
+  const record = meta as Record<string, unknown>;
+  for (const key of ["og:title", "twitter:title"]) {
+    const value = record[key];
+    if (typeof value === "string" && value.trim()) return value.trim();
   }
+  return null;
 }
 
-function normalizePageAddress(url: string): PageAddress | null {
-  const parts = /^(https?):\/\/([^/?#\s]+)([^?#]*)(?:\?([^#]*))?/i.exec(url);
-  if (!parts) return null;
-  const [, scheme, host, pathname, search = ""] = parts;
-  const hostname = host.toLowerCase().replace(/^www\./, "");
-  const prefix = `${scheme.toLowerCase()}://`;
-  const normalizedPath = pathname.replace(/\/+$/, "");
-  const params = new Map<string, string[]>();
-  for (const part of search.split("&")) {
-    if (!part) continue;
-    const [key, ...rest] = part.split("=");
-    const name = decodeQueryPart(key);
-    const lowerName = name.toLowerCase();
-    if (lowerName.startsWith("utm_") || TRACKING_PARAMS.has(lowerName)) continue;
-    const values = params.get(name) ?? [];
-    values.push(decodeQueryPart(rest.join("=")));
-    params.set(name, values);
+function getSharedTitle(preprocessingResults: unknown, fallback: string): string {
+  if (preprocessingResults && typeof preprocessingResults === "object") {
+    const pre = preprocessingResults as { title?: unknown; meta?: unknown };
+    // Prefer og:title/twitter:title over document.title. YouTube's mobile SPA
+    // leaves document.title as a stale "YouTube" at share time, but the OG tags
+    // already carry the real video title.
+    const metaTitle = getMetaTitle(pre.meta);
+    if (metaTitle) return metaTitle;
+    if (typeof pre.title === "string" && pre.title.trim()) return pre.title.trim();
   }
-  const query = [...params].map(([name, values]) => JSON.stringify([name, values.sort()]));
-  return {
-    path: `${prefix}${hostname}${normalizedPath}`,
-    pathWithoutMobilePrefix: `${prefix}${hostname.replace(/^m\./, "")}${normalizedPath}`,
-    query: JSON.stringify(query.sort()),
-    params,
-  };
-}
-
-function hasConflictingQueryValues(shared: PageAddress, og: PageAddress): boolean {
-  if (shared.pathWithoutMobilePrefix !== og.pathWithoutMobilePrefix) return false;
-  return [...shared.params].some(([name, values]) => {
-    const ogValues = og.params.get(name);
-    return (
-      ogValues &&
-      (ogValues.length !== values.length || values.some((value, i) => value !== ogValues[i]))
-    );
-  });
-}
-
-function matchMetaAddresses(url: string, ogUrls: string[]) {
-  const shared = normalizePageAddress(url);
-  if (!shared) return { matchingIndex: null, isStale: false };
-  const addresses = ogUrls.flatMap((value, index) => {
-    const resolved = value && resolveHttpUrl(value, url);
-    const address = resolved ? normalizePageAddress(resolved) : null;
-    return address ? [{ index, address }] : [];
-  });
-  const pathMatches = addresses.filter(({ address }) => address.path === shared.path);
-  const exactMatches = pathMatches.filter(({ address }) => address.query === shared.query);
-  if (exactMatches.length === 1) return { matchingIndex: exactMatches[0].index, isStale: false };
-  return {
-    matchingIndex: pathMatches.length === 1 ? pathMatches[0].index : null,
-    isStale:
-      exactMatches.length === 0 &&
-      addresses.some(({ address }) => hasConflictingQueryValues(shared, address)),
-  };
-}
-
-function getOrderedMetaValues(metaValues: Record<string, unknown> | null, key: string): string[] {
-  const values = metaValues?.[key];
-  return Array.isArray(values) && values.every((value) => typeof value === "string")
-    ? values.map((value: string) => value.trim())
-    : [];
-}
-
-function getSharedPagePreview(preprocessingResults: unknown, sharedUrl: string): SharedPagePreview {
-  const pre = asRecord(preprocessingResults);
-  const meta = asRecord(pre?.meta);
-  const metaValues = asRecord(pre?.metaValues);
-  const baseUrl = readMetaValue(pre?.baseUrl) ?? sharedUrl;
-  const ogUrls = getOrderedMetaValues(metaValues, "og:url");
-  const legacyOgUrl = readMetaValue(meta?.["og:url"]);
-  const { matchingIndex, isStale } = matchMetaAddresses(
-    sharedUrl,
-    ogUrls.length === 0 && legacyOgUrl ? [legacyOgUrl] : ogUrls,
-  );
-
-  function selectValue(key: string): string | null | undefined {
-    const values = getOrderedMetaValues(metaValues, key);
-    if (values.length === 0) return readMetaValue(meta?.[key]);
-    if (values.every((value) => value === values[0])) return values[0] || null;
-    if (matchingIndex === null || values.length !== ogUrls.length) return undefined;
-    return values[matchingIndex] || null;
-  }
-
-  const ogTitle = selectValue("og:title");
-  const selectedTitle = ogTitle === null ? selectValue("twitter:title") : ogTitle;
-  const documentTitle = readMetaValue(pre?.title);
-  const fallbackTitle = readMetaValue(meta?.["og:title"]) ?? readMetaValue(meta?.["twitter:title"]);
-  const title = (selectedTitle === undefined ? fallbackTitle : selectedTitle) ?? documentTitle;
-  const staleFallbackTitle = isStale ? documentTitle : null;
-  const ogImage = selectValue("og:image");
-  const twitterImage = selectValue("twitter:image");
-  const candidates = getThumbnailCandidatesFromMeta(
-    { "og:image": ogImage, "twitter:image": twitterImage },
-    baseUrl,
-  );
-  const needsThumbnail =
-    (!meta && !metaValues) ||
-    ogImage === undefined ||
-    (candidates.length === 0 && twitterImage === undefined);
-  const fallbackCandidates = needsThumbnail
-    ? getThumbnailCandidatesFromMeta(
-        { "og:image": meta?.["og:image"], "twitter:image": meta?.["twitter:image"] },
-        baseUrl,
-      )
-    : candidates;
-
-  return {
-    title: staleFallbackTitle ?? title,
-    thumbnailCandidates: staleFallbackTitle ? [] : fallbackCandidates,
-    shouldRefetchTitle: isStale || selectedTitle === undefined,
-    needsThumbnail: isStale || needsThumbnail,
-  };
+  return fallback;
 }
 
 function getSharedUrl(url: string | undefined, text: string | undefined, pre: unknown): string {
@@ -213,44 +77,13 @@ function getSharedDomain(url: string): string {
   return match[1].toLowerCase().replace(/^www\./, "");
 }
 
-const HTML_ENTITIES: Record<string, string> = {
-  "&amp;": "&",
-  "&lt;": "<",
-  "&gt;": ">",
-  "&quot;": '"',
-  "&#39;": "'",
-  "&apos;": "'",
-  "&nbsp;": " ",
-};
-
-function decodeHtmlEntities(value: string): string {
-  return value.replace(
-    /&(?:amp|lt|gt|quot|#39|apos|nbsp);/g,
-    (entity) => HTML_ENTITIES[entity] ?? entity,
-  );
+function getPreprocessedMeta(preprocessingResults: unknown): Record<string, unknown> | null {
+  if (!preprocessingResults || typeof preprocessingResults !== "object") return null;
+  const meta = (preprocessingResults as { meta?: unknown }).meta;
+  return meta && typeof meta === "object" ? (meta as Record<string, unknown>) : null;
 }
 
-// Prefer og:title/twitter:title over <title>. Sites like YouTube's mobile web
-// (m.youtube.com) serve a static <title> of just "YouTube" and inject the real
-// title via client JS, but their OG tags carry it in the server HTML.
-function extractTitleFromHtml(html: string): string | null {
-  const ogMatch =
-    /<meta[^>]+(?:property|name)=["']og:title["'][^>]*>/i.exec(html) ??
-    /<meta[^>]+(?:property|name)=["']twitter:title["'][^>]*>/i.exec(html);
-  if (ogMatch) {
-    const content = /content=(["'])([\s\S]*?)\1/i.exec(ogMatch[0]);
-    const ogTitle = content ? decodeHtmlEntities(content[2]).replace(/\s+/g, " ").trim() : "";
-    if (ogTitle) return ogTitle;
-  }
-  const titleMatch = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
-  const title = titleMatch ? decodeHtmlEntities(titleMatch[1]).replace(/\s+/g, " ").trim() : "";
-  return title || null;
-}
-
-// Fallback when the share preprocessing didn't surface a title or meta tags (e.g. a
-// bare URL shared from a non-browser app): fetch the page and read its OG/<title>
-// and main image candidates. Bounded and best-effort — returns null on any failure.
-async function fetchPage(url: string, shouldRefetchTitle: boolean): Promise<FetchedPage | null> {
+async function fetchPage(url: string): Promise<FetchedPage | null> {
   const controller = new AbortController();
   const deadlineAt = Date.now() + 5000;
   try {
@@ -261,11 +94,8 @@ async function fetchPage(url: string, shouldRefetchTitle: boolean): Promise<Fetc
     const contentType = response.headers.get("content-type");
     if (!response.ok || (contentType && !/html|xml/i.test(contentType))) return null;
     const html = await runBeforeDeadline(response.text(), deadlineAt);
-    const preview = parseLinkPreviewHtml(html, response.url || url);
-    return {
-      title: shouldRefetchTitle ? preview.title : extractTitleFromHtml(html),
-      thumbnailCandidates: preview.thumbnailCandidates,
-    };
+    const { title, thumbnailCandidates } = parseLinkPreviewHtml(html, response.url || url);
+    return { title, thumbnailCandidates };
   } catch {
     return null;
   } finally {
@@ -293,8 +123,9 @@ async function storeSharedThumbnail(pageUrl: string, candidates: string[]): Prom
 
 export {
   fetchPage,
+  getPreprocessedMeta,
   getSharedDomain,
-  getSharedPagePreview,
+  getSharedTitle,
   getSharedUrl,
   isHttpUrl,
   isUrlLikeTitle,

@@ -178,13 +178,18 @@ function parseLinkPreviewHtml(html: string, pageUrl: string): ParsedLinkPreviewH
   return { title: title || null, thumbnailCandidates, isVideo };
 }
 
-function getThumbnailCandidatesFromMeta(
-  meta: { "og:image"?: unknown; "twitter:image"?: unknown } | null | undefined,
-  pageUrl: string,
-): string[] {
-  const values = [meta?.["og:image"], meta?.["twitter:image"]].filter(
-    (value): value is string => typeof value === "string" && value.trim().length > 0,
-  );
+// The iOS share extension's preprocessing hands over the page's meta tags as a
+// `{ [property or name]: content }` record. Reads main image candidates from it in
+// the same og:image → twitter:image order.
+function getThumbnailCandidatesFromMeta(meta: unknown, pageUrl: string): string[] {
+  if (!meta || typeof meta !== "object") {
+    return [];
+  }
+  const record = meta as Record<string, unknown>;
+  const values = ["og:image", "twitter:image"].flatMap((key) => {
+    const value = record[key];
+    return typeof value === "string" && value.trim() ? [value] : [];
+  });
   return resolveCandidates(values, pageUrl);
 }
 

@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { AiProviderWithModels } from "@/features/ai/types";
 import type { Folder } from "@/features/folders/types";
+import { getThumbnailCandidatesFromMeta } from "@/features/links/lib/link-preview/parse-link-preview-html";
 
 import { ArchivedSuccess } from "./archived-success";
 import { ShareAiStep } from "./share-ai-step";
@@ -21,8 +22,9 @@ import { ShareLinkHeader } from "./share-link-header";
 import {
   type FetchedPage,
   fetchPage,
+  getPreprocessedMeta,
   getSharedDomain,
-  getSharedPagePreview,
+  getSharedTitle,
   getSharedUrl,
   isHttpUrl,
   isUrlLikeTitle,
@@ -66,35 +68,27 @@ function getStepPosition(step: ShareStep, current: ShareStep): ShareStepPosition
 function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
   const sharedUrl = getSharedUrl(url, text, preprocessingResults);
   const preprocessedPreview = React.useMemo(
-    () => getSharedPagePreview(preprocessingResults, sharedUrl),
+    () => ({
+      title: getSharedTitle(preprocessingResults, sharedUrl),
+      thumbnailCandidates: getThumbnailCandidatesFromMeta(
+        getPreprocessedMeta(preprocessingResults),
+        sharedUrl,
+      ),
+    }),
     [preprocessingResults, sharedUrl],
   );
-  const { shouldRefetchTitle, needsThumbnail } = preprocessedPreview;
-  const needsTitle = shouldRefetchTitle || !preprocessedPreview.title;
-  const needsPage = (needsTitle || needsThumbnail) && isHttpUrl(sharedUrl);
   const [fetchedPage, setFetchedPage] = React.useState<{ url: string; page: FetchedPage | null }>();
   const fetchedPageRef = React.useRef<Promise<FetchedPage | null> | null>(null);
-
-  const getPreview = React.useCallback(
-    (page: FetchedPage | null) => ({
-      title: (needsTitle && page?.title) || preprocessedPreview.title || sharedUrl,
-      thumbnailCandidates:
-        needsThumbnail && page ? page.thumbnailCandidates : preprocessedPreview.thumbnailCandidates,
-    }),
-    [needsThumbnail, needsTitle, preprocessedPreview, sharedUrl],
-  );
   const page = fetchedPage?.url === sharedUrl ? fetchedPage.page : undefined;
-  const preview = getPreview(page ?? null);
-  const title = needsPage && needsTitle && page === undefined ? sharedUrl : preview.title;
-  const isThumbnailPending = needsPage && needsThumbnail && page === undefined;
-  const thumbnailUri = isThumbnailPending ? null : (preview.thumbnailCandidates[0] ?? null);
+  const isPageFetching = isHttpUrl(sharedUrl) && page === undefined;
+  const preview = isPageFetching ? null : (page ?? preprocessedPreview);
 
   React.useEffect(() => {
     fetchedPageRef.current = null;
     setFetchedPage(undefined);
-    if (!needsPage) return;
+    if (!isHttpUrl(sharedUrl)) return;
     let active = true;
-    const pagePromise = fetchPage(sharedUrl, shouldRefetchTitle);
+    const pagePromise = fetchPage(sharedUrl);
     fetchedPageRef.current = pagePromise;
     void pagePromise.then((page) => {
       if (active) setFetchedPage({ url: sharedUrl, page });
@@ -102,7 +96,7 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
     return () => {
       active = false;
     };
-  }, [shouldRefetchTitle, needsPage, sharedUrl]);
+  }, [sharedUrl]);
 
   const [phase, setPhase] = React.useState<Phase>(() =>
     isHttpUrl(sharedUrl) ? "loading" : "invalid",
@@ -158,7 +152,9 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
       submitLockRef.current = true;
       setSubmitting(kind);
       try {
-        const { title, thumbnailCandidates } = getPreview(await fetchedPageRef.current);
+        const preview = (await fetchedPageRef.current) ?? preprocessedPreview;
+        const title = preview.title ?? sharedUrl;
+        const { thumbnailCandidates } = preview;
         const thumbnailUrl = await storeSharedThumbnail(sharedUrl, thumbnailCandidates);
         if (kind === "save") {
           await createSharedLink({ url: sharedUrl, title, folderId: folder.id, thumbnailUrl });
@@ -184,7 +180,7 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
         setToastKey(++nextToastKeyRef.current);
       }
     },
-    [folder.id, generateTodo, getPreview, model, phase, sharedUrl],
+    [folder.id, generateTodo, model, phase, preprocessedPreview, sharedUrl],
   );
 
   const handleSave = React.useCallback(() => void submit("save"), [submit]);
@@ -256,9 +252,9 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
   const header = (
     <ShareLinkHeader
       domain={getSharedDomain(sharedUrl)}
-      isThumbnailPending={isThumbnailPending}
-      thumbnailUri={thumbnailUri}
-      title={title}
+      isThumbnailPending={isPageFetching}
+      thumbnailUri={preview?.thumbnailCandidates[0] ?? null}
+      title={preview?.title ?? sharedUrl}
     />
   );
 

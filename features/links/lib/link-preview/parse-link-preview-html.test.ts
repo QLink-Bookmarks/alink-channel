@@ -14,13 +14,6 @@ describe("parseLinkPreviewHtml", () => {
       expect(parseLinkPreviewHtml(html, PAGE_URL).title).toBe("OG title");
     });
 
-    it("keeps the first OG title when the server HTML has duplicates", () => {
-      const html = `
-        <meta property="og:title" content="Page title">
-        <meta property="og:title" content="Site title">`;
-      expect(parseLinkPreviewHtml(html, PAGE_URL).title).toBe("Page title");
-    });
-
     it("falls back to <title> when og:title is missing or blank", () => {
       expect(parseLinkPreviewHtml("<title>Document title</title>", PAGE_URL).title).toBe(
         "Document title",
@@ -156,7 +149,7 @@ describe("getThumbnailCandidatesFromMeta", () => {
 
   it("returns nothing without meta", () => {
     expect(getThumbnailCandidatesFromMeta(undefined, PAGE_URL)).toEqual([]);
-    expect(getThumbnailCandidatesFromMeta(null, PAGE_URL)).toEqual([]);
+    expect(getThumbnailCandidatesFromMeta("og:image", PAGE_URL)).toEqual([]);
   });
 });
 
