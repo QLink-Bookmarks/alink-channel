@@ -86,5 +86,5 @@ async function extractLinkPreview(
   }
 }
 
-export { extractLinkPreview, fetchPageHtml };
+export { extractLinkPreview };
 export type { ExtractLinkPreviewOptions };

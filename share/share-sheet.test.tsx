@@ -1,6 +1,5 @@
 import * as React from "react";
 
-import { Skeleton } from "@/components/ui/skeleton";
 import type { AiProviderWithModels } from "@/features/ai/types";
 import type { Folder } from "@/features/folders/types";
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
@@ -16,7 +15,6 @@ import * as shareLinkInfo from "./share-link-info";
 import { ShareSheet } from "./share-sheet";
 import { FACE_FALLBACK_MS } from "./share-sheet-frame";
 
-import { Image } from "expo-image";
 import { close, openHostApp } from "expo-share-extension";
 
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock factories must require */
@@ -80,18 +78,10 @@ const mockOpenHostApp = jest.mocked(openHostApp);
 const SHARED_URL = "https://www.jejutrail.kr/hallasan";
 const FAILURE_MESSAGE = "저장에 실패했어요. 잠시 후 다시 시도해주세요";
 const PREPROCESSING = {
-  title: "document title",
+  title: "한라산 성판악 코스 완벽 가이드",
   url: SHARED_URL,
-  meta: { "og:title": "한라산 성판악 코스 완벽 가이드" },
+  meta: { "og:title": "사이트 기본 제목" },
 };
-const PAGE_WITH_IMAGE = {
-  ...PREPROCESSING,
-  meta: { "og:title": "사이트 기본 제목", "og:image": "/site.jpg" },
-};
-
-function htmlResponse(html: string): Response {
-  return new Response(html, { headers: { "Content-Type": "text/html" } });
-}
 
 function folder(id: number, name: string, emoji: string | null, isShared = false): Folder {
   return {
@@ -164,7 +154,6 @@ beforeEach(() => {
   mockReducedMotion = false;
   jest.useFakeTimers();
   jest.clearAllMocks();
-  jest.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 503 }));
   mockHasAuth.mockResolvedValue(true);
   mockFetchFolders.mockResolvedValue(FOLDERS);
   mockFetchProviderModels.mockResolvedValue(PROVIDERS);
@@ -180,170 +169,60 @@ afterEach(() => {
 });
 
 describe("ShareSheet", () => {
-  it("fetches the shared URL and waits for the same HTML title and image it displays before saving", async () => {
-    const url = `${SHARED_URL}?utm_source=test`;
-    const response = deferred<Response>();
-    const fetchPage = jest.spyOn(globalThis, "fetch").mockReturnValue(response.promise);
-    const storeThumbnail = jest
-      .spyOn(shareLinkInfo, "storeSharedThumbnail")
-      .mockResolvedValue("https://cdn.example.com/stored.jpg");
-    await renderReady({ url, preprocessingResults: PAGE_WITH_IMAGE });
-
-    expect(screen.getByText(url)).toBeTruthy();
-    expect(screen.UNSAFE_getAllByType(Skeleton).length).toBeGreaterThan(0);
-    expect(screen.queryByText("사이트 기본 제목", { includeHiddenElements: true })).toBeNull();
-    fireEvent.press(screen.getByText("저장"));
-    expect(mockCreateSharedLink).not.toHaveBeenCalled();
-
-    await act(async () => {
-      response.resolve(
-        htmlResponse(`
-        <meta property="og:title" content="공유한 페이지 제목">
-        <meta property="og:title" content="사이트 기본 제목">
-        <meta property="og:image" content="/page.jpg">`),
-      );
-    });
-
-    expect(fetchPage).toHaveBeenCalledTimes(1);
-    expect(fetchPage).toHaveBeenCalledWith(url, expect.anything());
-    expect(screen.getByText("공유한 페이지 제목", { includeHiddenElements: true })).toBeTruthy();
-    expect(
-      screen
-        .UNSAFE_getAllByType(Image)
-        .some(({ props }) => props.source?.uri === "https://www.jejutrail.kr/page.jpg"),
-    ).toBe(true);
-    expect(storeThumbnail).toHaveBeenCalledWith(url, ["https://www.jejutrail.kr/page.jpg"]);
-    expect(mockCreateSharedLink).toHaveBeenCalledWith({
-      url,
-      title: "공유한 페이지 제목",
-      folderId: null,
-      thumbnailUrl: "https://cdn.example.com/stored.jpg",
-    });
-  });
-
-  it("uses the fetched document title without an image when neither source has one", async () => {
-    jest
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValue(htmlResponse("<title>현재 문서 제목</title>"));
-    const storeThumbnail = jest
-      .spyOn(shareLinkInfo, "storeSharedThumbnail")
-      .mockResolvedValue(null);
+  it("shows and saves the document title ahead of the Open Graph title", async () => {
     await renderReady();
 
-    expect(screen.getByText("현재 문서 제목")).toBeTruthy();
+    expect(screen.getByText(PREPROCESSING.title)).toBeTruthy();
     fireEvent.press(screen.getByText("저장"));
     await flush();
-    expect(storeThumbnail).toHaveBeenCalledWith(SHARED_URL, []);
+
     expect(mockCreateSharedLink).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "현재 문서 제목" }),
+      expect.objectContaining({ title: PREPROCESSING.title }),
     );
   });
 
   it.each([
-    {
-      missing: "title",
-      html: '<meta property="og:image" content="/page.jpg">',
-      title: "사이트 기본 제목",
-      image: "https://www.jejutrail.kr/page.jpg",
-    },
-    {
-      missing: "image",
-      html: "<title>현재 문서 제목</title>",
-      title: "현재 문서 제목",
-      image: "https://www.jejutrail.kr/site.jpg",
-    },
-  ])(
-    "shows and saves the in-page $missing when the fetched HTML omits it",
-    async ({ html, title, image }) => {
-      jest.spyOn(globalThis, "fetch").mockResolvedValue(htmlResponse(html));
-      const thumbnailUrl = "https://cdn.example.com/stored.jpg";
-      const storeThumbnail = jest
-        .spyOn(shareLinkInfo, "storeSharedThumbnail")
-        .mockResolvedValue(thumbnailUrl);
-      await renderReady({ preprocessingResults: PAGE_WITH_IMAGE });
-
-      expect(screen.getByText(title)).toBeTruthy();
-      expect(
-        screen.UNSAFE_getAllByType(Image).some(({ props }) => props.source?.uri === image),
-      ).toBe(true);
-      fireEvent.press(screen.getByText("저장"));
-      await flush();
-      expect(storeThumbnail).toHaveBeenCalledWith(SHARED_URL, [image]);
-      expect(mockCreateSharedLink).toHaveBeenCalledWith({
-        url: SHARED_URL,
-        title,
-        folderId: null,
-        thumbnailUrl,
-      });
-    },
-  );
-
-  it("shows and saves the in-page title and image when fetching fails", async () => {
-    const storeThumbnail = jest
-      .spyOn(shareLinkInfo, "storeSharedThumbnail")
-      .mockResolvedValue("https://cdn.example.com/site.jpg");
-    await renderReady({ preprocessingResults: PAGE_WITH_IMAGE });
-
-    expect(screen.getByText("사이트 기본 제목")).toBeTruthy();
-    expect(
-      screen
-        .UNSAFE_getAllByType(Image)
-        .some(({ props }) => props.source?.uri === "https://www.jejutrail.kr/site.jpg"),
-    ).toBe(true);
-    fireEvent.press(screen.getByText("저장"));
-    await flush();
-    expect(storeThumbnail).toHaveBeenCalledWith(SHARED_URL, ["https://www.jejutrail.kr/site.jpg"]);
-    expect(mockCreateSharedLink).toHaveBeenCalledWith(
-      expect.objectContaining({
-        title: "사이트 기본 제목",
-        thumbnailUrl: "https://cdn.example.com/site.jpg",
-      }),
-    );
-  });
-
-  it("falls back to the in-page title and image when the HTML body times out", async () => {
-    const body = deferred<string>();
-    const response = htmlResponse("");
-    jest.spyOn(response, "text").mockReturnValue(body.promise);
-    jest.spyOn(globalThis, "fetch").mockResolvedValue(response);
-    const storeThumbnail = jest
-      .spyOn(shareLinkInfo, "storeSharedThumbnail")
-      .mockResolvedValue(null);
-    await renderReady({ preprocessingResults: PAGE_WITH_IMAGE });
-    fireEvent.press(screen.getByText("저장"));
-
-    await act(async () => {
-      jest.advanceTimersByTime(5000);
+    { ogTitle: "Open Graph title", title: "Open Graph title" },
+    { ogTitle: " ", title: "Twitter title" },
+  ])("uses $title when the document title is blank", async ({ ogTitle, title }) => {
+    await renderReady({
+      preprocessingResults: {
+        title: " ",
+        meta: { "og:title": ogTitle, "twitter:title": "Twitter title" },
+      },
     });
 
-    expect(screen.getByText("사이트 기본 제목", { includeHiddenElements: true })).toBeTruthy();
-    expect(storeThumbnail).toHaveBeenCalledWith(SHARED_URL, ["https://www.jejutrail.kr/site.jpg"]);
-    expect(mockCreateSharedLink).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "사이트 기본 제목" }),
-    );
+    expect(screen.getByText(title)).toBeTruthy();
   });
 
-  it("fetches and saves a preview for a URL shared as text", async () => {
-    jest.spyOn(globalThis, "fetch").mockResolvedValue(
-      htmlResponse(`
-      <title>텍스트 공유 제목</title>
-      <meta property="og:image" content="/text.jpg">`),
+  it("keeps the fetched title and image for a URL shared without browser preprocessing", async () => {
+    const request = jest.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(`
+        <title>Document title</title>
+        <meta name="twitter:title" content="Fetched title">
+        <meta property="og:image" content="/preview.jpg">
+      `),
     );
+    const thumbnailUrl = "https://cdn.example.com/preview.jpg";
     const storeThumbnail = jest
       .spyOn(shareLinkInfo, "storeSharedThumbnail")
-      .mockResolvedValue(null);
+      .mockResolvedValue(thumbnailUrl);
     await renderReady({ url: undefined, text: SHARED_URL, preprocessingResults: undefined });
 
-    expect(screen.getByText("텍스트 공유 제목")).toBeTruthy();
+    expect(request).toHaveBeenCalledWith(SHARED_URL, expect.anything());
+    expect(screen.getByText("Fetched title")).toBeTruthy();
     fireEvent.press(screen.getByText("저장"));
     await flush();
-    expect(storeThumbnail).toHaveBeenCalledWith(SHARED_URL, ["https://www.jejutrail.kr/text.jpg"]);
-    expect(mockCreateSharedLink).toHaveBeenCalledWith(
-      expect.objectContaining({
-        url: SHARED_URL,
-        title: "텍스트 공유 제목",
-      }),
-    );
+
+    expect(storeThumbnail).toHaveBeenCalledWith(SHARED_URL, [
+      "https://www.jejutrail.kr/preview.jpg",
+    ]);
+    expect(mockCreateSharedLink).toHaveBeenCalledWith({
+      url: SHARED_URL,
+      title: "Fetched title",
+      folderId: null,
+      thumbnailUrl,
+    });
   });
 
   it("shows the link, 미분류 folder, AI option summary, hint and both buttons once loaded", async () => {

@@ -1,8 +1,6 @@
-import { fetchPageHtml } from "@/features/links/lib/link-preview/extract-link-preview";
 import { parseLinkPreviewHtml } from "@/features/links/lib/link-preview/parse-link-preview-html";
 import {
   LINK_PREVIEW_TIME_LIMIT_MS,
-  runBeforeDeadline,
   storeLinkPreviewImages,
 } from "@/features/links/lib/link-preview/store-link-preview-images";
 
@@ -52,12 +50,9 @@ function getMetaTitle(meta: unknown): string | null {
 function getSharedTitle(preprocessingResults: unknown, fallback: string): string {
   if (preprocessingResults && typeof preprocessingResults === "object") {
     const pre = preprocessingResults as { title?: unknown; meta?: unknown };
-    // Prefer og:title/twitter:title over document.title. YouTube's mobile SPA
-    // leaves document.title as a stale "YouTube" at share time, but the OG tags
-    // already carry the real video title.
+    if (typeof pre.title === "string" && pre.title.trim()) return pre.title.trim();
     const metaTitle = getMetaTitle(pre.meta);
     if (metaTitle) return metaTitle;
-    if (typeof pre.title === "string" && pre.title.trim()) return pre.title.trim();
   }
   return fallback;
 }
@@ -78,19 +73,63 @@ function getSharedDomain(url: string): string {
   return match[1].toLowerCase().replace(/^www\./, "");
 }
 
+const HTML_ENTITIES: Record<string, string> = {
+  "&amp;": "&",
+  "&lt;": "<",
+  "&gt;": ">",
+  "&quot;": '"',
+  "&#39;": "'",
+  "&apos;": "'",
+  "&nbsp;": " ",
+};
+
+function decodeHtmlEntities(value: string): string {
+  return value.replace(
+    /&(?:amp|lt|gt|quot|#39|apos|nbsp);/g,
+    (entity) => HTML_ENTITIES[entity] ?? entity,
+  );
+}
+
+// Prefer og:title/twitter:title over <title>. Sites like YouTube's mobile web
+// (m.youtube.com) serve a static <title> of just "YouTube" and inject the real
+// title via client JS, but their OG tags carry it in the server HTML.
+function extractTitleFromHtml(html: string): string | null {
+  const ogMatch =
+    /<meta[^>]+(?:property|name)=["']og:title["'][^>]*>/i.exec(html) ??
+    /<meta[^>]+(?:property|name)=["']twitter:title["'][^>]*>/i.exec(html);
+  if (ogMatch) {
+    const content = /content=(["'])([\s\S]*?)\1/i.exec(ogMatch[0]);
+    const ogTitle = content ? decodeHtmlEntities(content[2]).replace(/\s+/g, " ").trim() : "";
+    if (ogTitle) return ogTitle;
+  }
+  const titleMatch = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
+  const title = titleMatch ? decodeHtmlEntities(titleMatch[1]).replace(/\s+/g, " ").trim() : "";
+  return title || null;
+}
+
 function getPreprocessedMeta(preprocessingResults: unknown): Record<string, unknown> | null {
   if (!preprocessingResults || typeof preprocessingResults !== "object") return null;
   const meta = (preprocessingResults as { meta?: unknown }).meta;
   return meta && typeof meta === "object" ? (meta as Record<string, unknown>) : null;
 }
 
+// Fallback when the share preprocessing didn't surface a title or meta tags (e.g. a
+// bare URL shared from a non-browser app): fetch the page and read its OG/<title>
+// and main image candidates. Bounded and best-effort — returns null on any failure.
 async function fetchPage(url: string): Promise<FetchedPage | null> {
-  const deadlineAt = Date.now() + 5000;
   try {
-    const page = await runBeforeDeadline(fetchPageHtml(url, deadlineAt), deadlineAt);
-    if (!page) return null;
-    const { title, thumbnailCandidates } = parseLinkPreviewHtml(page.html, page.pageUrl);
-    return { title, thumbnailCandidates };
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const response = await fetch(url, {
+      signal: controller.signal,
+      headers: { Accept: "text/html" },
+    });
+    clearTimeout(timer);
+    const html = await response.text();
+    return {
+      title: extractTitleFromHtml(html),
+      thumbnailCandidates: parseLinkPreviewHtml(html, response.url || url).thumbnailCandidates,
+    };
   } catch {
     return null;
   }
@@ -115,6 +154,7 @@ async function storeSharedThumbnail(pageUrl: string, candidates: string[]): Prom
 }
 
 export {
+  extractTitleFromHtml,
   fetchPage,
   getPreprocessedMeta,
   getSharedDomain,
