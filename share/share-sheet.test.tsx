@@ -225,7 +225,7 @@ describe("ShareSheet", () => {
     });
   });
 
-  it("shows the link, 미분류 folder, AI option summary, hint and both buttons once loaded", async () => {
+  it("shows the link, 미분류 folder, AI 정리 옵션 row with 액션 자동 추가 off, hint and both buttons once loaded", async () => {
     await renderReady();
 
     expect(screen.getByText("한라산 성판악 코스 완벽 가이드")).toBeTruthy();
@@ -432,6 +432,18 @@ describe("ShareSheet", () => {
         generateTodo: true,
       }),
     );
+  });
+
+  it("shows the only provider checked in the popover", async () => {
+    mockFetchProviderModels.mockResolvedValue([PROVIDERS[1]]);
+    await renderReady();
+
+    expect(screen.getByRole("button", { name: "AI 제공자, OpenAI" })).toBeTruthy();
+    fireEvent.press(screen.getByRole("button", { name: "AI 제공자, OpenAI" }));
+
+    const popover = screen.getByTestId("share-provider-popover");
+    expect(within(popover).getAllByRole("radio")).toHaveLength(1);
+    expect(within(popover).getByRole("radio", { name: "OpenAI", checked: true })).toBeTruthy();
   });
 
   it("toggles 액션 자동 추가 back off from its switch without leaving the first screen", async () => {
