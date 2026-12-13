@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { getWebAppOrigin } from "@/lib/app-variant";
 import { ACCENT_VALUES, SETTINGS_STORAGE_KEY } from "@/lib/theme-storage";
 
 import { ScrollViewStyleReset } from "expo-router/html";
@@ -21,9 +22,14 @@ export default function Root({ children }: { children: React.ReactNode }) {
   // OG tags must be absolute URLs (KakaoTalk/Facebook won't resolve relative
   // paths). The image filename is versioned so social/CDN caches fetch fresh
   // instead of serving the previously-cached bytes at the same URL.
-  const webHost = process.env.EXPO_PUBLIC_WEB_APP_HOST || "dev.archivelink.app";
-  const siteUrl = `https://${webHost}/`;
-  const ogImage = `https://${webHost}/og-image-v2.png`;
+  const webHost = process.env.EXPO_PUBLIC_WEB_APP_HOST;
+  const appVariant = process.env.APP_VARIANT ?? "production";
+  const legacyOrigin = `https://${webHost || "dev.archivelink.app"}`;
+  const siteOrigin =
+    webHost || appVariant === "development" ? legacyOrigin : getWebAppOrigin(appVariant);
+  const imagePath = "/og-image-v2.png";
+  const siteUrl = `${siteOrigin}/`;
+  const ogImage = `${siteOrigin}${imagePath}`;
   return (
     <html lang="ko">
       <head>
@@ -85,7 +91,7 @@ export default function Root({ children }: { children: React.ReactNode }) {
         />
         <meta
           name="twitter:image"
-          content={ogImage}
+          content={`${legacyOrigin}${imagePath}`}
         />
         <script
           src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.9/kakao.min.js"
