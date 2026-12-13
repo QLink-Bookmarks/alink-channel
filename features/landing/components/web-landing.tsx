@@ -3,7 +3,7 @@ import { ScrollView, View } from "react-native";
 
 import { getNativeThemeVars } from "@/lib/theme-vars";
 
-import { LANDING_COLOR_VARS, LANDING_SCROLL_ID } from "./landing-chrome";
+import { LANDING_COLOR_VARS, LANDING_SCROLL_ID, getSavedLandingPosition } from "./landing-chrome";
 import { LandingFeatures } from "./landing-features";
 import { LandingFinal, LandingFooter } from "./landing-final";
 import { LandingHeader } from "./landing-header";
@@ -11,16 +11,13 @@ import { LandingHero } from "./landing-hero";
 
 import { vars } from "nativewind";
 
-// The router can replace the history state and remount this route during popstate.
-let restoredLandingPosition: { id?: string; scrollTop: number } | undefined;
+let poppedHistoryId: string | undefined;
 
 if (typeof window !== "undefined") {
   window.addEventListener(
     "popstate",
     (event) => {
-      const { id, landingScrollTop } = event.state ?? {};
-      restoredLandingPosition =
-        typeof landingScrollTop === "number" ? { id, scrollTop: landingScrollTop } : undefined;
+      poppedHistoryId = event.state?.id;
     },
     true,
   );
@@ -29,11 +26,16 @@ if (typeof window !== "undefined") {
 function WebLanding() {
   React.useEffect(() => {
     const viewport = document.getElementById(LANDING_SCROLL_ID);
-    const restored = restoredLandingPosition;
-    if (viewport && restored && restored.id === window.history.state?.id) {
-      restoredLandingPosition = undefined;
-      viewport.scrollTop = restored.scrollTop;
-    }
+    const id = window.history.state?.id;
+    const navigation = performance.getEntriesByType("navigation")[0] as
+      | PerformanceNavigationTiming
+      | undefined;
+    if (!viewport || typeof id !== "string") return;
+    if (id !== poppedHistoryId && navigation?.type !== "back_forward") return;
+    poppedHistoryId = undefined;
+    void getSavedLandingPosition(id).then((scrollTop) => {
+      if (scrollTop !== undefined) viewport.scrollTop = scrollTop;
+    });
   }, []);
 
   return (

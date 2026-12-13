@@ -1,4 +1,4 @@
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
@@ -9,6 +9,7 @@ import {
   LANDING_FOCUS,
   LANDING_FRAME,
   LANDING_GUTTER,
+  LandingAnchor,
   SectionBackdrop,
   saveLandingPosition,
 } from "./landing-chrome";
@@ -85,11 +86,12 @@ function LandingFeatures() {
                 key={name}
                 href={href as `/${string}` | `https://${string}`}
                 asChild
-                target={external ? "_blank" : undefined}
-                rel={external ? "noopener noreferrer" : undefined}
                 onPress={external ? undefined : saveLandingPosition}
               >
-                <Pressable
+                <LandingAnchor
+                  hrefAttrs={
+                    external ? { target: "_blank", rel: "noopener noreferrer" } : undefined
+                  }
                   className={cn(
                     "min-h-11 flex-row items-center gap-2 rounded-full border border-border bg-card/70 pl-3.5 pr-[18px] web:hover:bg-card",
                     LANDING_FOCUS,
@@ -101,7 +103,7 @@ function LandingFeatures() {
                     size={18}
                   />
                   <Text className="text-[15px] font-semibold">{name}</Text>
-                </Pressable>
+                </LandingAnchor>
               </Link>
             ) : null,
           )}

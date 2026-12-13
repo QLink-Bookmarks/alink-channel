@@ -1,9 +1,11 @@
+import type { ComponentProps, ComponentType } from "react";
 import { Pressable, View } from "react-native";
 
 import { AppStoreBadge } from "@/components/ui/app-store-badge";
 import { ChromeExtensionBadge } from "@/components/ui/chrome-extension-badge";
 import { LinearGradient } from "@/components/ui/linear-gradient";
 import { Text } from "@/components/ui/text";
+import { SessionStorage } from "@/lib/session-storage";
 import { cn } from "@/lib/utils";
 
 import { Link } from "expo-router";
@@ -23,10 +25,25 @@ export const LANDING_COLOR_VARS = {
 export const LANDING_FOCUS =
   "web:focus-visible:[outline-style:solid] web:focus-visible:outline-2 web:focus-visible:outline-offset-2 web:focus-visible:outline-foreground";
 
+export const LandingAnchor = Pressable as ComponentType<
+  ComponentProps<typeof Pressable> & {
+    href?: string;
+    hrefAttrs?: { target: "_blank"; rel: string };
+  }
+>;
+
+const landingPositionKey = (id: string) => `qlink-landing-scroll:${id}`;
+
+export async function getSavedLandingPosition(id: string) {
+  const value = await SessionStorage.getItem(landingPositionKey(id));
+  return value !== null && Number.isFinite(Number(value)) ? Number(value) : undefined;
+}
+
 export function saveLandingPosition() {
   const landingScrollTop = document.getElementById(LANDING_SCROLL_ID)?.scrollTop;
-  if (landingScrollTop !== undefined) {
-    window.history.replaceState({ ...window.history.state, landingScrollTop }, "");
+  const id = window.history.state?.id;
+  if (landingScrollTop !== undefined && typeof id === "string") {
+    void SessionStorage.setItem(landingPositionKey(id), String(landingScrollTop));
   }
 }
 

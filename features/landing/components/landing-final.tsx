@@ -8,6 +8,7 @@ import {
   LANDING_FRAME,
   LANDING_GUTTER,
   LandingActions,
+  LandingAnchor,
   saveLandingPosition,
 } from "./landing-chrome";
 
@@ -63,17 +64,16 @@ function LandingFooter() {
         className={cn(LANDING_FRAME, "items-center")}
       >
         <Text className="text-sm font-semibold text-muted-foreground">에이링크 ALink</Text>
-        <Link
+        <LandingAnchor
           href={`mailto:${SUPPORT_EMAIL}`}
-          asChild
+          accessibilityRole="link"
+          className={FOOTER_LINK}
         >
-          <Pressable className={FOOTER_LINK}>
-            <Text className="text-[13px] text-muted-foreground web:hover:text-foreground">
-              문의 ·{" "}
-              <Text className="text-[13px] text-muted-foreground underline">{SUPPORT_EMAIL}</Text>
-            </Text>
-          </Pressable>
-        </Link>
+          <Text className="text-[13px] text-muted-foreground web:hover:text-foreground">
+            문의 ·{" "}
+            <Text className="text-[13px] text-muted-foreground underline">{SUPPORT_EMAIL}</Text>
+          </Text>
+        </LandingAnchor>
         <Link
           href="/privacy"
           asChild
