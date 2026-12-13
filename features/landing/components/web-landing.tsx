@@ -8,6 +8,7 @@ import { LandingFeatures } from "./landing-features";
 import { LandingFinal, LandingFooter } from "./landing-final";
 import { LandingHeader } from "./landing-header";
 import { LandingHero } from "./landing-hero";
+import { LandingShowcase } from "./landing-showcase.web";
 
 import { vars } from "nativewind";
 
@@ -54,7 +55,7 @@ function WebLanding() {
           className="w-full"
         >
           <LandingHero />
-          {/* Archive·Ask·Action section goes here. */}
+          <LandingShowcase />
           <LandingFeatures />
           <LandingFinal />
         </View>
