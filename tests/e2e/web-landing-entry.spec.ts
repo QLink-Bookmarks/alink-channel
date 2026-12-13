@@ -124,6 +124,21 @@ test("opens login from the header and restores the reading position on return", 
   await expectBackAt(page, login, /\/login$/, 240);
 });
 
+test("returns to the top from the brand link without adding a history entry", async ({ page }) => {
+  await mockApi(page, { seedSession: false });
+  await page.goto("/privacy");
+  await page.goto("/");
+  const { header, scroll } = getLanding(page);
+  await scroll.evaluate((node) => {
+    node.scrollTop = 240;
+  });
+  expect(await scroll.evaluate((node) => node.scrollTop)).toBe(240);
+  await activate(header.getByRole("link", { name: "ALINK", exact: true }));
+  await expect.poll(() => scroll.evaluate((node) => node.scrollTop)).toBe(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/privacy$/);
+});
+
 test("starts in the same tab from the header and restores the reading position", async ({
   page,
 }) => {
