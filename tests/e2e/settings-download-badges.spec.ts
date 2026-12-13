@@ -1,12 +1,18 @@
+import { parseProjectEnv } from "@expo/env";
 import { expect, test } from "@playwright/test";
 
-import { APP_STORE_URL, CHROME_EXTENSION_URL } from "../../lib/download-urls";
+import { CHROME_EXTENSION_URL } from "../../lib/download-urls";
 import { contrast, parseColor } from "./support/color";
 import { boxOf } from "./support/helpers";
 import { mockApi, settingsHandler } from "./support/mock-api";
 
 const EXTENSION_NAME = "Chrome Extension 다운로드 하기 (새 탭)";
 const APP_STORE_NAME = "App Store에서 에이링크 다운로드";
+const APP_STORE_URL =
+  process.env.EXPO_PUBLIC_IOS_APP_STORE_URL ??
+  parseProjectEnv(process.cwd(), {
+    mode: process.env.NODE_ENV || "development",
+  }).env.EXPO_PUBLIC_IOS_APP_STORE_URL;
 const THEMES = ["light", "dark"] as const;
 const ACCENTS = ["gray", "pink", "blue"] as const;
 
