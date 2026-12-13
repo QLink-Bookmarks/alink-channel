@@ -54,6 +54,23 @@ async function expectStill(frame: Locator) {
     .toBeGreaterThan(0);
 }
 
+async function expectActionExtensionCrop(crop: Locator) {
+  await expect(crop.locator("..")).toHaveCSS("overflow", "hidden");
+  const visibleRegion = await crop.evaluate((node) => {
+    const source = node.getBoundingClientRect();
+    const viewport = node.parentElement!.getBoundingClientRect();
+    const scaleX = 1280 / source.width;
+    const scaleY = 800 / source.height;
+    return [
+      (viewport.left - source.left) * scaleX,
+      (viewport.top - source.top) * scaleY,
+      viewport.width * scaleX,
+      viewport.height * scaleY,
+    ].map(Math.round);
+  });
+  expect(visibleRegion).toEqual([824, 432, 456, 352]);
+}
+
 async function isPaused(video: Locator) {
   return video.evaluate((node: HTMLVideoElement) => node.paused);
 }
@@ -174,10 +191,8 @@ test.describe("showcase layout and selection", () => {
         if (name === "익스텐션") {
           await expect(frame("desktop")).toHaveAccessibleName(/익스텐션에서 액션 제목/);
           await expect(frame("desktop").locator("img")).toHaveAttribute("src", /action-1-reminder/);
-          await expect(frame("desktop").getByTestId("showcase-crop")).toHaveAttribute(
-            "style",
-            /top:\s*-113\.333/,
-          );
+          await expectActionExtensionCrop(frame("desktop").getByTestId("showcase-crop"));
+          await expectActionExtensionCrop(inset.getByTestId("showcase-crop"));
         }
         await tab("Ask").tap();
         await expect(platform(name)).toBeChecked();
@@ -194,6 +209,34 @@ test.describe("showcase layout and selection", () => {
     await expect(platform("모바일")).toBeChecked();
   });
 });
+
+for (const format of ["webm", "mp4"]) {
+  test(`plays the cropped Action extension ${format} at 390px and 768px`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile);
+    if (format === "mp4") {
+      await page.route(/action-4-action-flow.*\.webm(?:\?|$)/, (route) => route.abort());
+    }
+    const { frame, platform, tab } = await openShowcase(page);
+    await tab("Action").tap();
+    await platform("익스텐션").tap();
+
+    const desktop = frame("desktop");
+    const crop = desktop.getByTestId("showcase-crop");
+    const clip = crop.locator("video");
+    for (const width of [390, 768]) {
+      await page.setViewportSize({ width, height: 844 });
+      await desktop.scrollIntoViewIfNeeded();
+      await expect(clip).toHaveCSS("opacity", "1");
+      await expectActionExtensionCrop(crop);
+      await expect
+        .poll(() => clip.evaluate((node: HTMLVideoElement) => node.currentSrc))
+        .toMatch(new RegExp(`action-4-action-flow(?:\\.[a-f0-9]+)?\\.${format}(?:\\?|$)`));
+    }
+  });
+}
 
 test("cycles every six seconds and freezes the fill during hover, scroll or a hidden tab", async ({
   page,

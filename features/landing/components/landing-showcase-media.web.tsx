@@ -61,26 +61,45 @@ function ShowcaseStill({ media }: { media: ShowcaseMedia }) {
 function ShowcaseScreen({
   crop,
   pan = 0,
+  keepCrop = false,
   className,
   children,
 }: {
   crop?: ShowcaseCrop;
   pan?: number;
+  keepCrop?: boolean;
   className?: string;
   children: React.ReactNode;
 }) {
+  const cropAspectRatio = keepCrop && crop ? crop[2] / crop[3] : undefined;
+  const screen = (
+    <View
+      testID={crop ? "showcase-crop" : undefined}
+      className="absolute left-0 top-0 h-full w-full"
+      style={{
+        ...(crop && getShowcaseCrop(crop)),
+        transform: [{ translateX: cropAspectRatio ? 0 : -pan }],
+      }}
+    >
+      {children}
+    </View>
+  );
+
   return (
     <View
       aria-hidden
       className={cn("relative overflow-hidden bg-muted", className)}
     >
-      <View
-        testID={crop ? "showcase-crop" : undefined}
-        className="absolute left-0 top-0 h-full w-full"
-        style={{ ...(crop && getShowcaseCrop(crop)), transform: [{ translateX: -pan }] }}
-      >
-        {children}
-      </View>
+      {cropAspectRatio ? (
+        <View
+          className="relative h-full self-center overflow-hidden"
+          style={{ aspectRatio: cropAspectRatio, transform: [{ translateX: -pan }] }}
+        >
+          {screen}
+        </View>
+      ) : (
+        screen
+      )}
     </View>
   );
 }
@@ -94,6 +113,7 @@ export function ShowcaseDesktopInset({ media }: { media: ShowcaseMedia }) {
     >
       <ShowcaseScreen
         crop={media.crop}
+        keepCrop={media.keepCrop}
         className="aspect-[4/3]"
       >
         <ShowcaseStill
@@ -139,7 +159,7 @@ export function ShowcaseFrame({
     if (canPlay) setPaused((current) => !current);
   }
 
-  const crop = isBleeding || media.keepCrop ? media.wideCrop : undefined;
+  const crop = media.keepCrop ? media.crop : isBleeding ? media.wideCrop : undefined;
   const pan = isBleeding ? getShowcaseDesktopPan(visibleWidth, media.crop, crop) : 0;
 
   return (
@@ -173,6 +193,7 @@ export function ShowcaseFrame({
         {!isPhone && <DesktopBar />}
         <ShowcaseScreen
           crop={crop}
+          keepCrop={media.keepCrop}
           pan={pan}
           className={isPhone ? "flex-1" : "aspect-[16/10]"}
         >
