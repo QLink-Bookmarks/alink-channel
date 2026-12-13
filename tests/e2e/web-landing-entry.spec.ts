@@ -104,8 +104,10 @@ test("renders the text-only landing in named regions on direct entry and refresh
       ),
     );
     expect(names.map((name) => name?.replace(/\s+/g, " "))).toEqual(
-      expect.arrayContaining([HERO_TITLE, FEATURES_TITLE, FINAL_TITLE]),
+      expect.arrayContaining([HERO_TITLE, "Archive, Ask, Action", FEATURES_TITLE, FINAL_TITLE]),
     );
+    expect(names.indexOf(HERO_TITLE)).toBeLessThan(names.indexOf("Archive, Ask, Action"));
+    expect(names.indexOf("Archive, Ask, Action")).toBeLessThan(names.indexOf(FEATURES_TITLE));
     expect(names.indexOf(FEATURES_TITLE)).toBeLessThan(names.indexOf(FINAL_TITLE));
     for (const removed of ["AI", "Amigo", "Ask & Access", "Action", "Archive"]) {
       await expect(page.getByRole("region", { name: removed, exact: true })).toHaveCount(0);
@@ -385,17 +387,29 @@ test("keeps the brand CTA gradient, shape and white label without shadows", asyn
   }
 });
 
-test("tabs through the landing links in visual order with a visible outline", async ({ page }) => {
+test("tabs through the landing controls in visual order with a visible outline", async ({
+  page,
+  isMobile,
+}) => {
   test.skip(!APP_STORE_URL, "Requires EXPO_PUBLIC_IOS_APP_STORE_URL when building the web app");
   await openGuestLanding(page);
   const { header, hero, features, final, footer } = getLanding(page);
-  for (const links of [header, hero, features, final, footer].map((section) =>
-    section.getByRole("link"),
-  )) {
-    for (const link of await links.all()) {
+  const showcase = page.getByRole("region", { name: "Archive, Ask, Action" });
+  const controls = [
+    header.getByRole("link"),
+    hero.getByRole("link"),
+    showcase.getByRole("tab", { name: "Archive" }),
+    showcase.getByRole("radio", { name: isMobile ? "모바일" : "익스텐션" }),
+    showcase.getByRole("button", { name: /눌러서 멈추거나 재생/ }),
+    features.getByRole("link"),
+    final.getByRole("link"),
+    footer.getByRole("link"),
+  ];
+  for (const group of controls) {
+    for (const control of await group.all()) {
       await page.keyboard.press("Tab");
-      await expect(link).toBeFocused();
-      await expect(link).toHaveCSS("outline-style", "solid");
+      await expect(control).toBeFocused();
+      await expect(control).toHaveCSS("outline-style", "solid");
     }
   }
 });
