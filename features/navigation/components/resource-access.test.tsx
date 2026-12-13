@@ -116,7 +116,10 @@ it.each([null, "visitor"])(
     mockAuth.accessToken = token;
     mockPath = "/links/27";
     mockGetLinkAccess
-      .mockResolvedValueOnce({ success: true, data: { id: 27, folderId: 42, title: "공개 링크" } })
+      .mockResolvedValueOnce({
+        success: true,
+        data: { access: "PUBLIC", id: 27, folderId: 42, title: "공개 링크" },
+      })
       .mockRejectedValueOnce({ isAxiosError: true, response: { status: 404 } });
     const addListener = jest.spyOn(AppState, "addEventListener").mockImplementation(() => ({
       remove: jest.fn(),

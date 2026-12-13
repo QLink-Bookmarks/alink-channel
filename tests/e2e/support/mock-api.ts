@@ -36,9 +36,14 @@ type MockDetailTodo = {
   title: string;
   reminderAt: string | null;
   completedAt: string | null;
+  repeatDays?: string[] | null;
+  repeatTime?: string | null;
+  repeatUntil?: string | null;
+  repeatTimezone?: string | null;
 };
 
 type MockDetail = Omit<MockLink, "todoCounts"> & {
+  access: "MEMBER";
   isOwner?: boolean;
   summary: string | null;
   memo: string | null;
@@ -278,6 +283,7 @@ function makeDetail(link: MockLink, overrides: Partial<MockDetail> = {}): MockDe
   const { todoCounts: _todoCounts, ...rest } = link;
   return {
     ...rest,
+    access: "MEMBER",
     summary: "요약 문장",
     memo: null,
     sourceType: "INPUT",
@@ -676,7 +682,11 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
           const error = errorJson("COMMON_INVALID_SORT_ORDER", 400);
           return json(error.body, error.status);
         }
-        const page = paginate(state.folders, url);
+        const isOwner = url.searchParams.get("isOwner");
+        const folders = state.folders.filter(
+          (folder) => isOwner == null || (folder.ownerId === ME_ID) === (isOwner === "true"),
+        );
+        const page = paginate(folders, url);
         const delay = state.folderPages.delayMs[page.pageIndex];
         if (delay) {
           await new Promise((resolve) => setTimeout(resolve, delay));
@@ -892,8 +902,13 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
           return json(envelope(null));
         }
         if (method === "PATCH") {
-          const payload = body as { folderId?: number | null };
+          const payload = body as { folderId?: number | null; title?: string };
           const current = detail ?? state.links.find((link) => link.id === id);
+          if (detail && payload?.title !== undefined) {
+            const title = payload.title;
+            state.details[id] = { ...detail, title };
+            state.links = state.links.map((link) => (link.id === id ? { ...link, title } : link));
+          }
           if (payload && payload.folderId != null) {
             await waitForLinkMutation();
             if (state.linkMutations.failMove) {
@@ -1034,7 +1049,7 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
             link.id === detail.id ? { ...link, todoCounts: countTodos(detail.todos) } : link,
           );
         }
-        return json(envelope({ completeAt: completedAt }));
+        return json(envelope({ completedAt }));
       }
       return json(envelope(null));
     },

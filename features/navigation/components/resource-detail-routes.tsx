@@ -278,7 +278,7 @@ function PublicFolderController({
         resourceReadOptions(visit.linkReadToken, signal),
       );
       if (!success || !data || data.folderId !== folder.id) return null;
-      if (!visit.linkReadToken && "sourceType" in data) return null;
+      if (!visit.linkReadToken && data.access === "MEMBER") return null;
       return data;
     },
   });
@@ -343,7 +343,7 @@ function LinkDetailRouteScreen() {
   function renderLink({ list, panel, status, detail }: LinkPageState) {
     const handleBack = () => {
       if (router.canGoBack()) router.back();
-      else if (detail && !("sourceType" in detail)) router.replace(`/folders/${detail.folderId}`);
+      else if (detail?.access === "PUBLIC") router.replace(`/folders/${detail.folderId}`);
       else router.replace("/home");
     };
     return (

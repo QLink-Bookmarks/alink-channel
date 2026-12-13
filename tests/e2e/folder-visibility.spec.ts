@@ -241,7 +241,7 @@ for (const committed of [false, true]) {
       links: [link],
       details: { [link.id]: makeDetail(link, { isOwner: true, isPublic: false }) },
       handlers: {
-        "PUT /api/links/1": (route, request) => {
+        "PATCH /api/links/1": (route, request) => {
           const { title } = request.postDataJSON() as { title: string };
           state.details[link.id] = {
             ...state.details[link.id],
@@ -300,19 +300,28 @@ for (const committed of [false, true]) {
     await expect(overlay.getByRole("button", { name: "전체 공개", pressed: true })).toBeVisible();
     const privateOption = overlay.getByRole("button", { name: "나만 보기" });
     await privateOption.focus();
-    expect(state.requests.filter(({ method }) => method === "PUT")).toHaveLength(committed ? 2 : 3);
+    const writesForEdit = () =>
+      state.requests.filter(
+        ({ method, path }) =>
+          (method === "PATCH" && path === "/api/links/1") ||
+          (method === "PUT" && path === "/api/links/1/privacy"),
+      );
+    expect(writesForEdit()).toHaveLength(committed ? 2 : 3);
     await page.keyboard.press("Enter");
     await expect(privateOption).toHaveAttribute("aria-pressed", "true");
     if (isWideProject()) {
       await page.keyboard.press("Escape");
       await expect(share).toBeFocused();
     } else {
-      await page.getByLabel("닫기", { exact: true }).click();
+      await page
+        .getByRole("dialog", { name: "내 링크 페이지 공유" })
+        .getByLabel("닫기", { exact: true })
+        .click();
     }
 
-    const writes = state.requests.filter(({ method }) => method === "PUT");
+    const writes = writesForEdit();
     expect(writes.map(({ path, body }) => [path, body])).toEqual([
-      ["/api/links/1", expect.objectContaining({ title: "이름과 함께 변경", folderId: FOLDER_ID })],
+      ["/api/links/1", { title: "이름과 함께 변경" }],
       ["/api/links/1/privacy", { isPublic: true }],
       ...(committed ? [] : [["/api/links/1/privacy", { isPublic: true }]]),
       ["/api/links/1/privacy", { isPublic: false }],
@@ -883,6 +892,7 @@ for (const kind of [
         folderId: destination.id,
         isPublic: false,
         memo: "숨길 메모",
+        access: "MEMBER",
         sourceType: "INPUT",
         tags: [],
         title: "example.com/private-ai",

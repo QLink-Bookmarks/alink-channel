@@ -60,6 +60,7 @@ async function mockPublicFolder(page: Page) {
           faviconUrl: null,
           isVideo: false,
           content: { excerpt: null },
+          access: "PUBLIC",
           todos: null,
         });
       } else if (url.pathname.endsWith("/links")) {
@@ -155,8 +156,9 @@ for (const signedIn of [false, true]) {
         document.dispatchEvent(new Event("visibilitychange"));
         window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
       });
-      await expect(page.getByText(title, { exact: true })).toHaveCount(1);
-      await expect(page.getByText("삭제되었거나 접근 권한이 없어요.")).toHaveCount(1);
+      const toast = page.getByTestId("toast-card");
+      await expect(toast.getByText(title, { exact: true })).toBeVisible();
+      await expect(toast.getByText("삭제되었거나 접근 권한이 없어요.")).toBeVisible();
       expect(
         state.requests.filter(({ path: requestPath }) => requestPath === `/api${path}`),
       ).toEqual([{ path: `/api${path}`, token: signedIn ? "Bearer e2e-access-token" : undefined }]);

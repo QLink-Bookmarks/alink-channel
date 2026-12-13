@@ -474,5 +474,5 @@ function OnboardingScreen({ onDone }: { onDone: () => void }) {
   );
 }
 
-export { OnboardingScreen, SLIDES };
+export { OnboardingScreen };
 export type { Slide };

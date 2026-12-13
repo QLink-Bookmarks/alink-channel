@@ -1,24 +1,19 @@
 import type { Page } from "@playwright/test";
 
-import { type MockTodo, countTodos, envelope, type mockApi } from "./mock-api";
+import { countTodos, envelope, type mockApi } from "./mock-api";
 
 type MockState = Awaited<ReturnType<typeof mockApi>>;
 type DetailTodo = MockState["details"][number]["todos"][number];
+type TodoContent = Omit<DetailTodo, "id" | "completedAt">;
 
 type TodoWriteControl = {
-  /** Answers the next writes with a 500 while it returns true. */
   shouldFail: (method: string, path: string) => boolean;
-  /** Waits this long before answering each write. */
   delayMs: number;
 };
 
-const TODO_PATH = /^\/api\/todos(?:\/(\d+))?$/;
+const BATCH_PATH = /^\/api\/links\/(\d+)\/todos$/;
+const COMPLETE_PATH = /^\/api\/todos\/\d+\/completed$/;
 
-/**
- * `POST /api/todos`, `PUT /api/todos/{id}` and `DELETE /api/todos/{id}` on top of `mockApi`:
- * the link detail's todos and the actions tab follow, and every write is recorded in
- * `state.requests`. Register after `mockApi` so these win.
- */
 async function mockTodoWrites(
   page: Page,
   state: MockState,
@@ -30,83 +25,77 @@ async function mockTodoWrites(
     delayMs: control.delayMs ?? 0,
   };
 
-  const syncLinkCounts = (linkId: number) => {
-    const detail = state.details[linkId];
-    if (!detail) return;
-    state.links = state.links.map((link) =>
-      link.id === linkId ? { ...link, todoCounts: countTodos(detail.todos) } : link,
-    );
-  };
-
   await page.route(
-    (url) => TODO_PATH.test(url.pathname) && !url.host.startsWith("localhost:80"),
+    (url) => BATCH_PATH.test(url.pathname) || COMPLETE_PATH.test(url.pathname),
     async (route) => {
       const request = route.request();
       const url = new URL(request.url());
       const method = request.method();
-      if (method === "GET" || url.pathname.endsWith("/completed")) {
-        await route.fallback();
-        return;
-      }
-      const body = (request.postDataJSON?.() ?? null) as Record<string, unknown> | null;
+      const linkId = Number(BATCH_PATH.exec(url.pathname)?.[1]);
+      const fail = settings.shouldFail(method, url.pathname);
+      if ((!linkId || method !== "PATCH") && !fail) return route.fallback();
+      const body = request.postDataJSON();
       state.requests.push({ method, path: url.pathname, search: url.search, body });
       if (settings.delayMs > 0) {
         await new Promise((resolve) => setTimeout(resolve, settings.delayMs));
       }
-      const json = (data: unknown, status = 200) =>
-        route.fulfill({ status, contentType: "application/json", body: JSON.stringify(data) });
-      if (settings.shouldFail(method, url.pathname)) {
-        return json({ success: false, data: null, error: { message: "SERVER_ERROR" } }, 500);
+      const reject = (status: number, code: string, target: string | null = null) =>
+        route.fulfill({ status, json: { success: false, data: null, error: { code, target } } });
+
+      if (fail) return reject(500, "SERVER_ERROR");
+      const detail = state.details[linkId];
+      if (!detail) return reject(404, "TODO_404_0002");
+      const { todosToCreate, todosToUpdate, todoIdsToDelete } = body as {
+        todosToCreate: TodoContent[];
+        todosToUpdate: (TodoContent & { id: number })[];
+        todoIdsToDelete: number[];
+      };
+      const existing = new Map(detail.todos.map((todo) => [todo.id, todo]));
+      const missingDelete = todoIdsToDelete.findIndex((id) => !existing.has(id));
+      if (missingDelete >= 0) {
+        return reject(404, "TODO_404_0003", `todoIdsToDelete[${missingDelete}]`);
+      }
+      const missingUpdate = todosToUpdate.findIndex(({ id }) => !existing.has(id));
+      if (missingUpdate >= 0) {
+        return reject(404, "TODO_404_0003", `todosToUpdate[${missingUpdate}]`);
+      }
+      const isPast = (value: string | null) => value != null && Date.parse(value) <= Date.now();
+      const pastUpdate = todosToUpdate.findIndex(
+        ({ id, reminderAt }) => reminderAt !== existing.get(id)?.reminderAt && isPast(reminderAt),
+      );
+      if (pastUpdate >= 0) {
+        return reject(400, "TODO_400_0009", `todosToUpdate[${pastUpdate}]`);
+      }
+      const pastCreate = todosToCreate.findIndex(({ reminderAt }) => isPast(reminderAt));
+      if (pastCreate >= 0) {
+        return reject(400, "TODO_400_0009", `todosToCreate[${pastCreate}]`);
       }
 
-      // Like the server, a one-time reminder that is not ahead is refused on create and update.
-      const reminderAt = typeof body?.reminderAt === "string" ? Date.parse(body.reminderAt) : null;
-      if (method !== "DELETE" && reminderAt != null && reminderAt <= Date.now()) {
-        return json(
-          {
-            success: false,
-            data: null,
-            error: { code: "TODO_400_0003", message: "TODO_REMINDER_AT_INVALID" },
-          },
-          400,
-        );
-      }
-      const id = Number(TODO_PATH.exec(url.pathname)?.[1]);
-      if (method === "POST") {
-        const payload = body as { linkId: number; title: string } & Partial<DetailTodo>;
-        const created = { id: nextId++, completedAt: null, reminderAt: null, ...payload };
-        const detail = state.details[payload.linkId];
-        if (detail) detail.todos = [...detail.todos, created as DetailTodo];
-        const link = state.links.find((item) => item.id === payload.linkId);
-        state.todos = [
-          ...state.todos,
-          {
-            ...created,
-            linkId: payload.linkId,
-            linkUrl: link?.url ?? "",
-            linkTitle: link?.title ?? "",
-            linkThumbnailUrl: link?.thumbnailUrl ?? null,
-            linkFaviconUrl: link?.faviconUrl ?? null,
-          } as MockTodo,
-        ];
-        syncLinkCounts(payload.linkId);
-        return json(envelope({ id: created.id }), 201);
-      }
-      for (const detail of Object.values(state.details)) {
-        if (!detail.todos.some((todo) => todo.id === id)) continue;
-        detail.todos =
-          method === "DELETE"
-            ? detail.todos.filter((todo) => todo.id !== id)
-            : detail.todos.map((todo) =>
-                todo.id === id ? ({ ...todo, ...body } as DetailTodo) : todo,
-              );
-        syncLinkCounts(detail.id);
-      }
-      state.todos =
-        method === "DELETE"
-          ? state.todos.filter((todo) => todo.id !== id)
-          : state.todos.map((todo) => (todo.id === id ? ({ ...todo, ...body } as MockTodo) : todo));
-      return json(envelope(method === "DELETE" ? null : { id }));
+      const updates = new Map(todosToUpdate.map((todo) => [todo.id, todo]));
+      const created = todosToCreate.map((todo) => ({ ...todo, id: nextId++, completedAt: null }));
+      detail.todos = [
+        ...detail.todos
+          .filter((todo) => !todoIdsToDelete.includes(todo.id))
+          .map((todo) => ({ ...todo, ...updates.get(todo.id) })),
+        ...created,
+      ].sort((a, b) => a.id - b.id);
+      state.todos = [
+        ...state.todos
+          .filter((todo) => !todoIdsToDelete.includes(todo.id))
+          .map((todo) => ({ ...todo, ...updates.get(todo.id) })),
+        ...created.map((todo) => ({
+          ...todo,
+          linkId,
+          linkUrl: detail.url,
+          linkTitle: detail.title,
+          linkThumbnailUrl: detail.thumbnailUrl,
+          linkFaviconUrl: detail.faviconUrl,
+        })),
+      ];
+      state.links = state.links.map((link) =>
+        link.id === linkId ? { ...link, todoCounts: countTodos(detail.todos) } : link,
+      );
+      return route.fulfill({ json: envelope({ todos: detail.todos }) });
     },
   );
 

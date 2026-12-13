@@ -63,6 +63,7 @@ type CopyLinkResponse = ApiEnvelope<{
 }>;
 
 type PatchLinkRequest = {
+  title?: string;
   // null = "없음" (remove from folder / AI auto-classify).
   folderId?: number | null;
   memo?: string | null;
@@ -90,7 +91,16 @@ type LinkTodo = {
   repeatUntil?: string | null;
   repeatDays?: RepeatDay[] | null;
   repeatTime?: string | null;
+  repeatTimezone?: string | null;
 };
+
+type PatchLinkTodosRequest = {
+  todosToCreate: CreateLinkTodoRequest[];
+  todosToUpdate: (CreateLinkTodoRequest & { id: number })[];
+  todoIdsToDelete: number[];
+};
+
+type PatchLinkTodosResponse = ApiEnvelope<{ todos: LinkTodo[] }>;
 
 /** Fields the server matched a search query on; for app-side decisions only, never shown. */
 type MatchedField = "TITLE" | "URL" | "TAGS" | "SUMMARY" | "MEMO" | "CONTENT";
@@ -118,6 +128,7 @@ type LinkDetailContent = {
 };
 
 type LinkDetail = {
+  access: "MEMBER";
   isPublic: boolean;
   isOwner?: boolean;
   id: number;
@@ -150,6 +161,7 @@ type ApiEnvelope<TData> = {
     message: string;
     cause?: string | null;
     causeMessage?: string | null;
+    target?: string | null;
   } | null;
 };
 
@@ -161,7 +173,7 @@ type UpdateLinkResponse = ApiEnvelope<
   }
 >;
 type PatchLinkResponse = ApiEnvelope<
-  Pick<LinkDetail, "isPublic" | "tags" | "todos"> & {
+  Pick<LinkDetail, "isPublic" | "tags" | "title" | "todos"> & {
     folderId: number | null;
     memo: string | null;
   }
@@ -178,6 +190,7 @@ type PublicLinkSource = {
 type PublicLinkListItem = PublicLinkSource & { contentExcerpt: string | null };
 
 type PublicLinkDetail = PublicLinkSource & {
+  access: "PUBLIC";
   folderId: number;
   folderName: string;
   folderEmoji: string | null;
@@ -286,6 +299,8 @@ export type {
   LinkListItem,
   PatchLinkRequest,
   PatchLinkResponse,
+  PatchLinkTodosRequest,
+  PatchLinkTodosResponse,
   LinkTodoCounts,
   LinkOrderKey,
   LinkScrollResponse,

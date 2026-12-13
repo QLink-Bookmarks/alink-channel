@@ -388,7 +388,7 @@ describe("TodosScreen checking an action", () => {
   }
 
   it("marks the action done in the list caches and moves one from 진행 중 to 완료", async () => {
-    mockToggleCompleted.mockResolvedValue({ data: { completeAt: "2026-11-07T03:00:00.000Z" } });
+    mockToggleCompleted.mockResolvedValue({ data: { completedAt: "2026-11-07T03:00:00.000Z" } });
     const queryClient = renderWithCache();
 
     await act(async () => {
@@ -411,7 +411,7 @@ describe("TodosScreen checking an action", () => {
   });
 
   it("leaves the other statuses' lists to refetch, so 완료 shows the action just completed", async () => {
-    mockToggleCompleted.mockResolvedValue({ data: { completeAt: "2026-11-07T03:00:00.000Z" } });
+    mockToggleCompleted.mockResolvedValue({ data: { completedAt: "2026-11-07T03:00:00.000Z" } });
     const queryClient = renderWithCache();
     // A 완료 list seen earlier, still cached without the action.
     const doneListKey = [
@@ -437,7 +437,7 @@ describe("TodosScreen checking an action", () => {
       completedAt: "2026-11-01T00:00:00.000Z",
       reminderAt: "2020-01-05T09:00:00.000Z",
     };
-    mockToggleCompleted.mockResolvedValue({ data: { completeAt: null } });
+    mockToggleCompleted.mockResolvedValue({ data: { completedAt: null } });
     const queryClient = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
     queryClient.setQueryData(LIST_KEY, { contents: [done] });
     queryClient.setQueryData(COUNTS_KEY, COUNTS);

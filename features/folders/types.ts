@@ -70,6 +70,7 @@ type TransferFolderOwnershipResponse = ApiEnvelope<null>;
 type FolderOrderKey = "created_at";
 
 type GetFoldersParams = {
+  isOwner?: boolean;
   query?: string;
   orderKey?: FolderOrderKey;
   order?: SortDirection;

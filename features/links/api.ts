@@ -15,6 +15,8 @@ import type {
   LinkPreviewResponse,
   PatchLinkRequest,
   PatchLinkResponse,
+  PatchLinkTodosRequest,
+  PatchLinkTodosResponse,
   PublicLinkDetail,
   PublicLinkListItem,
   SetLinkFavoriteRequest,
@@ -32,7 +34,7 @@ async function getLinkDetail(linkId: string | number) {
     `/api/links/${linkId}`,
   );
   const detail = response.data;
-  if (!detail || !("sourceType" in detail)) throw new LinkAccessDenied();
+  if (detail?.access !== "MEMBER") throw new LinkAccessDenied();
   return { ...response, data: detail };
 }
 
@@ -76,6 +78,13 @@ async function patchLink(linkId: string | number, payload: PatchLinkRequest) {
   return api.patch<PatchLinkResponse, PatchLinkRequest>(`/api/links/${linkId}`, payload);
 }
 
+function patchLinkTodos(linkId: number, payload: PatchLinkTodosRequest) {
+  return api.patch<PatchLinkTodosResponse, PatchLinkTodosRequest>(
+    `/api/links/${linkId}/todos`,
+    payload,
+  );
+}
+
 async function deleteLink(linkId: string | number) {
   return api.delete<DeleteLinkResponse>(`/api/links/${linkId}`);
 }
@@ -108,6 +117,7 @@ export {
   getLinkPreview,
   getLinks,
   patchLink,
+  patchLinkTodos,
   setLinkFavorite,
   setLinkPrivacy,
   updateLink,

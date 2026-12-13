@@ -844,7 +844,7 @@ test.describe("todo cards and saving edits (#27)", () => {
     const { links, details } = buildFixtures();
     const state = await mockApi(page, { links, details });
     await page.route("**/api/links/1", async (route) => {
-      if (route.request().method() === "PUT") {
+      if (route.request().method() === "PATCH") {
         await new Promise((resolve) => setTimeout(resolve, 400));
       }
       await route.fallback();
@@ -854,11 +854,12 @@ test.describe("todo cards and saving edits (#27)", () => {
     const title = page.getByPlaceholder("링크 제목");
     await title.fill("새 제목");
     await page.getByRole("button", { name: "저장", exact: true }).dblclick();
-    await expect(page.getByText("수정했어요.").first()).toBeVisible();
+    const savedToast = page.getByTestId("toast-card").filter({ hasText: "수정했어요." });
+    await expect(savedToast).toBeVisible();
     await page.waitForTimeout(800);
     expect(
-      state.requests.filter((r) => r.method === "PUT" && r.path === "/api/links/1"),
+      state.requests.filter((r) => r.method === "PATCH" && r.path === "/api/links/1"),
     ).toHaveLength(1);
-    await expect(page.getByText("수정했어요.")).toHaveCount(1);
+    await expect(savedToast).toHaveCount(1);
   });
 });

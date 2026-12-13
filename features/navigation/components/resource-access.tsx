@@ -156,13 +156,20 @@ function ResourceVisit({
       const response =
         kind === "folders" ? await getFolderDetail(id, options) : await getLinkAccess(id, options);
       if (!response.success || !response.data) throw new Error("Invalid resource response");
-      if (!readToken && ("isShared" in response.data || "sourceType" in response.data)) {
+      if (
+        !readToken &&
+        ("isShared" in response.data ||
+          ("access" in response.data && response.data.access === "MEMBER"))
+      ) {
         throw new Error("Unexpected authenticated resource response");
       }
       const data = response.data;
       if ("isShared" in data) return { mode: "app", folder: data } as const;
-      if ("sourceType" in data) return { mode: "app" } as const;
-      if ("folderId" in data) return { mode: "link", data } as const;
+      if ("access" in data) {
+        return data.access === "MEMBER"
+          ? ({ mode: "app" } as const)
+          : ({ mode: "link", data } as const);
+      }
       return { mode: "folder", data } as const;
     },
   });

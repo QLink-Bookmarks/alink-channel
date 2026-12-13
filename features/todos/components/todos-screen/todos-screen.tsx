@@ -186,7 +186,7 @@ function useToggleHandler() {
 
         const nowMs = Date.now();
         const completedAt = nextChecked
-          ? (response.data?.completeAt ?? new Date(nowMs).toISOString())
+          ? (response.data?.completedAt ?? new Date(nowMs).toISOString())
           : null;
         const fromStatus = getTodoStatus(todo, nowMs);
         const nextStatus = deriveTodoStatus({ ...todo, completedAt }, nowMs);
