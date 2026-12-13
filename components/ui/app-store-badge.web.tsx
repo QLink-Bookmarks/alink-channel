@@ -1,5 +1,7 @@
-import { Linking, Pressable } from "react-native";
+import type * as React from "react";
+import { Pressable } from "react-native";
 
+import { APP_STORE_URL } from "@/lib/download-urls";
 import { cn } from "@/lib/utils";
 
 import { Image } from "expo-image";
@@ -14,22 +16,30 @@ type AppStoreBadgeProps = {
   storeUrl?: string;
 };
 
+type LinkPressableProps = React.ComponentProps<typeof Pressable> & {
+  href: string;
+  hrefAttrs: { target: string; rel: string };
+};
+
+const LinkPressable = Pressable as React.ComponentType<LinkPressableProps>;
+
 // Apple's official "Download on the App Store" badge. Hidden when no store URL
 // is configured so it never links nowhere.
-function AppStoreBadge({
-  className,
-  storeUrl = process.env.EXPO_PUBLIC_IOS_APP_STORE_URL,
-}: AppStoreBadgeProps) {
+function AppStoreBadge({ className, storeUrl = APP_STORE_URL }: AppStoreBadgeProps) {
   if (!storeUrl) {
     return null;
   }
 
   return (
-    <Pressable
+    <LinkPressable
       accessibilityRole="link"
       accessibilityLabel="App Store에서 에이링크 다운로드"
-      className={cn("active:opacity-70 web:transition-opacity", className)}
-      onPress={() => Linking.openURL(storeUrl)}
+      href={storeUrl}
+      hrefAttrs={{ target: "_blank", rel: "noopener noreferrer" }}
+      className={cn(
+        "h-11 shrink-0 justify-center rounded-lg active:opacity-70 web:cursor-pointer web:transition-opacity web:hover:opacity-80 web:focus-visible:outline-2 web:focus-visible:outline-offset-2 web:focus-visible:outline-foreground web:focus-visible:[outline-style:solid]",
+        className,
+      )}
     >
       <Image
         source={BADGE_SOURCE}
@@ -37,7 +47,7 @@ function AppStoreBadge({
         contentFit="contain"
         alt="App Store에서 다운로드"
       />
-    </Pressable>
+    </LinkPressable>
   );
 }
 

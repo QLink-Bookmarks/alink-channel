@@ -18,6 +18,7 @@ import { AppStoreBadge } from "@/components/ui/app-store-badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ChromeExtensionBadge } from "@/components/ui/chrome-extension-badge";
 import {
   Dialog,
   DialogContent,
@@ -63,6 +64,7 @@ import { useLinkCardSize } from "@/features/links/hooks/use-link-card-size";
 import { type LinkCardSize, normalizeLinkCardSize } from "@/features/links/lib/link-card-size";
 import { DeviceNotificationNotice } from "@/features/notifications/components/device-notification-notice";
 import { unregisterDevice } from "@/features/notifications/lib/unregister-device";
+import { APP_STORE_URL } from "@/lib/download-urls";
 import { reportError } from "@/lib/error-reporting";
 import { useAuthStore } from "@/stores/auth";
 import { useDisplaySettings } from "@/stores/display-settings";
@@ -934,9 +936,12 @@ function AppInfoSection({ mode }: { mode: SettingsScreenMode }) {
         </Pressable>
       </SettingsSectionCard>
 
-      <View className="items-center pt-1">
-        <AppStoreBadge />
-      </View>
+      {process.env.EXPO_OS === "web" && APP_STORE_URL ? (
+        <View className="flex-row items-center justify-center gap-2.5 pt-1">
+          <ChromeExtensionBadge />
+          <AppStoreBadge />
+        </View>
+      ) : null}
 
       <AlertDialog
         open={withdrawOpen}
