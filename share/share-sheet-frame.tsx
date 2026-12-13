@@ -41,6 +41,7 @@ type ShareSheetFrameProps = {
   overlay?: React.ReactNode;
   children: React.ReactNode;
   onAvailableHeightChange?: (height: number) => void;
+  onBackdropPress?: () => void;
   onDismiss: () => void;
 };
 
@@ -55,6 +56,7 @@ function ShareSheetFrame({
   overlay,
   children,
   onAvailableHeightChange,
+  onBackdropPress,
   onDismiss,
 }: ShareSheetFrameProps) {
   const { height: windowHeight } = useWindowDimensions();
@@ -126,6 +128,10 @@ function ShareSheetFrame({
   }, []);
 
   const handleBackdropPress = React.useCallback(() => {
+    if (onBackdropPress) {
+      onBackdropPress();
+      return;
+    }
     if (!isDismissEnabled || isDismissing.value) {
       return;
     }
@@ -139,7 +145,7 @@ function ShareSheetFrame({
         }
       },
     );
-  }, [drag, isDismissEnabled, isDismissing, onDismiss, visible]);
+  }, [drag, isDismissEnabled, isDismissing, onBackdropPress, onDismiss, visible]);
 
   const pan = React.useMemo(() => {
     const gesture = Gesture.Pan()
@@ -199,7 +205,7 @@ function ShareSheetFrame({
         accessible={false}
         className="absolute inset-0 bg-black/[0.02]"
         collapsable={false}
-        disabled={!isDismissEnabled}
+        disabled={!isDismissEnabled && !onBackdropPress}
         testID="share-sheet-backdrop"
         onPress={handleBackdropPress}
       />

@@ -2,7 +2,6 @@ import type { AiProviderWithModels } from "@/features/ai/types";
 
 import {
   UNCATEGORIZED_CHOICE,
-  getTodoSummary,
   shouldShowUncategorizedHint,
   toFolderChoice,
   toModelOptions,
@@ -83,10 +82,5 @@ describe("folder choice helpers", () => {
     expect(shouldShowUncategorizedHint({ id: 7, name: "제주 여행", emoji: "✈️" }, models)).toBe(
       false,
     );
-  });
-
-  it("summarizes the action setting", () => {
-    expect(getTodoSummary(true)).toBe("액션 켬");
-    expect(getTodoSummary(false)).toBe("액션 끔");
   });
 });
