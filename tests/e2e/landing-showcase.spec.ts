@@ -68,7 +68,7 @@ async function expectActionExtensionCrop(crop: Locator) {
       viewport.height * scaleY,
     ].map(Math.round);
   });
-  expect(visibleRegion).toEqual([824, 432, 456, 352]);
+  expect(visibleRegion).toEqual([828, 432, 452, 352]);
 }
 
 async function isPaused(video: Locator) {
@@ -123,6 +123,19 @@ test.describe("showcase layout and selection", () => {
       }
       await tab("Action").click();
       await expect(tab("Action")).toHaveAttribute("aria-selected", "true");
+      const actionFrame = frame("bleed");
+      await expectStill(actionFrame);
+      const crop = actionFrame.getByTestId("showcase-crop");
+      await expectActionExtensionCrop(crop);
+      const exposedLeft = phone.x + phone.width;
+      const exposedRight = Math.min(desktop.x + desktop.width, width);
+      const cropWindow = await boxOf(crop.locator(".."));
+      expect(cropWindow.x).toBeLessThanOrEqual(exposedLeft);
+      expect(cropWindow.x + cropWindow.width).toBeGreaterThanOrEqual(exposedRight);
+      const source = await boxOf(crop);
+      const actionPanelCenter = source.x + (1050 / 1280) * source.width;
+      expect(actionPanelCenter).toBeGreaterThan(exposedLeft);
+      expect(actionPanelCenter).toBeLessThan(exposedRight);
     }
 
     await tab("Archive").click();

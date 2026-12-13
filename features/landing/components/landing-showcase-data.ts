@@ -85,7 +85,7 @@ export const SHOWCASE_SCENES: readonly ShowcaseScene[] = [
       still: require("@/assets/landing/showcase/extension/action/action-1-reminder.png"),
       webm: require("@/assets/landing/showcase/extension/action/action-4-action-flow.webm"),
       mp4: require("@/assets/landing/showcase/extension/action/action-4-action-flow.mp4"),
-      crop: [824, 432, 456, 352],
+      crop: [828, 432, 452, 352],
       keepCrop: true,
       label: "익스텐션에서 액션 제목과 12월 14일 오전 10시 알림을 입력한 데스크톱 화면",
     },
