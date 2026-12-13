@@ -157,7 +157,8 @@ test("shows the profile in the landing palette, truncates long names, and opens 
   const nickname = "북마크를 정말 많이 모으는 사람의 아주 긴 이름";
   const username = "bookmark.collector.2026.long.username@example.com";
   const viewport = page.viewportSize()!;
-  const { header } = getLanding(page);
+  const { header, hero } = getLanding(page);
+  const gradient = hero.getByRole("link", { name: START_NAME }).locator(":scope > :first-child");
   let theme: "light" | "dark" = "light";
   let accent: "gray" | "pink" | "blue" = "gray";
   await mockApi(page, {
@@ -183,6 +184,7 @@ test("shows the profile in the landing palette, truncates long names, and opens 
       text: [...node.querySelectorAll("[dir]")].map((element) => getComputedStyle(element).color),
     }));
   const profileColors = await readProfileColors();
+  const startGradient = await gradient.evaluate((node) => getComputedStyle(node).backgroundImage);
   await expect(header).toHaveCSS("background-color", "rgb(244, 237, 246)");
   for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
@@ -208,6 +210,7 @@ test("shows the profile in the landing palette, truncates long names, and opens 
     if (theme === "dark") await expect(page.locator("html")).toHaveClass(/\bdark\b/);
     await expect(header).toHaveCSS("background-color", "rgb(244, 237, 246)");
     expect(await readProfileColors()).toEqual(profileColors);
+    await expect(gradient).toHaveCSS("background-image", startGradient);
   }
   await page.setViewportSize(viewport);
   await expectBackAt(page, profile, /\/settings(?:\?.*)?$/, 200);

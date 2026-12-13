@@ -65,6 +65,7 @@ export function StartButton({ label, compact = false }: { label: string; compact
       >
         <LinearGradient
           accent="pink"
+          mode="light"
           className={cn(
             "absolute inset-x-0",
             compact ? "inset-y-1.5 rounded-xl md:inset-y-2" : "inset-y-0",
