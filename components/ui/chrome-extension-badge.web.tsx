@@ -65,8 +65,8 @@ function ChromeExtensionBadge({ className }: ChromeExtensionBadgeProps) {
           </Text>
         </View>
         <View
-          pointerEvents="none"
-          className="absolute -right-2 -top-2"
+          className="pointer-events-none absolute -right-2 -top-2"
+          testID="chrome-extension-recommendation"
         >
           <Icon
             as={Star}

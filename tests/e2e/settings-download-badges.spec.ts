@@ -41,7 +41,7 @@ test.describe("settings download badges with an App Store URL", () => {
     expect(extensionBox.height).toBeGreaterThanOrEqual(44);
     expect(appStoreBox.height).toBeGreaterThanOrEqual(44);
     expect((await boxOf(extension.locator(":scope > *").first())).height).toBeCloseTo(
-      (await boxOf(appStore.getByAltText("App Store에서 다운로드"))).height,
+      (await boxOf(appStore.locator('img[src$="/app-store-badge-ko.svg"]'))).height,
     );
 
     const extensionTab = page.waitForEvent("popup");
@@ -88,7 +88,7 @@ test.describe("settings download badges with an App Store URL", () => {
           ).toBeGreaterThanOrEqual(4.5);
         }
         expect(colors.subtitleSize).toBeLessThan(colors.titleSize);
-        const star = badge.locator("svg.lucide-star");
+        const star = badge.getByTestId("chrome-extension-recommendation").locator("svg");
         await expect(star).toBeVisible();
         const starBox = await boxOf(star);
         expect(starBox.x + starBox.width).toBeLessThanOrEqual(page.viewportSize()!.width);
