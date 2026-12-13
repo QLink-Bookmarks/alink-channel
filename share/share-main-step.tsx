@@ -14,14 +14,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Text } from "@/components/ui/text";
 import { cn } from "@/lib/utils";
 
+import { ShareAiOptions } from "./share-ai-options";
 import {
   type ShareFolderChoice,
   type ShareModelOption,
   type ShareSubmitKind,
-  getTodoSummary,
   shouldShowUncategorizedHint,
 } from "./share-options";
-import { ShareProviderLogo } from "./share-provider-logo";
 import { useShareTheme } from "./share-theme";
 
 import { ChevronRight, Save } from "lucide-react-native/icons";
@@ -39,8 +38,11 @@ type ShareMainStepProps = {
   model: ShareModelOption | null;
   generateTodo: boolean;
   submitting: ShareSubmitKind | null;
+  isProviderOpen: boolean;
+  providerTriggerRef: React.RefObject<View | null>;
   onOpenFolder: () => void;
-  onOpenAi: () => void;
+  onOpenProviders: () => void;
+  onGenerateTodoChange: (value: boolean) => void;
   onSave: () => void;
   onAiSave: () => void;
 };
@@ -55,8 +57,11 @@ function ShareMainStep({
   model,
   generateTodo,
   submitting,
+  isProviderOpen,
+  providerTriggerRef,
   onOpenFolder,
-  onOpenAi,
+  onOpenProviders,
+  onGenerateTodoChange,
   onSave,
   onAiSave,
 }: ShareMainStepProps) {
@@ -131,38 +136,24 @@ function ShareMainStep({
               </>
             )}
           </ShareSettingRow>
-          {hasAi || isLoading ? (
-            <ShareSettingRow
-              accessibilityLabel={
-                model ? `AI 옵션, ${model.label}, ${getTodoSummary(generateTodo)}` : "AI 옵션"
-              }
-              hasDivider
-              isDisabled={isRowLocked}
-              label="AI 옵션"
-              onPress={onOpenAi}
-            >
-              {isLoading || !model ? (
-                <Skeleton className="h-3 w-[120px] rounded-full bg-muted" />
-              ) : (
-                <>
-                  <ShareProviderLogo type={model.providerType} />
-                  <Text className="shrink-0 text-[15px] leading-5 text-muted-foreground">
-                    {model.label}
-                  </Text>
-                  <Text className="shrink-0 text-[15px] leading-5 text-muted-foreground/60">·</Text>
-                  <Text className="shrink-0 text-[15px] leading-5 text-muted-foreground">
-                    {getTodoSummary(generateTodo)}
-                  </Text>
-                </>
-              )}
-            </ShareSettingRow>
-          ) : null}
         </View>
         {failureToast ? null : hint}
       </ScrollView>
       {failureToast ? hint : null}
-      <View className={cn("shrink-0 gap-3", failureToast ? "pt-1.5" : "pt-3.5")}>
+      <View className={cn("shrink-0 gap-2", failureToast ? "pt-1.5" : "pt-3.5")}>
         {failureToast}
+        {hasAi || isLoading ? (
+          <ShareAiOptions
+            generateTodo={generateTodo}
+            isDisabled={isRowLocked}
+            isLoading={isLoading}
+            isProviderOpen={isProviderOpen}
+            model={model}
+            providerTriggerRef={providerTriggerRef}
+            onGenerateTodoChange={onGenerateTodoChange}
+            onOpenProviders={onOpenProviders}
+          />
+        ) : null}
         <ShareActions
           hasAi={hasAi || isLoading}
           isDisabled={isLoading || isLocked}
@@ -178,14 +169,12 @@ function ShareMainStep({
 function ShareSettingRow({
   label,
   accessibilityLabel,
-  hasDivider = false,
   isDisabled,
   children,
   onPress,
 }: {
   label: string;
   accessibilityLabel: string;
-  hasDivider?: boolean;
   isDisabled: boolean;
   children: React.ReactNode;
   onPress: () => void;
@@ -202,7 +191,6 @@ function ShareSettingRow({
       disabled={isDisabled}
       onPress={onPress}
     >
-      {hasDivider ? <View className="absolute left-3.5 right-0 top-0 h-px bg-border-soft" /> : null}
       <Text className="shrink-0 text-base leading-[21px] text-foreground">{label}</Text>
       <View className="min-w-0 flex-1 flex-row items-center justify-end gap-1.5">{children}</View>
       <Icon

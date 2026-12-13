@@ -231,7 +231,10 @@ describe("ShareSheet", () => {
     expect(screen.getByText("한라산 성판악 코스 완벽 가이드")).toBeTruthy();
     expect(screen.getByText("jejutrail.kr")).toBeTruthy();
     expect(screen.getByLabelText("폴더, 미분류")).toBeTruthy();
-    expect(screen.getByLabelText("AI 옵션, Gemini, 액션 끔")).toBeTruthy();
+    expect(screen.getByText("AI 정리 옵션")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "AI 제공자, Gemini" })).toBeTruthy();
+    expect(screen.getByRole("switch", { name: "액션 자동 추가", checked: false })).toBeTruthy();
+    expect(screen.queryByText("AI 옵션")).toBeNull();
     expect(screen.queryByText("GEMINI")).toBeNull();
     expect(screen.getByText("미분류면 AI가 알맞은 폴더에 넣어요")).toBeTruthy();
     expect(screen.getByText("저장")).toBeTruthy();
@@ -278,8 +281,12 @@ describe("ShareSheet", () => {
 
     fireEvent.press(screen.getByText("저장"));
     fireEvent.press(screen.getByText("AI 정리"));
+    fireEvent.press(screen.getByRole("button", { name: "AI 제공자", disabled: true }));
+    fireEvent.press(screen.getByRole("switch", { name: "액션 자동 추가", disabled: true }));
     await flush();
 
+    expect(screen.queryByTestId("share-provider-popover")).toBeNull();
+    expect(screen.getByRole("switch", { name: "액션 자동 추가", checked: false })).toBeTruthy();
     expect(mockCreateSharedLink).not.toHaveBeenCalled();
     expect(mockRequestSharedAiSummary).not.toHaveBeenCalled();
   });
@@ -391,15 +398,28 @@ describe("ShareSheet", () => {
     expect(screen.queryByText("공유 폴더")).toBeNull();
   });
 
-  it("applies the provider and action options from the AI options step", async () => {
+  it("picks a provider from the popover and sends it with the action switch", async () => {
     await renderReady();
 
-    fireEvent.press(screen.getByLabelText("AI 옵션, Gemini, 액션 끔"));
-    fireEvent.press(screen.getByLabelText("OpenAI"));
-    fireEvent.press(screen.getByRole("switch", { name: "액션 생성" }));
-    fireEvent.press(screen.getByLabelText("뒤로"));
+    fireEvent.press(screen.getByRole("button", { name: "AI 제공자, Gemini" }));
+    const popover = screen.getByTestId("share-provider-popover");
+    expect(within(popover).getByRole("radio", { name: "Gemini", checked: true })).toBeTruthy();
+    expect(within(popover).getByRole("radio", { name: "OpenAI", checked: false })).toBeTruthy();
+    expect(within(popover).queryByText("기본")).toBeNull();
 
-    expect(screen.getByLabelText("AI 옵션, OpenAI, 액션 켬")).toBeTruthy();
+    fireEvent.press(within(popover).getByRole("radio", { name: "OpenAI" }));
+    expect(screen.queryByTestId("share-provider-popover")).toBeNull();
+    expect(screen.getByRole("button", { name: "AI 제공자, OpenAI" })).toBeTruthy();
+
+    fireEvent.press(screen.getByRole("button", { name: "AI 제공자, OpenAI" }));
+    expect(screen.getByRole("radio", { name: "OpenAI", checked: true })).toBeTruthy();
+    fireEvent.press(screen.getByRole("radio", { name: "OpenAI" }));
+    expect(screen.queryByTestId("share-provider-popover")).toBeNull();
+    expect(screen.getByRole("button", { name: "AI 제공자, OpenAI" })).toBeTruthy();
+
+    fireEvent.press(screen.getByRole("switch", { name: "액션 자동 추가" }));
+    expect(screen.getByRole("switch", { name: "액션 자동 추가", checked: true })).toBeTruthy();
+    expect(screen.queryByLabelText("내 폴더 목록")).toBeNull();
 
     fireEvent.press(screen.getByText("AI 정리"));
     await flush();
@@ -414,11 +434,117 @@ describe("ShareSheet", () => {
     );
   });
 
+  it("toggles 액션 자동 추가 back off from its switch without leaving the first screen", async () => {
+    await renderReady();
+
+    const toggle = screen.getByRole("switch", { name: "액션 자동 추가" });
+    fireEvent.press(toggle);
+    fireEvent.press(toggle);
+
+    expect(screen.getByRole("switch", { name: "액션 자동 추가", checked: false })).toBeTruthy();
+    expect(screen.getByTestId("share-step-main")).toBeTruthy();
+    expect(screen.queryByLabelText("내 폴더 목록")).toBeNull();
+  });
+
+  it("closes only the popover when the sheet, the folder row, a button or the area above is tapped", async () => {
+    await renderReady();
+    const trigger = () => screen.getByRole("button", { name: "AI 제공자, Gemini" });
+    const behind = { includeHiddenElements: true };
+
+    fireEvent.press(trigger());
+    expect(screen.queryByLabelText("폴더, 미분류")).toBeNull();
+    fireEvent.press(screen.getByTestId("share-provider-popover-dismiss", behind));
+    expect(screen.queryByTestId("share-provider-popover")).toBeNull();
+
+    fireEvent.press(trigger());
+    fireEvent.press(screen.getByLabelText("폴더, 미분류", behind));
+    expect(screen.queryByTestId("share-provider-popover")).toBeNull();
+    expect(screen.queryByLabelText("내 폴더 목록")).toBeNull();
+
+    fireEvent.press(trigger());
+    fireEvent.press(screen.getByText("저장", behind));
+    fireEvent.press(trigger());
+    fireEvent.press(screen.getByText("AI 정리", behind));
+    await flush();
+    expect(screen.queryByTestId("share-provider-popover")).toBeNull();
+    expect(mockCreateSharedLink).not.toHaveBeenCalled();
+    expect(mockRequestSharedAiSummary).not.toHaveBeenCalled();
+
+    fireEvent.press(trigger());
+    fireEvent.press(screen.getByLabelText("액션 자동 추가", behind));
+    expect(screen.queryByTestId("share-provider-popover")).toBeNull();
+    expect(screen.getByRole("switch", { name: "액션 자동 추가", checked: false })).toBeTruthy();
+
+    fireEvent.press(trigger());
+    fireEvent.press(screen.getByTestId("share-sheet-backdrop"));
+    await act(async () => {
+      jest.runAllTicks();
+    });
+    expect(screen.queryByTestId("share-provider-popover")).toBeNull();
+    expect(mockClose).not.toHaveBeenCalled();
+    expect(trigger()).toBeTruthy();
+  });
+
+  it("keeps the provider and action switch after picking a folder", async () => {
+    await renderReady();
+
+    fireEvent.press(screen.getByRole("button", { name: "AI 제공자, Gemini" }));
+    fireEvent.press(screen.getByRole("radio", { name: "OpenAI" }));
+    fireEvent.press(screen.getByRole("switch", { name: "액션 자동 추가" }));
+    fireEvent.press(screen.getByLabelText("폴더, 미분류"));
+    fireEvent.press(screen.getByLabelText("✈️ 제주 여행"));
+
+    expect(screen.getByRole("button", { name: "AI 제공자, OpenAI" })).toBeTruthy();
+    expect(screen.getByRole("switch", { name: "액션 자동 추가", checked: true })).toBeTruthy();
+  });
+
+  it("locks the AI options while sending and keeps them after a failure", async () => {
+    const request = deferred<Awaited<ReturnType<typeof requestSharedAiSummary>>>();
+    mockRequestSharedAiSummary.mockReturnValue(request.promise);
+    await renderReady();
+
+    fireEvent.press(screen.getByRole("button", { name: "AI 제공자, Gemini" }));
+    fireEvent.press(screen.getByRole("radio", { name: "OpenAI" }));
+    fireEvent.press(screen.getByRole("switch", { name: "액션 자동 추가" }));
+    fireEvent.press(screen.getByText("AI 정리"));
+    await flush();
+
+    expect(screen.getByRole("button", { name: "AI 정리", busy: true })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "AI 제공자, OpenAI", disabled: true })).toBeTruthy();
+    expect(screen.getByRole("switch", { name: "액션 자동 추가", disabled: true })).toBeTruthy();
+    fireEvent.press(screen.getByRole("button", { name: "AI 제공자, OpenAI" }));
+    fireEvent.press(screen.getByRole("switch", { name: "액션 자동 추가" }));
+    expect(screen.queryByTestId("share-provider-popover")).toBeNull();
+    expect(screen.getByRole("switch", { name: "액션 자동 추가", checked: true })).toBeTruthy();
+
+    await act(async () => {
+      request.reject(new Error("network"));
+    });
+    await flush();
+
+    expect(screen.getByText(FAILURE_MESSAGE)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "AI 제공자, OpenAI", disabled: false })).toBeTruthy();
+    expect(screen.getByRole("switch", { name: "액션 자동 추가", checked: true })).toBeTruthy();
+
+    mockRequestSharedAiSummary.mockResolvedValue(
+      {} as Awaited<ReturnType<typeof requestSharedAiSummary>>,
+    );
+    fireEvent.press(screen.getByText("AI 정리"));
+    await flush();
+    await flush();
+
+    expect(mockRequestSharedAiSummary).toHaveBeenLastCalledWith(
+      expect.objectContaining({ userProviderId: 201, modelId: 21, generateTodo: true }),
+    );
+    expect(within(screen.getByTestId("share-sheet")).getByLabelText("저장됨")).toBeTruthy();
+  });
+
   it("hides AI options and keeps one full-width 저장 when no provider is registered", async () => {
     mockFetchProviderModels.mockResolvedValue([]);
     await renderReady();
 
-    expect(screen.queryByText("AI 옵션")).toBeNull();
+    expect(screen.queryByText("AI 정리 옵션")).toBeNull();
+    expect(screen.queryByTestId("share-ai-options")).toBeNull();
     expect(screen.queryByText("AI 정리")).toBeNull();
     expect(screen.queryByText("미분류면 AI가 알맞은 폴더에 넣어요")).toBeNull();
     expect(screen.getByText("저장")).toBeTruthy();

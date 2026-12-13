@@ -21,7 +21,7 @@ type ShareFolderChoice = {
   emoji: string;
 };
 
-type ShareStep = "main" | "folder" | "ai";
+type ShareStep = "main" | "folder";
 
 type ShareSubmitKind = "save" | "ai";
 
@@ -60,14 +60,9 @@ function shouldShowUncategorizedHint(folder: ShareFolderChoice, models: ShareMod
   return folder.id === null && models.length > 0;
 }
 
-function getTodoSummary(generateTodo: boolean): string {
-  return generateTodo ? "액션 켬" : "액션 끔";
-}
-
 export {
   SAVE_FAILURE_MESSAGE,
   UNCATEGORIZED_CHOICE,
-  getTodoSummary,
   shouldShowUncategorizedHint,
   toFolderChoice,
   toModelOptions,
