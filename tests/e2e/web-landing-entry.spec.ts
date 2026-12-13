@@ -50,6 +50,14 @@ async function expectTouchTarget(link: Locator) {
   expect(bounds.x).toBeGreaterThanOrEqual(0);
 }
 
+async function activate(link: Locator) {
+  if (await link.page().evaluate(() => navigator.maxTouchPoints > 0)) {
+    await link.tap();
+  } else {
+    await link.click();
+  }
+}
+
 async function expectBackAt(page: Page, link: Locator, destination: RegExp, position?: number) {
   const { scroll } = getLanding(page);
   await link.scrollIntoViewIfNeeded();
@@ -60,7 +68,7 @@ async function expectBackAt(page: Page, link: Locator, destination: RegExp, posi
   }
   const previous = await scroll.evaluate((node) => node.scrollTop);
   expect(previous).toBeGreaterThan(0);
-  await link.click();
+  await activate(link);
   await expect(page).toHaveURL(destination);
   await page.goBack();
   await expect(page.getByRole("heading", { name: HERO_TITLE })).toBeVisible();
@@ -197,7 +205,7 @@ test("opens the authenticated home with each web entry", async ({ page }) => {
     const name = section === "features" ? "Web" : START_NAME;
     const link = getLanding(page)[section].getByRole("link", { name, exact: true });
     await expect(link).toHaveAttribute("href", "/home");
-    await link.click();
+    await activate(link);
     await expect(page).toHaveURL(/\/home$/);
     expect(page.context().pages()).toHaveLength(1);
   }
@@ -312,10 +320,7 @@ test("renders the approved features and footer in the normal scroll flow", async
   await expectBackAt(page, privacy, /\/privacy$/);
 });
 
-test("opens each download in a new tab and keeps the landing open", async ({
-  page,
-  context,
-}, testInfo) => {
+test("opens each download in a new tab and keeps the landing open", async ({ page, context }) => {
   test.skip(!APP_STORE_URL, "Requires EXPO_PUBLIC_IOS_APP_STORE_URL when building the web app");
   await openGuestLanding(page);
   const { hero, features, final } = getLanding(page);
@@ -333,8 +338,7 @@ test("opens each download in a new tab and keeps the landing open", async ({
       await expect(link).toHaveAttribute("href", url);
       await expect(link).toHaveAttribute("target", "_blank");
       const popupPromise = page.waitForEvent("popup", { timeout: 5_000 });
-      if (testInfo.project.use.hasTouch) await link.tap();
-      else await link.click();
+      await activate(link);
       const popup = await popupPromise;
       await expect(popup).toHaveURL(url);
       await expect(page).toHaveURL(/\/$/);
