@@ -8,11 +8,11 @@ import { cn } from "@/lib/utils";
 import { LANDING_FOCUS, LANDING_FRAME, LANDING_GUTTER, SectionBackdrop } from "./landing-chrome";
 import { SHOWCASE_SCENES, type ShowcasePlatform } from "./landing-showcase-data";
 import {
+  useShowcaseAccordionLayout,
   useShowcaseDocumentVisible,
   useShowcaseIntersection,
   useShowcaseReducedMotion,
   useShowcaseRotation,
-  useShowcaseWideLayout,
 } from "./landing-showcase-hooks";
 import { getShowcaseChoice } from "./landing-showcase-layout";
 import { ShowcaseDesktopInset, ShowcaseFrame } from "./landing-showcase-media.web";
@@ -22,6 +22,7 @@ import { vars } from "nativewind";
 
 const TITLE = "Archive, Ask, Action";
 const PANEL_ID = "landing-showcase-panel";
+const CHIP_DESCRIPTION_ID = "landing-showcase-chip-description";
 const PLATFORMS = {
   phone: { name: "모바일", icon: Smartphone },
   web: { name: "웹", icon: Globe },
@@ -131,7 +132,7 @@ function LandingShowcase() {
   const pickerVisible = useShowcaseIntersection(pickerRef, 0);
   const reducedMotion = useShowcaseReducedMotion();
   const documentVisible = useShowcaseDocumentVisible();
-  const wide = useShowcaseWideLayout();
+  const accordion = useShowcaseAccordionLayout();
   const scene = SHOWCASE_SCENES[selected];
   const fillEnabled = !stopped && !reducedMotion;
 
@@ -196,17 +197,23 @@ function LandingShowcase() {
       >
         {TITLE}
       </Text>
-      <View className={cn(LANDING_FRAME, "gap-5 md:flex-row md:items-start md:gap-10")}>
-        <View className="z-10 items-center gap-4 md:basis-[30%] md:items-stretch">
+      <View
+        className={cn(
+          LANDING_FRAME,
+          "gap-5 min-[1101px]:flex-row min-[1101px]:items-start min-[1101px]:gap-10",
+        )}
+      >
+        <View className="z-10 items-center gap-4 min-[1101px]:basis-[30%] min-[1101px]:items-stretch">
           <View
             ref={pickerRef}
             role="tablist"
             aria-label={TITLE}
-            className="flex-row justify-center gap-2 md:flex-col md:gap-0 md:overflow-hidden md:rounded-2xl md:border md:border-border md:bg-card/45"
-            {...{ "aria-orientation": wide ? "vertical" : "horizontal" }}
+            className="flex-row justify-center gap-2 min-[1101px]:flex-col min-[1101px]:gap-0 min-[1101px]:overflow-hidden min-[1101px]:rounded-2xl min-[1101px]:border min-[1101px]:border-border min-[1101px]:bg-card/45"
+            {...{ "aria-orientation": accordion ? "vertical" : "horizontal" }}
           >
             {SHOWCASE_SCENES.map((item, index) => {
               const active = selected === index;
+              const accordionDescriptionId = `${tabId(item.id)}-description`;
               return (
                 <Pressable
                   key={item.id}
@@ -215,17 +222,21 @@ function LandingShowcase() {
                   aria-label={item.title}
                   aria-selected={active}
                   aria-controls={PANEL_ID}
-                  aria-describedby={active ? `${tabId(item.id)}-description` : undefined}
+                  aria-describedby={
+                    active ? (accordion ? accordionDescriptionId : CHIP_DESCRIPTION_ID) : undefined
+                  }
                   tabIndex={active ? 0 : -1}
                   className={cn(
-                    "relative min-h-11 cursor-pointer justify-center overflow-hidden rounded-full border border-border bg-card/55 px-[18px] md:rounded-none md:border-0 md:bg-transparent md:px-5 md:py-[18px]",
-                    index > 0 && "md:border-t md:border-border",
-                    active ? "border-foreground bg-card md:bg-card" : "web:hover:bg-card/60",
+                    "relative min-h-11 cursor-pointer justify-center overflow-hidden rounded-full border border-border bg-card/55 px-[18px] min-[1101px]:rounded-none min-[1101px]:border-0 min-[1101px]:bg-transparent min-[1101px]:px-5 min-[1101px]:py-[18px]",
+                    index > 0 && "min-[1101px]:border-t min-[1101px]:border-border",
+                    active
+                      ? "border-foreground bg-card min-[1101px]:bg-card"
+                      : "web:hover:bg-card/60",
                     LANDING_FOCUS,
-                    "md:web:focus-visible:outline-offset-[-3px]",
+                    "min-[1101px]:web:focus-visible:outline-offset-[-3px]",
                   )}
                   onPress={() => handleSelect(index)}
-                  {...choiceKeyProps(index, SHOWCASE_SCENES.length, handleSelect, wide)}
+                  {...choiceKeyProps(index, SHOWCASE_SCENES.length, handleSelect, accordion)}
                 >
                   {active && fillEnabled && (
                     <View
@@ -239,7 +250,7 @@ function LandingShowcase() {
                   <View className="flex-row items-center justify-between gap-3">
                     <Text
                       className={cn(
-                        "text-[15px] font-bold md:text-[22px] md:font-extrabold md:tracking-[-0.02em]",
+                        "text-[15px] font-bold min-[1101px]:text-[22px] min-[1101px]:font-extrabold min-[1101px]:tracking-[-0.02em]",
                         !active && "text-muted-foreground",
                       )}
                     >
@@ -250,15 +261,15 @@ function LandingShowcase() {
                       size={20}
                       aria-hidden
                       className={cn(
-                        "hidden web:motion-safe:transition-transform web:motion-safe:duration-200 md:flex",
+                        "hidden web:motion-safe:transition-transform web:motion-safe:duration-200 min-[1101px]:flex",
                         active ? "rotate-180" : "text-muted-foreground",
                       )}
                     />
                   </View>
                   {active && (
-                    <View className="hidden pt-2 md:flex md:h-[84px] min-[1000px]:h-[58px]">
+                    <View className="hidden h-[58px] pt-2 min-[1101px]:flex">
                       <Text
-                        nativeID={`${tabId(item.id)}-description`}
+                        nativeID={accordionDescriptionId}
                         aria-hidden
                         className={cn(
                           "text-base font-medium leading-[1.55] text-muted-foreground",
@@ -273,9 +284,10 @@ function LandingShowcase() {
               );
             })}
           </View>
-          <View className="min-h-[52px] justify-start md:hidden">
+          <View className="min-h-[52px] justify-start min-[1101px]:hidden">
             <Text
               key={scene.id}
+              nativeID={CHIP_DESCRIPTION_ID}
               aria-hidden
               className={cn(
                 "text-center text-base leading-[1.6] text-muted-foreground",
@@ -290,7 +302,7 @@ function LandingShowcase() {
           nativeID={PANEL_ID}
           role="tabpanel"
           aria-labelledby={tabId(scene.id)}
-          className="w-full md:min-w-0 md:flex-1"
+          className="w-full min-[1101px]:min-w-0 min-[1101px]:flex-1"
         >
           <View className="relative hidden h-[636px] md:flex">
             <PlatformPicker

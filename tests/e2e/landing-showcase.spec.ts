@@ -79,6 +79,21 @@ async function offsetTop(locator: Locator) {
   return locator.evaluate((node: HTMLElement) => node.offsetTop);
 }
 
+async function expectExposedActionPanel(desktop: Locator, phone: Locator, width: number) {
+  await expectStill(desktop);
+  const crop = desktop.getByTestId("showcase-crop");
+  await expectActionExtensionCrop(crop);
+  const frame = await boxOf(desktop);
+  const foreground = await boxOf(phone);
+  const exposedLeft = foreground.x + foreground.width;
+  const exposedRight = Math.min(frame.x + frame.width, width);
+  const source = await boxOf(crop);
+  const actionPanelCenter = source.x + (1050 / 1280) * source.width;
+  expect(actionPanelCenter).toBeGreaterThan(exposedLeft);
+  expect(actionPanelCenter).toBeLessThan(exposedRight);
+  return { exposedLeft, exposedRight, sourceWidth: source.width };
+}
+
 test.describe("showcase layout and selection", () => {
   test.beforeEach(async ({ page }) => page.emulateMedia({ reducedMotion: "reduce" }));
 
@@ -87,17 +102,21 @@ test.describe("showcase layout and selection", () => {
     const { section, picker, tab, frame, platform, features } = await openShowcase(page);
     await expect(section.getByRole("heading", { level: 2 })).toHaveText(TITLE);
 
-    for (const width of [1280, 769]) {
+    for (const width of [1280, 1101]) {
       await page.setViewportSize({ width, height: 800 });
       await expect(picker).toHaveAttribute("aria-orientation", "vertical");
       await tab("Archive").click();
       const initialScroll = await offsetTop(section);
       const phone = await boxOf(frame("phone"));
       const desktop = await boxOf(frame("bleed"));
+      const stageOffset = await offsetTop(section.getByRole("tabpanel"));
+      const phoneOffset = await offsetTop(frame("phone"));
+      const desktopOffset = await offsetTop(frame("bleed"));
       const pickerSize = (await boxOf(picker)).height;
       const featuresOffset = await offsetTop(features);
       expect(phone.x).toBeLessThan(desktop.x);
       expect(desktop.width - (phone.x + phone.width - desktop.x)).toBeGreaterThan(180);
+      expect((await boxOf(picker)).x).toBeLessThan(phone.x);
       const selector = await boxOf(section.getByRole("radiogroup"));
       expect(selector.x + selector.width).toBeLessThanOrEqual(desktop.x);
 
@@ -115,6 +134,9 @@ test.describe("showcase layout and selection", () => {
         expect((await boxOf(picker)).height).toBe(pickerSize);
         expect((await boxOf(frame("phone"))).x).toBe(phone.x);
         expect((await boxOf(frame("bleed"))).x).toBe(desktop.x);
+        expect(await offsetTop(section.getByRole("tabpanel"))).toBe(stageOffset);
+        expect(await offsetTop(frame("phone"))).toBe(phoneOffset);
+        expect(await offsetTop(frame("bleed"))).toBe(desktopOffset);
         expect(await offsetTop(features)).toBe(featuresOffset);
         const copy = picker.getByText(description);
         const box = await boxOf(copy);
@@ -124,18 +146,14 @@ test.describe("showcase layout and selection", () => {
       await tab("Action").click();
       await expect(tab("Action")).toHaveAttribute("aria-selected", "true");
       const actionFrame = frame("bleed");
-      await expectStill(actionFrame);
-      const crop = actionFrame.getByTestId("showcase-crop");
-      await expectActionExtensionCrop(crop);
-      const exposedLeft = phone.x + phone.width;
-      const exposedRight = Math.min(desktop.x + desktop.width, width);
-      const cropWindow = await boxOf(crop.locator(".."));
+      const { exposedLeft, exposedRight } = await expectExposedActionPanel(
+        actionFrame,
+        frame("phone"),
+        width,
+      );
+      const cropWindow = await boxOf(actionFrame.getByTestId("showcase-crop").locator(".."));
       expect(cropWindow.x).toBeLessThanOrEqual(exposedLeft);
       expect(cropWindow.x + cropWindow.width).toBeGreaterThanOrEqual(exposedRight);
-      const source = await boxOf(crop);
-      const actionPanelCenter = source.x + (1050 / 1280) * source.width;
-      expect(actionPanelCenter).toBeGreaterThan(exposedLeft);
-      expect(actionPanelCenter).toBeLessThan(exposedRight);
     }
 
     await tab("Archive").click();
@@ -153,6 +171,73 @@ test.describe("showcase layout and selection", () => {
     await page.reload();
     await expect(tab("Archive")).toHaveAttribute("aria-selected", "true");
     await expect(platform("익스텐션")).toBeChecked();
+  });
+
+  test("puts the chip row above the full-width desktop and phone stage from 769px through 1100px", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const { section, picker, tab, frame, platform, features } = await openShowcase(page);
+    const desktop = frame("bleed");
+    const phone = frame("phone");
+    const stage = section.getByRole("tabpanel");
+    await tab("Action").click();
+    const wide = await expectExposedActionPanel(desktop, phone, 1280);
+    const widePhone = await boxOf(phone);
+
+    for (const width of [769, 1000, 1100]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect(picker).toHaveAttribute("aria-orientation", "horizontal");
+      await expect(section.getByRole("radio")).toHaveCount(2);
+      await expect(platform("익스텐션")).toBeChecked();
+      await expect(frame("desktop")).toHaveCount(0);
+      const featuresOffset = await offsetTop(features);
+      const stageOffset = await offsetTop(stage);
+      const chips = await Promise.all(SCENES.map(([title]) => boxOf(tab(title))));
+      expect(chips[0].y).toBe(chips[1].y);
+      expect(chips[1].y).toBe(chips[2].y);
+      expect(chips[0].x + chips[0].width).toBeLessThan(chips[1].x);
+      expect(chips[1].x + chips[1].width).toBeLessThan(chips[2].x);
+
+      for (const [title, description] of SCENES) {
+        await tab(title).click();
+        await expect(tab(title)).toHaveAccessibleDescription(description);
+        await expect(picker.getByText(description)).toBeHidden();
+        const visibleDescription = section
+          .getByText(description, { exact: true })
+          .filter({ visible: true });
+        const copy = await boxOf(visibleDescription);
+        const row = await boxOf(picker);
+        const stageBox = await boxOf(stage);
+        expect(copy.y).toBeGreaterThan(row.y + row.height);
+        expect(stageBox.y).toBeGreaterThan(copy.y + copy.height);
+        expect(stageBox.width).toBe(width - stageBox.x * 2);
+        expect(await offsetTop(stage)).toBe(stageOffset);
+        expect(await offsetTop(features)).toBe(featuresOffset);
+
+        const desktopBox = await boxOf(desktop);
+        const phoneBox = await boxOf(phone);
+        const selector = await boxOf(section.getByRole("radiogroup"));
+        expect(phoneBox.x).toBe(stageBox.x);
+        expect(phoneBox.width).toBe(widePhone.width);
+        expect(phoneBox.height).toBe(widePhone.height);
+        expect(selector.x + selector.width).toBeLessThanOrEqual(desktopBox.x);
+        expect(desktopBox.x + desktopBox.width).toBe(width);
+        expect(phoneBox.x + phoneBox.width).toBeGreaterThan(desktopBox.x);
+      }
+
+      const stacked = await expectExposedActionPanel(desktop, phone, width);
+      expect(stacked.sourceWidth).toBeCloseTo(wide.sourceWidth, 1);
+      expect(stacked.exposedRight - stacked.exposedLeft).toBeGreaterThan(
+        (wide.exposedRight - wide.exposedLeft) * 0.8,
+      );
+      await platform("웹").click();
+      await expect(desktop).toHaveAccessibleName(/웹앱 상세/);
+      await expect(phone).toHaveAccessibleName(/iPhone 상세/);
+      await platform("익스텐션").click();
+    }
   });
 
   test("fits the mobile browser and inset at 390px and 768px and preserves the choice", async ({
@@ -301,6 +386,36 @@ test("cycles every six seconds and freezes the fill during hover, scroll or a hi
   await expect(progress).toHaveCount(0);
 });
 
+test("keeps arrow navigation aligned with the picker across the responsive breakpoint", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile);
+  const { picker, tab, progress } = await openShowcase(page);
+  await page.getByRole("link", { name: "웹으로 시작하기" }).first().focus();
+  await page.keyboard.press("Tab");
+  await expect(tab("Archive")).toBeFocused();
+  await expect(progress).toHaveCount(0);
+
+  for (const width of [769, 1000, 1100, 1101, 1280]) {
+    const vertical = width >= 1101;
+    await page.setViewportSize({ width, height: 800 });
+    await expect(picker).toHaveAttribute("aria-orientation", vertical ? "vertical" : "horizontal");
+    await page.keyboard.press("Home");
+    await expect(tab("Archive")).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(tab(vertical ? "Ask" : "Archive")).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(tab("Archive")).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(tab("Ask")).toBeFocused();
+    await expect(tab("Ask")).toHaveAttribute("aria-selected", "true");
+    await expect(tab("Ask")).toHaveAccessibleDescription(SCENES[1][1]);
+    await page.keyboard.press("ArrowLeft");
+    await expect(tab("Archive")).toBeFocused();
+  }
+});
+
 test("provides keyboard focus, arrow selection and frame playback", async ({ page, isMobile }) => {
   test.skip(isMobile);
   const { tab, platform, progress, frame } = await openShowcase(page);
@@ -324,7 +439,8 @@ test("provides keyboard focus, arrow selection and frame playback", async ({ pag
   await page.keyboard.press("Tab");
   const desktop = frame("bleed");
   const video = desktop.locator("video");
-  await desktop.scrollIntoViewIfNeeded();
+  await desktop.evaluate((node) => node.scrollIntoView({ block: "center", inline: "nearest" }));
+  await expect(desktop).toBeInViewport({ ratio: 0.55 });
   await expect(desktop).toBeFocused();
   await expect.poll(() => isPaused(video)).toBe(false);
   await page.keyboard.press("Enter");

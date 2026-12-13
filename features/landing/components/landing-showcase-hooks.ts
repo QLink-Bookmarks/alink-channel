@@ -15,18 +15,18 @@ function subscribeToMediaQuery(query: string) {
 }
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
-const WIDE_LAYOUT = "(min-width: 769px)";
+const ACCORDION_LAYOUT = "(min-width: 1101px)";
 const subscribeToReducedMotion = subscribeToMediaQuery(REDUCED_MOTION);
-const subscribeToWideLayout = subscribeToMediaQuery(WIDE_LAYOUT);
+const subscribeToAccordionLayout = subscribeToMediaQuery(ACCORDION_LAYOUT);
 const getReducedMotion = () => window.matchMedia(REDUCED_MOTION).matches;
-const getWideLayout = () => window.matchMedia(WIDE_LAYOUT).matches;
+const getAccordionLayout = () => window.matchMedia(ACCORDION_LAYOUT).matches;
 
 export function useShowcaseReducedMotion() {
   return React.useSyncExternalStore(subscribeToReducedMotion, getReducedMotion, getTrue);
 }
 
-export function useShowcaseWideLayout() {
-  return React.useSyncExternalStore(subscribeToWideLayout, getWideLayout, getFalse);
+export function useShowcaseAccordionLayout() {
+  return React.useSyncExternalStore(subscribeToAccordionLayout, getAccordionLayout, getFalse);
 }
 
 function subscribeToVisibility(onChange: () => void) {
