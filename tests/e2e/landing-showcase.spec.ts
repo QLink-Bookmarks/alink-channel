@@ -91,7 +91,7 @@ async function expectExposedActionPanel(desktop: Locator, phone: Locator, width:
   const actionPanelCenter = source.x + (1050 / 1280) * source.width;
   expect(actionPanelCenter).toBeGreaterThan(exposedLeft);
   expect(actionPanelCenter).toBeLessThan(exposedRight);
-  return { exposedLeft, exposedRight, sourceWidth: source.width };
+  return { exposedLeft, exposedRight, source };
 }
 
 test.describe("showcase layout and selection", () => {
@@ -229,9 +229,16 @@ test.describe("showcase layout and selection", () => {
       }
 
       const stacked = await expectExposedActionPanel(desktop, phone, width);
-      expect(stacked.sourceWidth).toBeCloseTo(wide.sourceWidth, 1);
+      expect(stacked.source.width).toBeCloseTo(wide.source.width, 1);
       expect(stacked.exposedRight - stacked.exposedLeft).toBeGreaterThan(
         (wide.exposedRight - wide.exposedLeft) * 0.8,
+      );
+      const backControlLeft = 852;
+      const extensionLabelRight = 1137;
+      const sourceScale = stacked.source.width / 1280;
+      expect(stacked.source.x + backControlLeft * sourceScale).toBeGreaterThan(stacked.exposedLeft);
+      expect(stacked.source.x + extensionLabelRight * sourceScale).toBeLessThan(
+        stacked.exposedRight,
       );
       await platform("웹").click();
       await expect(desktop).toHaveAccessibleName(/웹앱 상세/);

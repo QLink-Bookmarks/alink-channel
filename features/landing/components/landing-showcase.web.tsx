@@ -319,6 +319,7 @@ function LandingShowcase() {
               key={`${scene.id}-${desktop}`}
               media={scene[desktop]}
               frame="bleed"
+              desktopPan={!accordion && scene[desktop].keepCrop ? 12 : undefined}
               className="absolute left-28 right-[min(-24px,calc(616px-50vw))] top-0 max-w-[980px]"
               {...playback}
             />

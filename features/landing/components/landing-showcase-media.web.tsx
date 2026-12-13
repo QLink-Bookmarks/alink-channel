@@ -21,6 +21,7 @@ type ShowcaseFrameProps = {
   media: ShowcaseMedia;
   frame: "phone" | "desktop" | "bleed";
   className?: string;
+  desktopPan?: number;
   reducedMotion: boolean;
   documentVisible: boolean;
   onInteract: () => void;
@@ -129,6 +130,7 @@ export function ShowcaseFrame({
   media,
   frame,
   className,
+  desktopPan,
   reducedMotion,
   documentVisible,
   onInteract,
@@ -142,16 +144,17 @@ export function ShowcaseFrame({
   const inView = useShowcaseIntersection(frameRef, 0.5, canPlay);
   const isPhone = frame === "phone";
   const isBleeding = frame === "bleed";
+  const shouldPan = isBleeding && desktopPan === undefined;
 
   if (canPlay && inView && !hasEntered) setHasEntered(true);
 
   React.useEffect(() => {
-    if (!isBleeding || !frameRef.current) return;
+    if (!shouldPan || !frameRef.current) return;
     const element = frameRef.current as unknown as HTMLElement;
     const observer = new ResizeObserver(([entry]) => setVisibleWidth(entry.contentRect.width));
     observer.observe(element);
     return () => observer.disconnect();
-  }, [canPlay, isBleeding]);
+  }, [canPlay, shouldPan]);
 
   const handleFailure = React.useCallback(() => setFailed(true), []);
   function handlePress() {
@@ -160,7 +163,7 @@ export function ShowcaseFrame({
   }
 
   const crop = media.keepCrop ? media.crop : isBleeding ? media.wideCrop : undefined;
-  const pan = isBleeding ? getShowcaseDesktopPan(visibleWidth, media.crop, crop) : 0;
+  const pan = shouldPan ? getShowcaseDesktopPan(visibleWidth, media.crop, crop) : (desktopPan ?? 0);
 
   return (
     <Pressable
