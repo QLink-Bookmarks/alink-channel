@@ -3,6 +3,16 @@ import { ScrollView, View } from "react-native";
 
 import { Sheet } from "@/components/layout/sheet";
 import { ActivityIndicator } from "@/components/ui/activity-indicator";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -22,16 +32,22 @@ import { getWebAppOrigin } from "@/lib/app-variant";
 import { getThemeTokens } from "@/lib/theme";
 import { useDisplaySettings } from "@/stores/display-settings";
 import { useToastStore } from "@/stores/toast-store";
+import type { TriggerRef } from "@rn-primitives/popover";
 
 import { buildInviteShareText } from "../lib/build-invite-share-text";
 import { getApiErrorMessage } from "../lib/folder-api-errors";
 import { shareInvitation } from "../lib/share-invitation";
-import { useCreateFolderInvitationMutation, useDeleteFolderMemberMutation } from "../mutations";
-import { useFolderMembersQuery } from "../queries";
+import {
+  useCreateFolderInvitationMutation,
+  useDeleteFolderMemberMutation,
+  useSetFolderPrivacyMutation,
+} from "../mutations";
+import { useFolderDetailQuery, useFolderMembersQuery } from "../queries";
 import type { Folder, FolderMember } from "../types";
 import type { CreateFolderDialogMode } from "./create-folder-dialog";
-import { EditFolderDialog } from "./create-folder-dialog";
+import { EditFolderDialog, PUBLISH_DESCRIPTION, PUBLISH_TITLE } from "./create-folder-dialog";
 import { FolderRemovalFlow, type FolderRemovalKind } from "./folder-removal-flow";
+import { VisibilityPopover } from "./visibility-popover";
 
 import * as Clipboard from "expo-clipboard";
 import { type Href, useRouter } from "expo-router";
@@ -43,9 +59,10 @@ const HEADER_HIT_SLOP = 4;
 type FolderHeaderActionsProps = {
   mode: CreateFolderDialogMode;
   folder: Folder;
+  folderUpdatedAt: number;
 };
 
-function FolderHeaderActions({ mode, folder }: FolderHeaderActionsProps) {
+function FolderHeaderActions({ mode, folder, folderUpdatedAt }: FolderHeaderActionsProps) {
   const [isEditOpen, setIsEditOpen] = React.useState(false);
   const [isShareOpen, setIsShareOpen] = React.useState(false);
   const [removalKind, setRemovalKind] = React.useState<FolderRemovalKind | null>(null);
@@ -82,7 +99,7 @@ function FolderHeaderActions({ mode, folder }: FolderHeaderActionsProps) {
   return (
     <>
       {isRoleKnown ? (
-        <View className="flex-row items-center gap-2">
+        <View className="shrink-0 flex-row items-center gap-2">
           {canEdit ? (
             <IconButton
               accessibilityLabel="폴더 수정"
@@ -91,6 +108,13 @@ function FolderHeaderActions({ mode, folder }: FolderHeaderActionsProps) {
               size="sm"
               variant="ghost"
               onPress={() => setIsEditOpen(true)}
+            />
+          ) : null}
+          {canEdit ? (
+            <FolderVisibilityAction
+              key={folder.id}
+              folder={folder}
+              folderUpdatedAt={folderUpdatedAt}
             />
           ) : null}
           {canShare ? (
@@ -153,6 +177,88 @@ function FolderHeaderActions({ mode, folder }: FolderHeaderActionsProps) {
       ) : (
         removalFlow
       )}
+    </>
+  );
+}
+
+function FolderVisibilityAction({
+  folder,
+  folderUpdatedAt,
+}: Pick<FolderHeaderActionsProps, "folder" | "folderUpdatedAt">) {
+  const [open, setOpen] = React.useState(false);
+  const [confirming, setConfirming] = React.useState(false);
+  const mutation = useSetFolderPrivacyMutation();
+  const readsDetail = open || confirming || mutation.isPending;
+  const detail = useFolderDetailQuery(folder.id, readsDetail);
+  const trigger = React.useRef<TriggerRef>(null);
+  const latestFolder =
+    typeof detail.data?.isPublic === "boolean" && detail.dataUpdatedAt >= folderUpdatedAt
+      ? detail.data
+      : folder;
+  const isPublic = mutation.isPending
+    ? !mutation.variables.isPublic
+    : latestFolder.isPublic === true;
+  const hasVisibility = detail.isSuccess && typeof detail.data.isPublic === "boolean";
+  const canChange = hasVisibility && !detail.isFetching && !detail.isPaused;
+  const status = mutation.isPending
+    ? "saving"
+    : detail.isFetching || detail.isPending || detail.isPaused
+      ? "checking"
+      : !hasVisibility
+        ? "unavailable"
+        : mutation.isError
+          ? "save-error"
+          : "ready";
+
+  const handleWrite = (next: boolean) => {
+    if (mutation.isPending) return;
+    mutation.mutate({ id: folder.id, isPublic: next });
+  };
+
+  return (
+    <>
+      <VisibilityPopover
+        confirming={confirming}
+        folderId={folder.id}
+        isPublic={isPublic}
+        status={status}
+        triggerRef={trigger}
+        onRetry={() => void detail.refetch()}
+        onChange={(next) => {
+          if (!canChange || next === isPublic) return;
+          if (next) setConfirming(true);
+          else handleWrite(false);
+        }}
+        onOpenChange={(next) => {
+          if (next && mutation.isError) mutation.reset();
+          setOpen(next);
+        }}
+      />
+      <AlertDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+      >
+        <AlertDialogContent
+          className="max-w-md"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            trigger.current?.focus();
+          }}
+        >
+          <AlertDialogHeader>
+            <AlertDialogTitle>{PUBLISH_TITLE}</AlertDialogTitle>
+            <AlertDialogDescription>{PUBLISH_DESCRIPTION}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>
+              <Text>취소</Text>
+            </AlertDialogCancel>
+            <AlertDialogAction onPress={() => handleWrite(true)}>
+              <Text>전체 공개</Text>
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
@@ -247,14 +353,12 @@ function ShareFolderPlaceholder({
 
     if (result === "copied") {
       showToast({
-        durationMs: 3000,
         sourceKey: "folder-invite-share",
         title: "초대 링크를 복사했어요.",
         variant: "success",
       });
     } else if (result === "failed") {
       showToast({
-        durationMs: 3000,
         sourceKey: "folder-invite-share",
         title: "초대 링크 공유에 실패했어요.",
         variant: "error",
@@ -278,8 +382,6 @@ function ShareFolderPlaceholder({
     setSelectedMember(null);
     onOpenChange(false);
     showToast({
-      dismissible: true,
-      durationMs: 3000,
       sourceKey: "folder-member-delete",
       title: "공유 폴더 멤버에서 제외됐습니다.",
       variant: "success",

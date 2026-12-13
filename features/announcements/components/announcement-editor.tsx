@@ -74,8 +74,6 @@ function AnnouncementEditor({
         title: "공지사항이 등록됐어요",
         variant: "success",
         sourceKey: "announcement-create",
-        dismissible: true,
-        durationMs: 3000,
       });
     } catch (error) {
       reportError(error, { area: "announcements:create" });

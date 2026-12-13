@@ -598,13 +598,14 @@ test.describe("status colours meet AA", () => {
       await page.getByRole("button", { name: "수정", exact: true }).click();
       await sheet.getByPlaceholder("링크 제목").fill("고친 제목");
       await sheet.getByRole("button", { name: "저장", exact: true }).click();
-      const saved = page.getByText("수정했어요.").first();
+      const toast = page.getByTestId("toast-card");
+      const saved = toast.getByText("수정했어요.");
       await expect(saved).toBeVisible();
       await settle(page);
       let findings = await statusContrast(page, [saved]);
       expect(findings.map((f) => f.text)).toContain("수정했어요.");
       expect(failing(findings)).toEqual([]);
-      await page.getByText("닫기", { exact: true }).last().click();
+      await toast.getByRole("button", { name: "닫기" }).click();
       await expect(saved).toBeHidden();
 
       await page.route("**/api/links/1", (route) =>
@@ -613,7 +614,7 @@ test.describe("status colours meet AA", () => {
       await page.getByRole("button", { name: "수정", exact: true }).click();
       await sheet.getByPlaceholder("링크 제목").fill("실패할 제목");
       await sheet.getByRole("button", { name: "저장", exact: true }).click();
-      const failed = page.getByText("수정에 실패했어요.").first();
+      const failed = toast.getByText("수정에 실패했어요.");
       await expect(failed).toBeVisible();
       await settle(page);
       findings = await statusContrast(page, [
@@ -1062,17 +1063,18 @@ test.describe("warning toast", () => {
         .first()
         .click();
 
-      const title = page.getByText("다시 로그인해주세요", { exact: true });
+      const toast = page.getByTestId("toast-card");
+      const title = toast.getByText("다시 로그인해주세요", { exact: true });
       await expect(title).toBeVisible({ timeout: 30_000 });
+      await expect(toast.getByRole("button", { name: "닫기" })).toBeVisible();
       await settle(page);
       await expectTheme(page, theme, accent);
       const findings = await statusContrast(page, [
         title,
-        page.getByText("인증 정보가 만료됐어요.", { exact: true }),
-        page.getByText("닫기", { exact: true }).last(),
+        toast.getByText("인증 정보가 만료됐어요.", { exact: true }),
       ]);
       expect(findings.map((f) => f.text)).toEqual(
-        expect.arrayContaining(["다시 로그인해주세요", "인증 정보가 만료됐어요.", "닫기"]),
+        expect.arrayContaining(["다시 로그인해주세요", "인증 정보가 만료됐어요."]),
       );
       expect(failing(findings)).toEqual([]);
     });

@@ -7,14 +7,18 @@ import {
   createLink,
   deleteLink,
   patchLink,
+  patchLinkTodos,
   setLinkFavorite,
+  setLinkPrivacy,
   updateLink,
 } from "./api";
 import { getLinkDetailQueryKey, invalidateLinkListAndSearchQueries } from "./queries";
 import type {
   CopyLinkRequest,
   CreateLinkRequest,
+  LinkDetail,
   PatchLinkRequest,
+  PatchLinkTodosRequest,
   SetLinkFavoriteRequest,
   UpdateLinkRequest,
 } from "./types";
@@ -31,6 +35,14 @@ function useInvalidateLinkQueries() {
           queryKey: getLinkDetailQueryKey(linkId),
           refetchType: options.isDeleted ? "none" : "active",
         });
+        if (options.isDeleted) {
+          void queryClient.invalidateQueries({
+            queryKey: ["folder-read"],
+            predicate: (query) => query.queryKey[3] !== "link",
+          });
+        } else {
+          void invalidatePublicLinkQueries(queryClient, linkId);
+        }
       }
       void invalidateLinkListAndSearchQueries(queryClient);
     },
@@ -65,6 +77,13 @@ function usePatchLinkMutation(linkId: string | number) {
     onSuccess: () => {
       invalidateLinkQueries(linkId);
     },
+  });
+}
+
+function usePatchLinkTodosMutation(linkId: number) {
+  return useMutation({
+    mutationFn: (payload: PatchLinkTodosRequest) => patchLinkTodos(linkId, payload),
+    networkMode: "always",
   });
 }
 
@@ -104,11 +123,47 @@ function useSetLinkFavoriteMutation() {
   });
 }
 
+function useSetLinkPrivacyMutation() {
+  const queryClient = useQueryClient();
+  const refreshVisibility = (id: number) =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: getLinkDetailQueryKey(id) }),
+      invalidateLinkListAndSearchQueries(queryClient),
+      invalidatePublicLinkQueries(queryClient, id),
+    ]);
+  return useMutation({
+    mutationFn: ({ id, isPublic }: { id: number; isPublic: boolean }) =>
+      setLinkPrivacy(id, { isPublic }),
+    onError: (_error, { id }) => refreshVisibility(id),
+    onSuccess: async (response, { id }) => {
+      const queryKey = getLinkDetailQueryKey(id);
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      queryClient.setQueryData<LinkDetail>(
+        queryKey,
+        (detail) => detail && { ...detail, isPublic: response.data.isPublic },
+      );
+      await refreshVisibility(id);
+    },
+  });
+}
+
+function invalidatePublicLinkQueries(
+  queryClient: ReturnType<typeof useQueryClient>,
+  linkId: number | string,
+) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: ["resource-read", "links", Number(linkId)] }),
+    queryClient.invalidateQueries({ queryKey: ["folder-read"] }),
+  ]);
+}
+
 export {
   useCopyLinkMutation,
   useCreateLinkMutation,
   useDeleteLinkMutation,
   usePatchLinkMutation,
+  usePatchLinkTodosMutation,
   useSetLinkFavoriteMutation,
+  useSetLinkPrivacyMutation,
   useUpdateLinkMutation,
 };

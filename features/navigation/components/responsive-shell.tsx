@@ -1,11 +1,19 @@
 import * as React from "react";
-import { Platform, View } from "react-native";
+import {
+  AccessibilityInfo,
+  Animated,
+  type LayoutChangeEvent,
+  type LayoutRectangle,
+  Platform,
+  type TextInput,
+  View,
+} from "react-native";
 
 import { RouteErrorBoundary } from "@/components/error/route-error-boundary";
 import { AppHeader } from "@/components/layout/app-header";
-import { BottomTabs } from "@/components/layout/bottom-tabs";
 import { BrandHeader } from "@/components/layout/brand-header";
 import { Fab } from "@/components/layout/fab";
+import { ListSearchField } from "@/components/layout/list-search-field";
 import { Sheet } from "@/components/layout/sheet";
 import { Topbar } from "@/components/layout/topbar";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -18,17 +26,12 @@ import {
   CreateFolderDialog,
   type CreatedFolder,
 } from "@/features/folders/components/create-folder-dialog";
-import { FolderHeaderActions } from "@/features/folders/components/folder-header-actions";
 import { FOLDER_SECTIONS_SHEET_TIMING } from "@/features/folders/hooks/use-section-accordion";
-import { UNCATEGORIZED_FOLDER_ID } from "@/features/folders/lib/folder-pages";
-import { useFolderQuery } from "@/features/folders/queries";
 import { DetailPanel } from "@/features/links/components/detail-panel/detail-panel";
 import {
   LinkCreateForm,
   type LinkCreateFormHandle,
 } from "@/features/links/components/link-create-form";
-import { isLinkNotFound } from "@/features/links/lib/is-link-not-found";
-import { useLinkDetailQuery } from "@/features/links/queries";
 import { NotificationBellButton } from "@/features/notifications/components/notification-bell-button";
 import { SearchDialog } from "@/features/search/components/search-dialog";
 import { cn } from "@/lib/utils";
@@ -40,33 +43,166 @@ import {
 } from "@/stores/folder-navigation";
 import { useHomeSearchFocus } from "@/stores/home-search-focus";
 import { requestLeave } from "@/stores/leave-guard";
+import { useListSearch } from "@/stores/list-search";
 import { useSearchDialog } from "@/stores/search-dialog";
 import { useAnySheetOpen } from "@/stores/sheet-tracker";
 
 import { useAddLinkSheet } from "../hooks/use-add-link-sheet";
+import { useDocumentTitle } from "../hooks/use-document-title";
 import { useLinkOverlayState } from "../hooks/use-link-overlay-state";
 import { type ShellActions, ShellActionsContext } from "../hooks/use-shell-actions";
 import { useShellRouteState } from "../hooks/use-shell-route-state";
 import { useWideShellInsets } from "../hooks/use-wide-shell-insets";
-import { getFolderIdFromPath } from "../lib/folder-path";
 import { isNewLinkShortcut, suppressNextTextInput } from "../lib/new-link-shortcut";
+import { consumeReturnDestination } from "../lib/return-destination";
 import { canOpenWideOverlayInPlace } from "../routes";
-import type { MobileTabKey } from "../types";
+import { MobileBottomTabs } from "./mobile-bottom-tabs";
 import { WideSidebarColumn } from "./wide-sidebar-column";
 
 import { type Href, Redirect, useGlobalSearchParams, useRouter } from "expo-router";
-import { Folder, House, ListTodo, Plus, Search, Settings } from "lucide-react-native";
-
-const mobileTabItems = [
-  { key: "home", label: "홈", icon: House },
-  { key: "folders", label: "폴더", icon: Folder },
-  { key: "todos", label: "액션", icon: ListTodo },
-  { key: "settings", label: "설정", icon: Settings },
-] satisfies React.ComponentProps<typeof BottomTabs>["items"];
+import { Plus, Search, Settings } from "lucide-react-native";
 
 function ResponsiveShell({ children }: { children: React.ReactNode }) {
-  const router = useRouter();
   const routeState = useShellRouteState();
+  const {
+    folderQuery,
+    setFolderQuery,
+    todoQuery,
+    setTodoQuery,
+    folderSearchOpen,
+    setFolderSearchOpen,
+    todoSearchOpen,
+    setTodoSearchOpen,
+  } = useListSearch();
+  const isFolderSearch = routeState.pathname === "/folders";
+  const searchOpen = isFolderSearch ? folderSearchOpen : todoSearchOpen;
+  const setSearchOpen = isFolderSearch ? setFolderSearchOpen : setTodoSearchOpen;
+  const [searchMoving, setSearchMoving] = React.useState(false);
+  const [reduceMotion, setReduceMotion] = React.useState(false);
+  const searchProgress = React.useRef(new Animated.Value(searchOpen ? 1 : 0)).current;
+  const searchInputRef = React.useRef<TextInput>(null);
+  const searchButtonRef = React.useRef<View>(null);
+  const searchRowRef = React.useRef<View>(null);
+  const fieldLayoutRef = React.useRef<LayoutRectangle | null>(null);
+  const iconLayoutRef = React.useRef<LayoutRectangle | null>(null);
+  const originRef = React.useRef<{ x: number; y: number } | null>(null);
+  const pendingOpenRef = React.useRef(false);
+  const [motionGeometry, setMotionGeometry] = React.useState({ x: 0, y: 0, width: 0 });
+  const geometryRef = React.useRef(motionGeometry);
+  const searchOpenRef = React.useRef(searchOpen);
+  searchOpenRef.current = searchOpen;
+  const [startMotion, setStartMotion] = React.useState(false);
+  React.useLayoutEffect(() => {
+    const current = useListSearch.getState();
+    const open =
+      routeState.pathname === "/folders" ? current.folderSearchOpen : current.todoSearchOpen;
+    searchProgress.setValue(open ? 1 : 0);
+    setSearchMoving(false);
+  }, [routeState.pathname, routeState.isWideView, searchProgress]);
+  React.useEffect(() => {
+    void AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion);
+    const subscription = AccessibilityInfo.addEventListener("reduceMotionChanged", setReduceMotion);
+    return () => subscription.remove();
+  }, []);
+  React.useEffect(() => {
+    if (!searchOpen || searchMoving) return;
+    const frame = requestAnimationFrame(() => searchInputRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [searchMoving, searchOpen]);
+  React.useEffect(() => {
+    if (!startMotion) return;
+    setStartMotion(false);
+    Animated.timing(searchProgress, {
+      toValue: 1,
+      duration: reduceMotion ? 0 : 240,
+      useNativeDriver: false,
+    }).start(({ finished }) => {
+      if (finished) {
+        setSearchMoving(false);
+      }
+    });
+  }, [reduceMotion, searchProgress, startMotion]);
+  const updateMotionGeometry = React.useCallback(() => {
+    const field = fieldLayoutRef.current;
+    const icon = iconLayoutRef.current;
+    const row = searchRowRef.current;
+    const button = searchButtonRef.current;
+    if (!field || !icon || !row || !button) return;
+    row.measureInWindow((rowX, rowY) => {
+      const applyOrigin = (origin: { x: number; y: number }) => {
+        const geometry = {
+          x: rowX + field.x + icon.x + icon.width / 2 - origin.x,
+          y: rowY + field.y + icon.y + icon.height / 2 - origin.y,
+          width: field.width,
+        };
+        geometryRef.current = geometry;
+        setMotionGeometry(geometry);
+        if (pendingOpenRef.current) {
+          pendingOpenRef.current = false;
+          setStartMotion(true);
+        }
+      };
+      if (pendingOpenRef.current && originRef.current) applyOrigin(originRef.current);
+      else
+        button.measureInWindow((x, y, width, height) => {
+          const previous = searchOpenRef.current ? geometryRef.current : { x: 0, y: 0 };
+          originRef.current = { x: x + width / 2 - previous.x, y: y + height / 2 - previous.y };
+          applyOrigin(originRef.current);
+        });
+    });
+  }, []);
+  const handleFieldLayout = React.useCallback(
+    (event: LayoutChangeEvent) => {
+      fieldLayoutRef.current = event.nativeEvent.layout;
+      updateMotionGeometry();
+    },
+    [updateMotionGeometry],
+  );
+  const handleIconLayout = React.useCallback(
+    (event: LayoutChangeEvent) => {
+      iconLayoutRef.current = event.nativeEvent.layout;
+      updateMotionGeometry();
+    },
+    [updateMotionGeometry],
+  );
+  const handleOpenListSearch = React.useCallback(() => {
+    const button = searchButtonRef.current;
+    if (!button) return;
+    button.measureInWindow((x, y, width, height) => {
+      originRef.current = { x: x + width / 2, y: y + height / 2 };
+      fieldLayoutRef.current = null;
+      iconLayoutRef.current = null;
+      pendingOpenRef.current = true;
+      setSearchMoving(true);
+      setSearchOpen(true);
+    });
+  }, [setSearchOpen]);
+  const handleCloseListSearch = React.useCallback(() => {
+    (routeState.pathname === "/folders" ? setFolderQuery : setTodoQuery)("");
+    setSearchMoving(true);
+    Animated.timing(searchProgress, {
+      toValue: 0,
+      duration: reduceMotion ? 0 : 200,
+      useNativeDriver: false,
+    }).start(({ finished }) => {
+      if (finished) {
+        setSearchMoving(false);
+        setSearchOpen(false);
+        requestAnimationFrame(() => {
+          (searchButtonRef.current as unknown as { focus?: () => void } | null)?.focus?.();
+        });
+      }
+    });
+  }, [
+    reduceMotion,
+    routeState.pathname,
+    searchProgress,
+    setFolderQuery,
+    setTodoQuery,
+    setSearchOpen,
+  ]);
+  useDocumentTitle(true);
+  const router = useRouter();
   const wideInsets = useWideShellInsets();
   const {
     close: closeAddLinkSheet,
@@ -92,22 +228,18 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
   const [sharedLinkUrl, setSharedLinkUrl] = React.useState<string | null>(null);
   const wasAddLinkOpenRef = React.useRef(false);
   const addLinkFormRef = React.useRef<LinkCreateFormHandle>(null);
-  const { linkUrl: linkUrlParam } = useGlobalSearchParams<{ linkUrl?: string }>();
+  const { linkUrl: linkUrlParam, pendingShareUrl } = useGlobalSearchParams<{
+    linkUrl?: string;
+    pendingShareUrl?: string;
+  }>();
+  const returnAfterShareRef = React.useRef(false);
   const openFolderSection = useFolderNavigation((state) => state.openSectionOn);
   const isAnnouncementsListRoute = routeState.pathname === "/announcements";
-  const mobileFolderId = getFolderIdFromPath(routeState.pathname) ?? Number.NaN;
-  const mobileFolderQuery = useFolderQuery(mobileFolderId, {
-    enabled: !routeState.isWideView && mobileFolderId !== UNCATEGORIZED_FOLDER_ID,
-  });
-  // The mobile link detail draws its own header (back + toolbar) once the detail is loaded.
-  const mobileLinkDetailId = /^\/links\/([^/]+)$/.exec(routeState.pathname)?.[1];
-  const mobileLinkDetailQuery = useLinkDetailQuery(
-    routeState.isWideView ? null : mobileLinkDetailId,
-  );
+  const isResourceDetailRoute = /^\/(folders|links)\/[^/]+$/.test(routeState.pathname);
   const { detail, error, handleOpenChange, isLoading, isOpen, notFound } = useLinkOverlayState({
     isWideView: routeState.isWideView,
     overlayBaseHref: routeState.overlayBaseHref,
-    overlayLinkId: routeState.overlayLinkId,
+    overlayLinkId: isResourceDetailRoute ? undefined : routeState.overlayLinkId,
   });
   // Closing the detail asks first while its action editor holds unsaved edits.
   const handleOverlayOpenChange = React.useCallback(
@@ -131,11 +263,12 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
   }, [routeState.pathname]);
 
   React.useEffect(() => {
-    const url = linkUrlParam?.trim();
+    const url = (pendingShareUrl || linkUrlParam)?.trim();
     if (!url) {
       return;
     }
     setSharedLinkUrl(url);
+    returnAfterShareRef.current = Boolean(pendingShareUrl);
     if (routeState.isWideView) {
       setAddLinkFormKey((key) => key + 1);
       setIsAddLinkDialogOpen(true);
@@ -143,8 +276,8 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
       setHasOpenedAddLinkSheet(true);
       openAddLinkSheet();
     }
-    router.setParams({ linkUrl: "" });
-  }, [linkUrlParam, openAddLinkSheet, routeState.isWideView, router]);
+    router.setParams(pendingShareUrl ? { pendingShareUrl: undefined } : { linkUrl: undefined });
+  }, [linkUrlParam, openAddLinkSheet, pendingShareUrl, routeState.isWideView, router]);
 
   React.useEffect(() => {
     // Only clear the shared URL on the open -> closed transition. Clearing whenever
@@ -154,23 +287,14 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
     const isAddLinkOpen = isAddLinkDialogOpen || isAddLinkSheetOpen;
     if (wasAddLinkOpenRef.current && !isAddLinkOpen) {
       setSharedLinkUrl(null);
+      if (returnAfterShareRef.current) {
+        returnAfterShareRef.current = false;
+        const destination = consumeReturnDestination();
+        if (destination) router.replace(destination as Href);
+      }
     }
     wasAddLinkOpenRef.current = isAddLinkOpen;
-  }, [isAddLinkDialogOpen, isAddLinkSheetOpen]);
-
-  const handleMobileTabChange = React.useCallback(
-    (value: string) => {
-      const nextHrefByTab: Record<MobileTabKey, string> = {
-        home: "/home",
-        folders: "/folders",
-        todos: "/todos",
-        settings: "/settings",
-      };
-
-      router.replace(nextHrefByTab[value as MobileTabKey] as Href);
-    },
-    [router],
-  );
+  }, [isAddLinkDialogOpen, isAddLinkSheetOpen, router]);
 
   const handleBack = React.useCallback(() => {
     if (router.canGoBack()) {
@@ -366,7 +490,7 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
           <WideSidebarColumn
             activeKey={routeState.wideSidebarKey}
             folderListKey={sidebarFolderListKey}
-            isOverlayOpen={isOpen}
+            isOverlayOpen={Boolean(routeState.overlayLinkId)}
             pathname={routeState.pathname}
             onAddFolderPress={handleWideAddFolderPress}
             onAddLinkPress={handleWideAddLinkPress}
@@ -493,17 +617,7 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
   }
 
   const isMobileHome = routeState.pathname === "/home";
-  // Folder detail keeps its title right after the back button, so the title does not shift with
-  // the role-dependent actions on the right. Every other mobile header stays centered.
-  const isMobileFolderDetail = getFolderIdFromPath(routeState.pathname) !== undefined;
-  const mobileFolder = mobileFolderQuery.folder;
-  const isMobileLinkDetailShown =
-    mobileLinkDetailId !== undefined &&
-    mobileLinkDetailQuery.data !== undefined &&
-    !(mobileLinkDetailQuery.isError && isLinkNotFound(mobileLinkDetailQuery.error));
-  const mobileHeaderTitle = mobileFolder
-    ? `${mobileFolder.emoji ? `${mobileFolder.emoji} ` : ""}${mobileFolder.name}`
-    : routeState.routeTitle;
+  const isMobileListSearch = routeState.pathname === "/folders" || routeState.pathname === "/todos";
   const showMobileFab =
     routeState.pathname === "/home" ||
     routeState.pathname === "/todos" ||
@@ -513,7 +627,7 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
     <>
       {redirectCover}
       <View className={cn("flex-1 bg-background", redirectHref && "hidden")}>
-        {isMobileLinkDetailShown ? null : (
+        {isResourceDetailRoute ? null : (
           <AppHeader
             back={!isMobileHome && routeState.showBackButton}
             onBack={handleBack}
@@ -534,19 +648,98 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
                     onPress={handleNotificationsPress}
                   />
                 </View>
-              ) : mobileFolder ? (
-                <FolderHeaderActions
-                  folder={mobileFolder}
-                  mode="mobile"
-                />
+              ) : isMobileListSearch ? (
+                <Animated.View
+                  aria-hidden={searchOpen}
+                  pointerEvents={searchOpen ? "none" : "auto"}
+                  style={{
+                    opacity: searchOpen && !searchMoving ? 0 : 1,
+                    transform: [
+                      {
+                        translateX: searchProgress.interpolate({
+                          inputRange: [0, 0.55, 1],
+                          outputRange: [0, motionGeometry.x, motionGeometry.x],
+                        }),
+                      },
+                      {
+                        translateY: searchProgress.interpolate({
+                          inputRange: [0, 0.55, 1],
+                          outputRange: [0, motionGeometry.y, motionGeometry.y],
+                        }),
+                      },
+                    ],
+                  }}
+                >
+                  <IconButton
+                    ref={searchButtonRef}
+                    tabIndex={searchOpen ? -1 : 0}
+                    accessibilityLabel={isFolderSearch ? "폴더 검색" : "액션 검색"}
+                    hitSlop={4}
+                    icon={Search}
+                    size="sm"
+                    variant="ghost"
+                    onPress={handleOpenListSearch}
+                  />
+                </Animated.View>
               ) : isAnnouncementsListRoute ? (
                 <AnnouncementsHeaderAction mode="mobile" />
               ) : undefined
             }
-            title={isMobileHome ? undefined : mobileHeaderTitle}
-            titleAlign={isMobileFolderDetail ? "start" : "center"}
+            title={isMobileHome ? undefined : routeState.routeTitle}
           />
         )}
+        {isMobileListSearch && searchOpen ? (
+          <Animated.View
+            ref={searchRowRef}
+            testID="mobile-list-search-row"
+            className="overflow-hidden"
+            style={{
+              height: searchProgress.interpolate({
+                inputRange: [0, 0.55, 1],
+                outputRange: [0, 0, 60],
+              }),
+              paddingTop: 8,
+              paddingBottom: 8,
+              paddingHorizontal: 16,
+            }}
+          >
+            <Animated.View
+              onLayout={handleFieldLayout}
+              style={{
+                height: 44,
+                flexShrink: 0,
+                opacity: searchProgress.interpolate({
+                  inputRange: [0, 0.55, 1],
+                  outputRange: [0, 0, 1],
+                }),
+                transform: [
+                  {
+                    translateX: searchProgress.interpolate({
+                      inputRange: [0, 0.55, 1],
+                      outputRange: [-motionGeometry.width * 0.45, -motionGeometry.width * 0.45, 0],
+                    }),
+                  },
+                  {
+                    scaleX: searchProgress.interpolate({
+                      inputRange: [0, 0.55, 1],
+                      outputRange: [0.1, 0.1, 1],
+                    }),
+                  },
+                ],
+              }}
+            >
+              <ListSearchField
+                hideIcon={searchMoving}
+                onIconLayout={handleIconLayout}
+                inputRef={searchInputRef}
+                placeholder={isFolderSearch ? "폴더 검색" : "액션 검색"}
+                value={isFolderSearch ? folderQuery : todoQuery}
+                onChange={isFolderSearch ? setFolderQuery : setTodoQuery}
+                onClose={handleCloseListSearch}
+              />
+            </Animated.View>
+          </Animated.View>
+        ) : null}
         <View
           className="flex-1"
           role="main"
@@ -563,10 +756,9 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
             />
           ) : null}
         </View>
-        <BottomTabs
-          items={mobileTabItems}
-          value={routeState.mobileTabKey ?? ""}
-          onValueChange={handleMobileTabChange}
+        <MobileBottomTabs
+          activeTab={routeState.mobileTabKey}
+          onNavigate={router.replace}
         />
         {hasOpenedAddLinkSheet && isAddLinkSheetOpen ? (
           <Sheet

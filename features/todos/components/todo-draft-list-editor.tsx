@@ -28,6 +28,7 @@ type TodoDraftEditorItem = {
   validationError?: string | null;
   /** Inline title error rendered by the editor when the user attempts save. */
   titleError?: string | null;
+  saveError?: string | null;
   /** A saved action may keep a past reminder; only new or changed ones are refused. */
   allowPast?: boolean;
 };
@@ -138,6 +139,7 @@ function TodoDraftListEditor({
           time={todo.time}
           validationError={todo.validationError ?? null}
           titleError={todo.titleError ?? null}
+          saveError={todo.saveError ?? null}
           allowPast={todo.allowPast}
           check={check}
           done={check && todo.done === true}

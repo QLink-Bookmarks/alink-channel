@@ -9,12 +9,18 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { LinearGradient } from "@/components/ui/linear-gradient";
+import type { ThemeMode } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 import { useShareTheme } from "./share-theme";
 
 const THUMB_TRAVEL = 13.6;
 const THUMB_EASING = Easing.bezier(0.16, 1, 0.3, 1);
+
+function getThumbClassName(mode: ThemeMode, checked: boolean) {
+  if (mode !== "dark") return "bg-background";
+  return checked ? "bg-primary-foreground" : "bg-foreground";
+}
 
 function ShareToggleTrack({ checked }: { checked: boolean }) {
   const { mode, accent } = useShareTheme();
@@ -44,12 +50,17 @@ function ShareToggleTrack({ checked }: { checked: boolean }) {
           style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, borderRadius: 9999 }}
         />
       ) : (
-        <View className="absolute inset-0 rounded-full bg-input dark:bg-input/80" />
+        <View
+          className={cn(
+            "absolute inset-0 rounded-full",
+            mode === "dark" ? "bg-input/80" : "bg-input",
+          )}
+        />
       )}
       <Animated.View
         className={cn(
-          "ml-[1.2px] size-4 rounded-full bg-background shadow-sm shadow-black/15",
-          checked ? "dark:bg-primary-foreground" : "dark:bg-foreground",
+          "ml-[1.2px] size-4 rounded-full shadow-sm shadow-black/15",
+          getThumbClassName(mode, checked),
         )}
         style={thumbStyle}
       />

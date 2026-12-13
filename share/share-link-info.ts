@@ -50,12 +50,9 @@ function getMetaTitle(meta: unknown): string | null {
 function getSharedTitle(preprocessingResults: unknown, fallback: string): string {
   if (preprocessingResults && typeof preprocessingResults === "object") {
     const pre = preprocessingResults as { title?: unknown; meta?: unknown };
-    // Prefer og:title/twitter:title over document.title. YouTube's mobile SPA
-    // leaves document.title as a stale "YouTube" at share time, but the OG tags
-    // already carry the real video title.
+    if (typeof pre.title === "string" && pre.title.trim()) return pre.title.trim();
     const metaTitle = getMetaTitle(pre.meta);
     if (metaTitle) return metaTitle;
-    if (typeof pre.title === "string" && pre.title.trim()) return pre.title.trim();
   }
   return fallback;
 }

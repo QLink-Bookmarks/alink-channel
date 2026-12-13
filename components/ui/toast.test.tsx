@@ -8,7 +8,7 @@ jest.mock("react-native-reanimated", () => require("react-native-reanimated/mock
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 describe("Toast", () => {
-  it("shows the title and description of a default toast", () => {
+  it("shows the title, description, and time bar of an info toast", () => {
     render(
       <Toast
         description="잠시 후 다시 시도해주세요"
@@ -18,6 +18,7 @@ describe("Toast", () => {
 
     expect(screen.getByText("저장에 실패했어요")).toBeOnTheScreen();
     expect(screen.getByText("잠시 후 다시 시도해주세요")).toBeOnTheScreen();
+    expect(screen.getByTestId("toast-time-remaining")).toBeOnTheScreen();
   });
 
   it("exposes dismiss as a button that calls onDismiss", () => {
@@ -59,17 +60,34 @@ describe("Toast", () => {
     expect(handleAction).toHaveBeenCalledTimes(1);
   });
 
-  it.each(["success", "error", "warning", "gradient"] as const)(
-    "renders the %s variant title (smoke)",
+  it.each(["success", "error", "info"] as const)(
+    "shows the title and close button of a %s toast",
     (variant) => {
       render(
         <Toast
           title="알림"
           variant={variant}
+          onDismiss={jest.fn()}
         />,
       );
 
       expect(screen.getByText("알림")).toBeOnTheScreen();
+      expect(screen.getByRole("button", { name: "닫기" })).toBeOnTheScreen();
     },
   );
+
+  it("hides the description, controls and bar of a card behind the front card", () => {
+    render(
+      <Toast
+        title="뒤 알림"
+        description="설명"
+        behindHeight={48}
+        onDismiss={jest.fn()}
+      />,
+    );
+
+    expect(screen.queryByText("설명")).toBeNull();
+    expect(screen.queryByRole("button", { name: "닫기" })).toBeNull();
+    expect(screen.queryByTestId("toast-time-remaining")).toBeNull();
+  });
 });

@@ -63,6 +63,7 @@ type TodoEditorProps = {
   validationError?: string | null;
   /** Title error from the last save attempt (a schedule without a title). */
   titleError?: string | null;
+  saveError?: string | null;
   /** A saved action may keep a past reminder; only new or changed ones are refused. */
   allowPast?: boolean;
   /** Shows the done checkbox in front of the row (link detail only). */
@@ -102,6 +103,7 @@ function TodoEditorBase({
   time,
   validationError = null,
   titleError = null,
+  saveError = null,
   allowPast = false,
   check = false,
   done = false,
@@ -224,8 +226,10 @@ function TodoEditorBase({
             onPress={() => onRemove(id)}
           />
         </View>
-        {titleError ? (
-          <Text className="-mt-1 text-xs font-medium text-destructive">{titleError}</Text>
+        {titleError || saveError ? (
+          <Text className="-mt-1 text-xs font-medium text-destructive">
+            {titleError ?? saveError}
+          </Text>
         ) : null}
 
         {done ? null : (

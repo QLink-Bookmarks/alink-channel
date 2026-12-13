@@ -1,5 +1,5 @@
 import * as React from "react";
-import { View } from "react-native";
+import { AccessibilityInfo, View } from "react-native";
 
 import { ActivityIndicator } from "@/components/ui/activity-indicator";
 import { Button } from "@/components/ui/button";
@@ -7,7 +7,6 @@ import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
 import { TodoDraftListEditor } from "@/features/todos/components/todo-draft-list-editor";
 import { TodoErrorSummary } from "@/features/todos/components/todo-error-summary";
-import { TodoItem } from "@/features/todos/components/todo-item/todo-item";
 import { formatTodoSchedule } from "@/features/todos/lib/todo-schedule-label";
 import { cn } from "@/lib/utils";
 import { type LeaveGuard, requestLeave, useLeaveGuard } from "@/stores/leave-guard";
@@ -15,12 +14,14 @@ import { type LeaveGuard, requestLeave, useLeaveGuard } from "@/stores/leave-gua
 import { useLinkTodoEdit } from "../hooks/use-link-todo-edit";
 import { getLinkTodoTitle, isLinkTodoDone } from "../lib/link-todo-save-plan";
 import type { LinkTodo } from "../types";
+import { LinkDetailActionList, LinkDetailActionSection } from "./link-detail-action-list";
 import { DetailRow, DetailRowAddButton } from "./link-detail-parts";
 import { UnsavedChangesDialog } from "./unsaved-changes-dialog";
 
 import { CircleAlert } from "lucide-react-native/icons";
 
 const SAVE_FAILED_MESSAGE = "액션을 저장하지 못했어요. 잠시 후 다시 시도해주세요.";
+const SAVE_REJECTED_MESSAGE = "액션을 확인해주세요.";
 
 type LinkDetailActionsSectionProps = {
   linkId: number;
@@ -30,35 +31,11 @@ type LinkDetailActionsSectionProps = {
   onEditingChange: (editing: boolean) => void;
 };
 
-function LinkTodoCard({
-  todo,
-  nowMs,
-  onEdit,
-  onToggleDone,
-}: {
-  todo: LinkTodo;
-  nowMs: number;
-  onEdit: (todoId: LinkTodo["id"]) => void;
-  onToggleDone: (todoId: LinkTodo["id"], done: boolean) => void;
-}) {
-  const done = isLinkTodoDone(todo);
-  const schedule = formatTodoSchedule({ ...todo, done }, nowMs);
-  return (
-    <TodoItem
-      done={done}
-      overdue={schedule.overdue}
-      pressHint="고치기"
-      reminderLabel={schedule.label}
-      scheduleKind={schedule.kind}
-      text={getLinkTodoTitle(todo)}
-      variant="display"
-      onPress={() => onEdit(todo.id)}
-      onToggle={(next) => onToggleDone(todo.id, next)}
-    />
-  );
-}
+function SaveFailedAlert({ message }: { message: string }) {
+  React.useEffect(() => {
+    if (process.env.EXPO_OS === "ios") AccessibilityInfo.announceForAccessibility(message);
+  }, [message]);
 
-function SaveFailedAlert() {
   return (
     <View
       accessibilityLiveRegion="polite"
@@ -70,9 +47,7 @@ function SaveFailedAlert() {
         as={CircleAlert}
         className="size-4 shrink-0 text-destructive"
       />
-      <Text className="min-w-0 flex-1 text-[13px] font-medium text-foreground">
-        {SAVE_FAILED_MESSAGE}
-      </Text>
+      <Text className="min-w-0 flex-1 text-[13px] font-medium text-foreground">{message}</Text>
     </View>
   );
 }
@@ -181,12 +156,8 @@ function LinkDetailActionsSection({
   const nowMs = Date.now();
 
   return (
-    <View
-      className="gap-1 border-t border-border-soft py-2.5"
-      testID="link-detail-todos"
-    >
-      <View className="flex-row items-center justify-between gap-3">
-        <Text className="text-xs font-semibold leading-8 text-muted-foreground">액션</Text>
+    <LinkDetailActionSection
+      action={
         <DetailRowAddButton
           accessibilityLabel="액션 추가"
           align="end"
@@ -194,7 +165,8 @@ function LinkDetailActionsSection({
           testID="link-detail-todos-add"
           onPress={edit.startAdd}
         />
-      </View>
+      }
+    >
       {isEditing ? (
         <View
           className="gap-3"
@@ -219,7 +191,11 @@ function LinkDetailActionsSection({
             onRemoveTodo={edit.handleRemove}
           />
           {leaveConfirm}
-          {edit.saveFailed ? <SaveFailedAlert /> : null}
+          {edit.saveError ? (
+            <SaveFailedAlert
+              message={edit.saveError === "rejected" ? SAVE_REJECTED_MESSAGE : SAVE_FAILED_MESSAGE}
+            />
+          ) : null}
           {isWide ? null : <TodoErrorSummary count={edit.errorCount} />}
           <View className="flex-row items-center gap-3 pt-1">
             {isWide ? (
@@ -259,22 +235,25 @@ function LinkDetailActionsSection({
           </View>
         </View>
       ) : (
-        <View
-          className="gap-2"
-          testID="link-detail-todo-list"
-        >
-          {todos.map((todo) => (
-            <LinkTodoCard
-              key={todo.id}
-              nowMs={nowMs}
-              todo={todo}
-              onEdit={edit.startEdit}
-              onToggleDone={edit.toggleDone}
-            />
-          ))}
-        </View>
+        <LinkDetailActionList
+          items={todos.map((todo) => {
+            const done = isLinkTodoDone(todo);
+            const schedule = formatTodoSchedule({ ...todo, done }, nowMs);
+            return {
+              id: todo.id,
+              done,
+              overdue: schedule.overdue,
+              pressHint: "고치기",
+              reminderLabel: schedule.label,
+              scheduleKind: schedule.kind,
+              text: getLinkTodoTitle(todo),
+              onPress: () => edit.startEdit(todo.id),
+              onToggle: (next) => edit.toggleDone(todo.id, next),
+            };
+          })}
+        />
       )}
-    </View>
+    </LinkDetailActionSection>
   );
 }
 

@@ -42,7 +42,7 @@ function Input({
       className={cn(
         inputVariants({ variant, size }),
         props.editable === false && "opacity-50",
-        "placeholder:text-muted-foreground/50",
+        "placeholder:text-muted-foreground",
         className,
       )}
       onBlur={(event) => {
@@ -56,6 +56,7 @@ function Input({
       onChangeText={handleChangeText}
       value={inputValue}
       defaultValue={inputDefaultValue}
+      placeholderTextColor={tokens.mutedForeground}
       style={[
         // The "inline" variant is borderless and lives inside a styled wrapper
         // (e.g. the search field), so drawing a focus border/ring on the inner

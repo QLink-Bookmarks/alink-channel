@@ -16,6 +16,7 @@ type CreateLinkTodoRequest = {
 };
 
 type CreateLinkRequest = {
+  isPublic?: boolean;
   url: string;
   title: string;
   summary?: string;
@@ -62,6 +63,7 @@ type CopyLinkResponse = ApiEnvelope<{
 }>;
 
 type PatchLinkRequest = {
+  title?: string;
   // null = "없음" (remove from folder / AI auto-classify).
   folderId?: number | null;
   memo?: string | null;
@@ -89,7 +91,16 @@ type LinkTodo = {
   repeatUntil?: string | null;
   repeatDays?: RepeatDay[] | null;
   repeatTime?: string | null;
+  repeatTimezone?: string | null;
 };
+
+type PatchLinkTodosRequest = {
+  todosToCreate: CreateLinkTodoRequest[];
+  todosToUpdate: (CreateLinkTodoRequest & { id: number })[];
+  todoIdsToDelete: number[];
+};
+
+type PatchLinkTodosResponse = ApiEnvelope<{ todos: LinkTodo[] }>;
 
 /** Fields the server matched a search query on; for app-side decisions only, never shown. */
 type MatchedField = "TITLE" | "URL" | "TAGS" | "SUMMARY" | "MEMO" | "CONTENT";
@@ -117,6 +128,9 @@ type LinkDetailContent = {
 };
 
 type LinkDetail = {
+  access: "MEMBER";
+  isPublic: boolean;
+  isOwner?: boolean;
   id: number;
   url: string;
   title: string;
@@ -147,10 +161,42 @@ type ApiEnvelope<TData> = {
     message: string;
     cause?: string | null;
     causeMessage?: string | null;
+    target?: string | null;
   } | null;
 };
 
-type LinkDetailResponse = ApiEnvelope<LinkDetail>;
+type UpdateLinkResponse = ApiEnvelope<
+  Pick<LinkDetail, "isPublic" | "sourceType" | "tags" | "thumbnailUrl" | "title" | "url"> & {
+    folderId: number | null;
+    memo: string | null;
+    summary: string | null;
+  }
+>;
+type PatchLinkResponse = ApiEnvelope<
+  Pick<LinkDetail, "isPublic" | "tags" | "title" | "todos"> & {
+    folderId: number | null;
+    memo: string | null;
+  }
+>;
+type PublicLinkSource = {
+  id: number;
+  title: string;
+  url: string;
+  thumbnailUrl: string | null;
+  faviconUrl: string | null;
+  isVideo: boolean;
+};
+
+type PublicLinkListItem = PublicLinkSource & { contentExcerpt: string | null };
+
+type PublicLinkDetail = PublicLinkSource & {
+  access: "PUBLIC";
+  folderId: number;
+  folderName: string;
+  folderEmoji: string | null;
+  content: { excerpt: string | null };
+  todos: null;
+};
 type DeleteLinkResponse = ApiEnvelope<null>;
 
 /**
@@ -165,6 +211,7 @@ type LinkTodoCounts = {
 
 type LinkListItem = {
   id: number;
+  isPublic: boolean;
   folderId?: number | null;
   folderName?: string | null;
   folderEmoji?: string | null;
@@ -206,6 +253,7 @@ type GetLinksParams = {
   cursor?: string;
   size?: number;
   isFavorite?: boolean;
+  isPublic?: boolean;
 };
 
 // A link preview holds at most one image: the stored main image (`thumbnailUrl`),
@@ -229,6 +277,8 @@ type LinkPreviewResponse = ApiEnvelope<{
 }>;
 
 export type {
+  PublicLinkDetail,
+  PublicLinkListItem,
   ApiEnvelope,
   CopyLinkRequest,
   CopyLinkResponse,
@@ -246,9 +296,11 @@ export type {
   GetLinksResponse,
   LinkDetail,
   LinkDetailContent,
-  LinkDetailResponse,
   LinkListItem,
   PatchLinkRequest,
+  PatchLinkResponse,
+  PatchLinkTodosRequest,
+  PatchLinkTodosResponse,
   LinkTodoCounts,
   LinkOrderKey,
   LinkScrollResponse,
@@ -259,4 +311,5 @@ export type {
   SetLinkFavoriteResponse,
   SourceType,
   UpdateLinkRequest,
+  UpdateLinkResponse,
 };

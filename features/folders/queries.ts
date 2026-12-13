@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import { resourceReadOptions } from "@/features/navigation/lib/resource-read";
+import { useAuthStore } from "@/stores/auth";
 import {
   type QueryClient,
   useInfiniteQuery,
@@ -7,9 +9,9 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 
-import { getFolderMembers, getFolders } from "./api";
+import { getFolderDetail, getFolderMembers, getFolders } from "./api";
 import {
-  findFolderInPages,
+  findFolderEntryInPages,
   flattenFolderPages,
   getNextFolderCursor,
   isFolderId,
@@ -21,15 +23,36 @@ const MAX_FOLDER_PAGES = 500;
 const COMMON_CURSOR_MALFORMED_CODE = "COM_400_0004";
 const FOLDER_LIST_SORT = { orderKey: "created_at", order: "desc" } as const;
 
-type FolderListParams = Pick<GetFoldersParams, "orderKey" | "order" | "query">;
-type FolderPagesParams = typeof FOLDER_LIST_SORT & { size: number };
+type FolderListParams = Pick<GetFoldersParams, "orderKey" | "order" | "query" | "isOwner">;
+type FolderPagesParams = typeof FOLDER_LIST_SORT & { size: number; query?: string };
+type TimestampedFolderPage = FolderScrollResponse & { fetchedAt: number };
 
 const folderQueryKeys = {
   all: ["folders"] as const,
   list: (params: FolderListParams) => ["folders", "list", params] as const,
   infinite: (params: FolderPagesParams) => ["folders", "infinite", params] as const,
   members: (id: number) => ["folders", "members", id] as const,
+  detail: (id: number | null) => ["folders", "detail", id] as const,
 };
+
+function useFolderDetailQuery(id: number | null, enabled = true) {
+  const authToken = useAuthStore((state) => state.accessToken);
+  return useQuery({
+    enabled: enabled && id != null && Boolean(authToken),
+    queryFn: async ({ signal }) => {
+      if (id == null || !authToken) throw new Error("Authenticated folder ID is required");
+      const response = await getFolderDetail(id, resourceReadOptions(authToken, signal));
+      if (!response.success || !response.data || !("isShared" in response.data)) {
+        throw new Error("Authenticated folder detail is unavailable");
+      }
+      return response.data;
+    },
+    queryKey: folderQueryKeys.detail(id),
+    refetchOnMount: "always",
+    retry: false,
+    staleTime: 0,
+  });
+}
 
 async function fetchAllFolders(params: FolderListParams): Promise<FolderScrollResponse> {
   const pages: FolderScrollResponse[] = [];
@@ -54,6 +77,7 @@ function useFoldersQuery(params: GetFoldersParams = {}, options?: { enabled?: bo
     orderKey: params.orderKey ?? FOLDER_LIST_SORT.orderKey,
     order: params.order ?? FOLDER_LIST_SORT.order,
     query: params.query,
+    ...(params.isOwner !== undefined && { isOwner: params.isOwner }),
   };
 
   return useQuery({
@@ -71,11 +95,12 @@ function isCursorMalformedError(error: unknown) {
   return code === COMMON_CURSOR_MALFORMED_CODE;
 }
 
-function useRestartingFolderPagesQuery(options?: { enabled?: boolean }) {
+function useRestartingFolderPagesQuery(options?: { enabled?: boolean; query?: string }) {
   const queryClient = useQueryClient();
+  const query = options?.query?.trim() || undefined;
   const pagesQuery = useInfiniteQuery({
     enabled: options?.enabled ?? true,
-    getNextPageParam: (lastPage: FolderScrollResponse, _allPages, lastPageParam) => {
+    getNextPageParam: (lastPage: TimestampedFolderPage, _allPages, lastPageParam) => {
       const nextCursor = getNextFolderCursor(lastPage);
       return nextCursor === lastPageParam ? undefined : nextCursor;
     },
@@ -83,12 +108,17 @@ function useRestartingFolderPagesQuery(options?: { enabled?: boolean }) {
     queryFn: async ({ pageParam }) => {
       const response = await getFolders({
         ...FOLDER_LIST_SORT,
+        query,
         cursor: pageParam,
         size: FOLDER_PAGE_SIZE,
       });
-      return response.data;
+      return { ...response.data, fetchedAt: Date.now() };
     },
-    queryKey: folderQueryKeys.infinite({ ...FOLDER_LIST_SORT, size: FOLDER_PAGE_SIZE }),
+    queryKey: folderQueryKeys.infinite({
+      ...FOLDER_LIST_SORT,
+      size: FOLDER_PAGE_SIZE,
+      ...(query ? { query } : {}),
+    }),
   });
   const { refetch, dataUpdatedAt } = pagesQuery;
   const isCursorMalformed =
@@ -109,7 +139,7 @@ function useRestartingFolderPagesQuery(options?: { enabled?: boolean }) {
   return { pagesQuery, isRestartPending };
 }
 
-function useFolderPagesQuery(options?: { enabled?: boolean }) {
+function useFolderPagesQuery(options?: { enabled?: boolean; query?: string }) {
   const { pagesQuery, isRestartPending } = useRestartingFolderPagesQuery(options);
   return isRestartPending
     ? { ...pagesQuery, isError: false, isFetchNextPageError: false }
@@ -122,7 +152,8 @@ function useFolderQuery(id: number, options?: { enabled?: boolean }) {
   const { pagesQuery, isRestartPending } = useRestartingFolderPagesQuery({ enabled });
   const { fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError, refetch } =
     pagesQuery;
-  const folder = enabled ? findFolderInPages(pagesQuery.data?.pages, id) : undefined;
+  const entry = enabled ? findFolderEntryInPages(pagesQuery.data?.pages, id) : undefined;
+  const folder = entry?.folder;
   const loadedPageCount = pagesQuery.data?.pages.length ?? 0;
   const hasPages = loadedPageCount > 0;
   const isError =
@@ -158,7 +189,14 @@ function useFolderQuery(id: number, options?: { enabled?: boolean }) {
     (!isValidId || (hasPages && !hasNextPage && !isFetchingNextPage));
   const isLoading = enabled && !folder && !isError && !isNotFound;
 
-  return { folder, isError, isLoading, isNotFound, retry };
+  return {
+    folder,
+    dataUpdatedAt: entry?.page.fetchedAt ?? 0,
+    isError,
+    isLoading,
+    isNotFound,
+    retry,
+  };
 }
 
 type FolderMembersQueryOptions = {
@@ -194,6 +232,7 @@ export {
   folderQueryKeys,
   useFolderMembersQuery,
   useFolderPagesQuery,
+  useFolderDetailQuery,
   useFolderQuery,
   useFoldersQuery,
 };

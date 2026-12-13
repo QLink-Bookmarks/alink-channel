@@ -153,6 +153,19 @@ describe("useListScrollMemory", () => {
     expect(useListMemoryStore.getState().positions[KEY]).toBe(320);
   });
 
+  it("resets the saved and measured offset before a shorter condition is laid out", () => {
+    const { result, scrollTo } = renderScrollMemory();
+    measure(result, 10000);
+    act(() => {
+      result.current.scrollViewProps.onScroll(scrollEvent(9000));
+      result.current.resetToTop();
+      result.current.scrollViewProps.onContentSizeChange(390, 1500);
+    });
+    expect(useListMemoryStore.getState().positions[KEY]).toBe(0);
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 0, animated: false });
+  });
+
   it("goes to the bottom when the saved position is deeper than the list", () => {
     useListMemoryStore.getState().savePosition(KEY, 2500);
     const { result, scrollTo } = renderScrollMemory();

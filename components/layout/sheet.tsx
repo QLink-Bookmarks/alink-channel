@@ -5,10 +5,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
+import { useRegisterToastFooterInset } from "@/lib/hooks/use-toast-bottom-offset";
 import { type AccentName, type ThemeMode, getThemeTokens } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { useDisplaySettings } from "@/stores/display-settings";
 import { useSheetTracker } from "@/stores/sheet-tracker";
+import { notifyToastBottomControlPress } from "@/stores/toast-bottom-controls";
 import {
   ANIMATION_STATUS,
   BottomSheetBackdrop,
@@ -232,12 +234,26 @@ function SheetFooter({ children }: { children: React.ReactNode }) {
 }
 
 function SheetFooterContent({
+  animatedFooterPosition,
   store,
   onHeightChange,
 }: {
+  animatedFooterPosition: BottomSheetFooterProps["animatedFooterPosition"];
   store: SheetFooterStore;
   onHeightChange: (height: number) => void;
 }) {
+  const { animatedLayoutState, animatedPosition } = useBottomSheetInternal();
+  const inset = useDerivedValue(() => {
+    const { containerHeight, handleHeight, footerHeight } = animatedLayoutState.get();
+    if (containerHeight <= 0 || handleHeight < 0 || footerHeight <= 0) return 0;
+
+    // The footer sits inside the translated sheet body, below the handle.
+    const footerTop =
+      animatedPosition.get() + handleHeight + Math.max(0, animatedFooterPosition.get());
+    return Math.max(0, containerHeight - footerTop);
+  });
+  useRegisterToastFooterInset(inset);
+
   const snapshot = React.useSyncExternalStore(
     store.subscribe,
     store.getSnapshot,
@@ -247,7 +263,9 @@ function SheetFooterContent({
     <View
       className="border-t border-border-soft bg-background px-4 pt-3"
       style={{ paddingBottom: snapshot.bottomInset }}
+      testID="sheet-footer"
       onLayout={(event) => onHeightChange(event.nativeEvent.layout.height)}
+      onTouchStart={notifyToastBottomControlPress}
     >
       {snapshot.propNode ?? snapshot.slotNode}
     </View>
@@ -321,6 +339,9 @@ type SheetProps = {
   accent?: AccentName;
   mode?: ThemeMode;
   backgroundStyle?: StyleProp<ViewStyle>;
+  keyboardShouldPersistTaps?: React.ComponentProps<
+    typeof BottomSheetScrollView
+  >["keyboardShouldPersistTaps"];
   children?: React.ReactNode;
   /** 시트 아래에 고정되는 영역. 키보드가 올라오면 키보드 바로 위에 붙는다. */
   footer?: React.ReactNode;
@@ -363,6 +384,7 @@ function Sheet({
   accent,
   mode,
   backgroundStyle,
+  keyboardShouldPersistTaps,
   children,
   footer,
   onOpenChange,
@@ -673,6 +695,7 @@ function Sheet({
     (props: BottomSheetFooterProps) => (
       <BottomSheetFooter {...props}>
         <SheetFooterContent
+          animatedFooterPosition={props.animatedFooterPosition}
           store={footerStore}
           onHeightChange={setFooterHeight}
         />
@@ -719,6 +742,7 @@ function Sheet({
               <BottomSheetScrollView
                 ref={scrollViewRef}
                 className="scrollbar-none"
+                keyboardShouldPersistTaps={keyboardShouldPersistTaps}
                 showsVerticalScrollIndicator={false}
               >
                 {content}

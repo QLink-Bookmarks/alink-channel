@@ -1,4 +1,6 @@
 import * as React from "react";
+import type { View } from "react-native";
+import type { GestureType } from "react-native-gesture-handler";
 import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -7,7 +9,6 @@ import type { Folder } from "@/features/folders/types";
 import { getThumbnailCandidatesFromMeta } from "@/features/links/lib/link-preview/parse-link-preview-html";
 
 import { ArchivedSuccess } from "./archived-success";
-import { ShareAiStep } from "./share-ai-step";
 import {
   createSharedLink,
   fetchFolders,
@@ -40,6 +41,7 @@ import {
   UNCATEGORIZED_CHOICE,
   toModelOptions,
 } from "./share-options";
+import { ShareProviderPopover } from "./share-provider-popover";
 import { ShareSheetFrame } from "./share-sheet-frame";
 import { DEFAULT_SHEET_HEIGHT, getFolderStepHeight } from "./share-sheet-height";
 import { ShareStepLayer, type ShareStepPosition } from "./share-step-layer";
@@ -55,7 +57,7 @@ type ShareSheetProps = {
 
 type Phase = "loading" | "unauthenticated" | "invalid" | "ready";
 
-type MeasuredStep = "main" | "ai" | "notice";
+type MeasuredStep = "main" | "notice";
 
 type MeasuredHeights = Partial<Record<MeasuredStep, number>>;
 
@@ -119,9 +121,13 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
   const [model, setModel] = React.useState<ShareModelOption | null>(null);
   const [generateTodo, setGenerateTodo] = React.useState(false);
   const [step, setStep] = React.useState<ShareStep>("main");
+  const [isProviderOpen, setIsProviderOpen] = React.useState(false);
+  const providerTriggerRef = React.useRef<View>(null);
   const [submitting, setSubmitting] = React.useState<ShareSubmitKind | null>(null);
   const [hasSucceeded, setHasSucceeded] = React.useState(false);
   const [toastKey, setToastKey] = React.useState<number | null>(null);
+  const nextToastKeyRef = React.useRef(0);
+  const sheetPanRef = React.useRef<GestureType>(undefined);
   const submitLockRef = React.useRef(false);
   const [availableHeight, setAvailableHeight] = React.useState(DEFAULT_SHEET_HEIGHT);
   const [measuredHeights, setMeasuredHeights] = React.useState<MeasuredHeights>({});
@@ -158,9 +164,12 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
   const submit = React.useCallback(
     async (kind: ShareSubmitKind) => {
       if (submitLockRef.current || phase !== "ready") return;
+      if (isProviderOpen) {
+        setIsProviderOpen(false);
+        return;
+      }
       if (kind === "ai" && !model) return;
       submitLockRef.current = true;
-      setToastKey(null);
       setSubmitting(kind);
       try {
         const thumbnailUrl = await storeSharedThumbnail(sharedUrl, await getThumbnailCandidates());
@@ -180,14 +189,24 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
           });
         }
         setSubmitting(null);
+        setToastKey(null);
         setHasSucceeded(true);
       } catch {
         submitLockRef.current = false;
         setSubmitting(null);
-        setToastKey((key) => (key ?? 0) + 1);
+        setToastKey(++nextToastKeyRef.current);
       }
     },
-    [folder.id, generateTodo, getThumbnailCandidates, model, phase, sharedUrl, title],
+    [
+      folder.id,
+      generateTodo,
+      getThumbnailCandidates,
+      isProviderOpen,
+      model,
+      phase,
+      sharedUrl,
+      title,
+    ],
   );
 
   const handleSave = React.useCallback(() => void submit("save"), [submit]);
@@ -196,12 +215,38 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
   const isInputLocked = submitting !== null || hasSucceeded;
 
   const handleOpenFolder = React.useCallback(() => {
+    if (isProviderOpen) {
+      setIsProviderOpen(false);
+      return;
+    }
     if (!isInputLocked) setStep("folder");
-  }, [isInputLocked]);
+  }, [isInputLocked, isProviderOpen]);
 
-  const handleOpenAi = React.useCallback(() => {
-    if (!isInputLocked) setStep("ai");
-  }, [isInputLocked]);
+  const handleOpenProviders = React.useCallback(() => {
+    if (isProviderOpen) {
+      setIsProviderOpen(false);
+      return;
+    }
+    if (!isInputLocked && phase === "ready" && models.length > 0) setIsProviderOpen(true);
+  }, [isInputLocked, isProviderOpen, models.length, phase]);
+
+  const handleCloseProviders = React.useCallback(() => setIsProviderOpen(false), []);
+
+  const handleProviderSelect = React.useCallback((option: ShareModelOption) => {
+    setModel(option);
+    setIsProviderOpen(false);
+  }, []);
+
+  const handleGenerateTodoChange = React.useCallback(
+    (value: boolean) => {
+      if (isProviderOpen) {
+        setIsProviderOpen(false);
+        return;
+      }
+      if (!isInputLocked) setGenerateTodo(value);
+    },
+    [isInputLocked, isProviderOpen],
+  );
 
   const handleBack = React.useCallback(() => setStep("main"), []);
 
@@ -210,7 +255,9 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
     setStep("main");
   }, []);
 
-  const handleToastHide = React.useCallback(() => setToastKey(null), []);
+  const handleToastHide = React.useCallback((key: number) => {
+    setToastKey((current) => (current === key ? null : current));
+  }, []);
 
   const handleFinished = React.useCallback(() => close(), []);
 
@@ -225,10 +272,6 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
     (height: number) => setMeasuredHeight("main", height),
     [setMeasuredHeight],
   );
-  const handleAiHeight = React.useCallback(
-    (height: number) => setMeasuredHeight("ai", height),
-    [setMeasuredHeight],
-  );
   const handleNoticeHeight = React.useCallback(
     (height: number) => setMeasuredHeight("notice", height),
     [setMeasuredHeight],
@@ -238,9 +281,9 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
     // Deep-link straight to /login. An empty path crashes the extension's URL
     // builder ("".split("?") is empty, so pathComponents[0] is out of range),
     // which is why "로그인 하러가기" opened nothing. /login is a real route now.
-    openHostApp("login");
+    openHostApp(`login?sharedUrl=${encodeURIComponent(sharedUrl)}`);
     close();
-  }, []);
+  }, [sharedUrl]);
 
   const hasBottomInset = insets.bottom > 0;
   const paddingBottom = hasBottomInset ? insets.bottom + 8 : 16;
@@ -304,9 +347,11 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
       isCompleting={hasSucceeded}
       isDismissEnabled={!isInputLocked}
       isReducedMotion={isReducedMotion}
-      isSwipeEnabled={step === "main" && !isInputLocked}
+      isSwipeEnabled={step === "main" && !isInputLocked && !isProviderOpen}
       overlay={hasSucceeded ? <ArchivedSuccess onFinished={handleFinished} /> : null}
+      panRef={sheetPanRef}
       onAvailableHeightChange={setAvailableHeight}
+      onBackdropPress={isProviderOpen ? handleCloseProviders : undefined}
       onDismiss={handleDismiss}
     >
       <ShareStepLayer
@@ -318,17 +363,30 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
         onHeightChange={handleMainHeight}
       >
         <ShareMainStep
+          failureToast={
+            toastKey === null ? null : (
+              <ShareFailureToast
+                message={SAVE_FAILURE_MESSAGE}
+                sheetPanRef={sheetPanRef}
+                showKey={toastKey}
+                onHide={handleToastHide}
+              />
+            )
+          }
           folder={folder}
           generateTodo={generateTodo}
           header={header}
           isLoading={phase === "loading"}
           isLocked={hasSucceeded}
+          isProviderOpen={isProviderOpen}
           model={model}
           models={models}
+          providerTriggerRef={providerTriggerRef}
           submitting={submitting}
           onAiSave={handleAiSave}
-          onOpenAi={handleOpenAi}
+          onGenerateTodoChange={handleGenerateTodoChange}
           onOpenFolder={handleOpenFolder}
+          onOpenProviders={handleOpenProviders}
           onSave={handleSave}
         />
       </ShareStepLayer>
@@ -347,33 +405,14 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
           onSelect={handleFolderSelect}
         />
       </ShareStepLayer>
-      {models.length > 0 ? (
-        <ShareStepLayer
-          isReducedMotion={isReducedMotion}
-          maxHeight={availableHeight}
-          paddingBottom={paddingBottom}
-          position={getStepPosition("ai", step)}
-          testID="share-step-ai"
-          onHeightChange={handleAiHeight}
-        >
-          <ShareAiStep
-            generateTodo={generateTodo}
-            models={models}
-            selectedKey={model?.key ?? null}
-            onBack={handleBack}
-            onGenerateTodoChange={setGenerateTodo}
-            onSelectModel={setModel}
-          />
-        </ShareStepLayer>
-      ) : null}
-      {toastKey !== null ? (
-        <ShareFailureToast
-          key={toastKey}
-          message={SAVE_FAILURE_MESSAGE}
-          showKey={toastKey}
-          onHide={handleToastHide}
-        />
-      ) : null}
+      <ShareProviderPopover
+        isOpen={isProviderOpen}
+        models={models}
+        selectedKey={model?.key ?? null}
+        triggerRef={providerTriggerRef}
+        onClose={handleCloseProviders}
+        onSelect={handleProviderSelect}
+      />
     </ShareSheetFrame>
   );
 }

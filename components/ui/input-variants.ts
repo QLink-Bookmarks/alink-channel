@@ -8,7 +8,7 @@ const inputVariants = cva(
         default: "rounded-md bg-card dark:bg-card",
         search: "rounded-full bg-card",
         pill: "rounded-full bg-surface-elevated",
-        inline: "rounded-none border-0 bg-transparent shadow-none",
+        inline: "rounded-none border-0 bg-transparent shadow-none dark:bg-transparent",
       },
       size: {
         sm: "h-9 px-3 py-1 text-sm",

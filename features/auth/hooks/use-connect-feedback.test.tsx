@@ -49,14 +49,14 @@ describe("useConnectFeedback", () => {
   it.each<[ConnectOutcome, ReturnType<typeof shownToasts>[number]]>([
     [
       { kind: "error", provider: "KAKAO", reason: "already-connected" },
-      { title: "이미 연결된 계정이에요.", description: undefined, variant: "warning" },
+      { title: "이미 연결된 계정이에요.", description: undefined, variant: "error" },
     ],
     [
       { kind: "error", provider: "KAKAO", reason: "linked-to-other-user" },
       {
         title: "이미 다른 사용자에 연결된 계정이에요.",
         description: undefined,
-        variant: "warning",
+        variant: "error",
       },
     ],
     [

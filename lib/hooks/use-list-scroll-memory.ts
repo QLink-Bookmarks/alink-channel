@@ -191,6 +191,14 @@ function useListScrollMemory({
     restorerRef.current?.restorer.cancel();
   }, []);
 
+  const resetToTop = React.useCallback(() => {
+    clearSettleTimer();
+    restorerRef.current?.restorer.cancel();
+    measureRef.current.offsetY = 0;
+    useListMemoryStore.getState().savePosition(memoryKey, 0);
+    scrollViewRef.current?.scrollTo({ y: 0, animated: false });
+  }, [clearSettleTimer, memoryKey]);
+
   const handleLayout = React.useCallback(
     (event: LayoutChangeEvent) => {
       measureRef.current.viewportHeight = event.nativeEvent.layout.height;
@@ -219,7 +227,7 @@ function useListScrollMemory({
     [handleContentSizeChange, handleLayout, handleScroll, handleScrollBeginDrag],
   );
 
-  return { scrollViewRef, scrollViewProps };
+  return { scrollViewRef, scrollViewProps, resetToTop };
 }
 
 export { useListMemoryKey, useListScrollMemory, useRememberedState, useViewportListVariant };

@@ -12,8 +12,8 @@ const WEB_APP_ORIGIN: Record<AppVariant, string> = {
   production: "https://archivelink.app",
 };
 
-function getWebAppOrigin(): string {
-  return WEB_APP_ORIGIN[getAppVariant() as AppVariant] ?? WEB_APP_ORIGIN.production;
+function getWebAppOrigin(appVariant: string = getAppVariant()): string {
+  return WEB_APP_ORIGIN[appVariant as AppVariant] ?? WEB_APP_ORIGIN.production;
 }
 
 // Developer login is bundled but only surfaced outside production builds.

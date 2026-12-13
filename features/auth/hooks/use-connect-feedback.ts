@@ -8,7 +8,7 @@ import type { ConnectOutcome } from "../lib/connect-with-token";
 
 // Shared post-connect side effects: surface a toast at once, then refresh the
 // connected-provider list in the background. Used by the connect sheet/dialog
-// and the web redirect dispatcher.
+// and the settings route after a web redirect.
 function useConnectFeedback() {
   const queryClient = useQueryClient();
   const showToast = useToastStore((state) => state.showToast);
@@ -21,8 +21,6 @@ function useConnectFeedback() {
           title: "계정을 연결했어요.",
           variant: "success",
           sourceKey: "auth-connect",
-          dismissible: true,
-          durationMs: 3000,
         });
         return;
       }
@@ -38,10 +36,8 @@ function useConnectFeedback() {
       showToast({
         title,
         description: isKnown ? undefined : "잠시 후 다시 시도해주세요.",
-        variant: isKnown ? "warning" : "error",
+        variant: "error",
         sourceKey: "auth-connect",
-        dismissible: true,
-        durationMs: 3000,
       });
     },
     [queryClient, showToast],

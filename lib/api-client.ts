@@ -126,7 +126,7 @@ apiClient.interceptors.response.use(
       throw error;
     }
     const retryable = error.config as ApiRequestConfig & { __retriedAuth?: boolean };
-    if (retryable.__retriedAuth) {
+    if (retryable.__retriedAuth || retryable.authToken === null) {
       throw error;
     }
     if (!isAuth401(error)) {
@@ -138,9 +138,8 @@ apiClient.interceptors.response.use(
       useToastStore.getState().showToast({
         title: "다시 로그인해주세요",
         description: "인증 정보가 만료됐어요.",
-        variant: "warning",
+        variant: "info",
         sourceKey: "auth-refresh-failed",
-        dismissible: true,
       });
       throw error;
     }

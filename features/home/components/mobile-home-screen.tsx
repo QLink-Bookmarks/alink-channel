@@ -159,7 +159,7 @@ function MobileHomeScreen() {
       ) : (
         <View className="gap-4 px-4 pb-24 pt-2">
           <TopbarSearchField
-            className="min-h-12"
+            className="h-11"
             inputRef={searchInputRef}
             leftSlot={
               <Icon

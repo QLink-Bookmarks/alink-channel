@@ -9,8 +9,6 @@ import type {
   GetTodoCountsResponse,
   GetTodosParams,
   GetTodosResponse,
-  UpdateTodoRequest,
-  UpdateTodoResponse,
 } from "./types";
 
 async function getTodos(params: GetTodosParams = {}) {
@@ -25,10 +23,6 @@ async function createTodo(payload: CreateTodoRequest) {
   return api.post<CreateTodoResponse, CreateTodoRequest>("/api/todos", payload);
 }
 
-async function updateTodo(todoId: number | string, payload: UpdateTodoRequest) {
-  return api.put<UpdateTodoResponse, UpdateTodoRequest>(`/api/todos/${todoId}`, payload);
-}
-
 async function deleteTodo(todoId: number | string) {
   return api.delete<DeleteTodoResponse>(`/api/todos/${todoId}`);
 }
@@ -40,4 +34,4 @@ async function toggleTodoCompleted(todoId: number | string, payload: CompleteTod
   );
 }
 
-export { createTodo, deleteTodo, getTodoCounts, getTodos, toggleTodoCompleted, updateTodo };
+export { createTodo, deleteTodo, getTodoCounts, getTodos, toggleTodoCompleted };

@@ -18,7 +18,7 @@ import {
 } from "./support/bookmark-fixtures";
 import { waitForSettledColors } from "./support/color";
 import { isWideProject } from "./support/helpers";
-import { settingsHandler } from "./support/mock-api";
+import { makeFolders, settingsHandler } from "./support/mock-api";
 
 // #22 unit 4: the proposal window (summary, folder list, links, removing, renaming, closing).
 
@@ -81,7 +81,6 @@ test.describe("proposal contents", () => {
       "aws",
       "읽을거리",
       "취업",
-      "팀 위키",
       "새 폴더 자바",
       "새 폴더 취업 2",
       "새 폴더 여행",
@@ -92,6 +91,7 @@ test.describe("proposal contents", () => {
     await expect(folderRow(scope, "aws")).toContainText("+2");
     await expect(folderRow(scope, "읽을거리")).not.toContainText("+");
     await expect(folderRow(scope, "새 폴더 자바")).toContainText("+3");
+    await expect(folderRow(scope, "팀 위키")).toHaveCount(0);
   });
 
   test("every new folder and link is listed without being cut to 외 N개", async ({ page }) => {
@@ -146,6 +146,34 @@ test.describe("proposal contents", () => {
     await backToFolders(page);
     await openFolder(scope, /^취업, 공유 중인 폴더라/);
     await expect(scope.getByText("이 폴더에는 넣지 않아요")).toBeVisible();
+  });
+
+  test("uses all pages of owned folders and permits the names of folders owned by someone else", async ({
+    page,
+  }) => {
+    const personal = makeFolders(23);
+    const foreign = { ...personal[0], id: 80, ownerId: 2, name: "팀 위키", isShared: true };
+    const { api } = await setupImportFlow(page, { folders: [foreign, ...personal] });
+    const scope = await openProposal(
+      page,
+      htmlFile(
+        "shared-name.html",
+        makeBookmarkExport({ folders: [{ name: foreign.name, count: 1 }] }),
+      ),
+    );
+
+    await expect(folderRow(scope, personal[22].name)).toBeAttached();
+    await expect(folderRow(scope, /^팀 위키, 공유 중인 폴더라/)).toHaveCount(0);
+    await openFolder(scope, "새 폴더 팀 위키");
+    await expect(scope.getByText(/공유 중인 내 폴더.*이름이 같아서/)).toHaveCount(0);
+    const folderReads = api.requests.filter(
+      ({ method, path, search }) =>
+        method === "GET" &&
+        path === "/api/folders" &&
+        new URLSearchParams(search).get("isOwner") === "true",
+    );
+    expect(folderReads).toHaveLength(2);
+    expect(new URLSearchParams(folderReads[1].search).get("cursor")).toBe("20");
   });
 
   test("links already saved are not + links, and 건너뛸 링크 lists them with the reason", async ({

@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 
 import { getTodoCounts, getTodos } from "./api";
 import type { GetTodosParams } from "./types";
@@ -35,4 +35,15 @@ function useTodoCountsQuery() {
   });
 }
 
-export { todoQueryKeys, useTodoCountsQuery, useTodosQuery };
+function useTodoPagesQuery(params: GetTodosParams = {}) {
+  const resolvedParams = { size: 50, ...params, query: params.query?.trim() || undefined };
+  return useInfiniteQuery({
+    queryKey: [...todoQueryKeys.list(resolvedParams), "pages"],
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam }) =>
+      (await getTodos({ ...resolvedParams, cursor: pageParam })).data,
+    getNextPageParam: (page) => (page.hasNext && page.nextCursor ? page.nextCursor : undefined),
+  });
+}
+
+export { todoQueryKeys, useTodoCountsQuery, useTodoPagesQuery, useTodosQuery };

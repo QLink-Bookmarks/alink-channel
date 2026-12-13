@@ -100,8 +100,6 @@ function FeedbackEditor({
           title: "이미지 업로드에 실패했어요",
           variant: "error",
           sourceKey: "feedback-image-upload",
-          dismissible: true,
-          durationMs: 3000,
         });
       }
     },
@@ -181,8 +179,6 @@ function FeedbackEditor({
         description: "빠른 시일 내로 검토하겠습니다.",
         variant: "success",
         sourceKey: "feedback-send",
-        dismissible: true,
-        durationMs: 4000,
       });
     } catch (error) {
       reportError(error, { area: "feedback:create" });
@@ -192,8 +188,6 @@ function FeedbackEditor({
         description: getApiErrorMessage(error) ?? "잠시 후 다시 시도해주세요.",
         variant: "error",
         sourceKey: "feedback-send",
-        dismissible: true,
-        durationMs: 4000,
       });
     }
   }, [contents, images, mutation, onOpenChange, showToast, title]);

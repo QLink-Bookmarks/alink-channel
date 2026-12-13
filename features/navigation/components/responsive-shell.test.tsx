@@ -5,6 +5,8 @@ import { act, fireEvent, render, screen } from "@testing-library/react-native";
 
 import { ResponsiveShell } from "./responsive-shell";
 
+jest.mock("@/components/layout/list-search-field", () => ({ ListSearchField: () => null }));
+
 const mockRoute = {
   pathname: "/notifications",
   params: {} as Record<string, string>,
@@ -143,6 +145,7 @@ jest.mock("@/features/links/components/detail-panel/detail-panel", () => ({
   DetailPanel: () => null,
 }));
 jest.mock("@/features/links/queries", () => ({ useLinkDetailQuery: () => ({ data: undefined }) }));
+jest.mock("../hooks/use-document-title", () => ({ useDocumentTitle: jest.fn() }));
 jest.mock("@/features/notifications/components/notification-bell-button", () => ({
   NotificationBellButton: () => null,
 }));

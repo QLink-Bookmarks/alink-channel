@@ -71,7 +71,6 @@ function useFolderRemovalSuccess({
 
       if (toast) {
         showToast({
-          durationMs: 3000,
           sourceKey: "folder-removal",
           title: toast,
           variant: "success",
