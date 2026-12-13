@@ -24,12 +24,11 @@ export default function Root({ children }: { children: React.ReactNode }) {
   // instead of serving the previously-cached bytes at the same URL.
   const webHost = process.env.EXPO_PUBLIC_WEB_APP_HOST;
   const appVariant = process.env.APP_VARIANT ?? "production";
-  const legacyOrigin = `https://${webHost || "dev.archivelink.app"}`;
-  const siteOrigin =
-    webHost || appVariant === "development" ? legacyOrigin : getWebAppOrigin(appVariant);
-  const imagePath = "/og-image-v2.png";
+  const siteOrigin = webHost
+    ? `https://${webHost}`
+    : getWebAppOrigin(appVariant === "development" ? "preview" : appVariant);
   const siteUrl = `${siteOrigin}/`;
-  const ogImage = `${siteOrigin}${imagePath}`;
+  const ogImage = `${siteOrigin}/og-image-v2.png`;
   return (
     <html lang="ko">
       <head>
@@ -91,7 +90,7 @@ export default function Root({ children }: { children: React.ReactNode }) {
         />
         <meta
           name="twitter:image"
-          content={`${legacyOrigin}${imagePath}`}
+          content={ogImage}
         />
         <script
           src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.9/kakao.min.js"
