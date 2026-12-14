@@ -25,7 +25,7 @@ jobs:
             feat/?*|refactor/?*|fix/?*) echo "ok: $HEAD_REF" ;;
             dependabot/?*) echo "ok: $HEAD_REF" ;;
             *)
-              echo "::error::Branch '$HEAD_REF' must start with feat/, refactor/, fix/ or dependabot/. Stacked PRs get CI checks only when their base starts with feat/, refactor/ or fix/."
+              echo "::error::Branch '$HEAD_REF' must start with feat/, refactor/, fix/ or dependabot/. CI runs only on PRs whose base is main or matches feat/**, refactor/** or fix/**, so a stacked PR on any other branch name gets no checks."
               exit 1
               ;;
           esac
