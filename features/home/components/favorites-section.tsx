@@ -103,7 +103,7 @@ function FavoritesSection({ links, isWide, isLoading, isError, onMore }: Favorit
           <Text className="text-sm text-muted-foreground">즐겨찾기가 아직 없어요.</Text>
           <View className="flex-row items-center gap-0.5">
             <View
-              accessibilityRole="image"
+              accessibilityRole={process.env.EXPO_OS === "web" ? "image" : "text"}
               accessibilityLabel="별"
               accessible
               className="items-center"

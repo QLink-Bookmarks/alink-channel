@@ -37,6 +37,7 @@ function useHomeLinksQuery(params: GetLinksParams, enabled: boolean, isWide: boo
     refetchOnReconnect: false,
     refetchOnWindowFocus: false,
     retry: false,
+    ...(params === FAVORITE_LINKS ? { staleTime: 0 } : {}),
   });
 }
 

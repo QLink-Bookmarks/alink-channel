@@ -313,6 +313,30 @@ test("distinguishes no favorites from an empty account", async ({ page }) => {
   await expect(favorites(page)).toHaveCount(0);
 });
 
+test("reloads favorites after the summary changes from zero to a positive count", async ({
+  page,
+}) => {
+  const state = await mockApi(page, { links: [favorite] });
+  await page.goto("/home");
+  await expect(tiles(page)).toHaveCount(1);
+
+  const refresh = async () => {
+    if (isWideProject()) await sidebarHome(page).click();
+    else await pullToRefresh(page);
+  };
+  state.links = [{ ...favorite, isFavorite: false }];
+  const emptied = page.waitForResponse(
+    (response) => new URL(response.url()).searchParams.get("size") === "8",
+  );
+  await refresh();
+  await emptied;
+  await expect(favorites(page).getByText("즐겨찾기가 아직 없어요.")).toBeVisible();
+
+  state.links = [favorite];
+  await refresh();
+  await expect(tiles(page).first()).toContainText(favorite.title);
+});
+
 test("refreshes a failed section and keeps the last content visible until the next result", async ({
   page,
 }) => {
