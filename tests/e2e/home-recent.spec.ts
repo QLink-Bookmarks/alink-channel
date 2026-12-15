@@ -129,7 +129,9 @@ test("a swipe advances one card, and a pull refreshes and fills the preview afte
   await expect(card(page)).toContainText(links[1].title);
   await expect(card(page)).toBeInViewport();
   expect((await card(page).boundingBox())!.width).toBeCloseTo(box.width, 0);
+  const refreshed = page.waitForResponse((response) => isRecentRequest(new URL(response.url())));
   await swipe(page, { x: 180, y: 185 }, { x: 180, y: 460 });
+  await refreshed;
   await expect(card(page)).toContainText(links[0].title);
   state.links = links.slice(1);
   await swipe(page, { x: 180, y: 185 }, { x: 180, y: 460 });
