@@ -2,6 +2,7 @@ import * as React from "react";
 import { RefreshControl } from "react-native";
 
 import { getLinks } from "@/features/links/api";
+import type { LinkListItem } from "@/features/links/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
@@ -10,11 +11,36 @@ import { HomeScreen } from "./home-screen";
 
 jest.mock("../api", () => ({ getHomeSummary: jest.fn() }));
 jest.mock("@/features/links/api", () => ({ getLinks: jest.fn() }));
-jest.mock("expo-router", () => ({ useFocusEffect: jest.fn() }));
+jest.mock("expo-router", () => ({
+  useRouter: () => ({ push: jest.fn() }),
+  useFocusEffect: jest.fn(),
+}));
 
 const getSummary = jest.mocked(getHomeSummary);
 const getLinkList = jest.mocked(getLinks);
 const counts = { linkCount: 1, favoriteCount: 1, dueTodoCount: 0, recentLinkCount: 1 };
+const favorite: LinkListItem = {
+  id: 1,
+  url: "https://example.com/article",
+  title: "문서",
+  isPublic: false,
+  isFavorite: true,
+  thumbnailUrl: null,
+  faviconUrl: null,
+  isVideo: false,
+  tags: [],
+  createdAt: "2026-12-16T00:00:00Z",
+  todoCounts: { open: 0, dueSoon: 0, overdue: 0, completed: 0 },
+};
+
+function linkPage(contents: LinkListItem[]) {
+  return {
+    success: true,
+    data: { contents, isEmpty: !contents.length, hasNext: false, nextCursor: null },
+    error: null,
+  };
+}
+
 function renderHome() {
   const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
   return render(
@@ -27,6 +53,7 @@ function renderHome() {
 beforeEach(() => {
   jest.resetAllMocks();
   getSummary.mockResolvedValue({ success: true, data: counts, error: null });
+  getLinkList.mockResolvedValue(linkPage([favorite]));
 });
 
 it("starts with unnamed skeletons and shows the account empty state without requesting a list", async () => {
@@ -37,15 +64,47 @@ it("starts with unnamed skeletons and shows the account empty state without requ
   });
   renderHome();
   expect(screen.getByTestId("home-skeleton", { includeHiddenElements: true })).toBeTruthy();
-  expect(screen.queryByTestId("home-content")).toBeNull();
+  expect(screen.queryByText("즐겨찾기")).toBeNull();
   expect(await screen.findByTestId("home-empty-state")).toBeTruthy();
   expect(getLinkList).not.toHaveBeenCalled();
+});
+
+it("keeps a named, empty favorites section and skips its list when the count is zero", async () => {
+  getSummary.mockResolvedValue({
+    success: true,
+    data: { ...counts, favoriteCount: 0 },
+    error: null,
+  });
+  renderHome();
+  expect(await screen.findByText("즐겨찾기가 아직 없어요.")).toBeTruthy();
+  expect(screen.getByLabelText("별")).toBeTruthy();
+  expect(getLinkList).not.toHaveBeenCalled();
+});
+
+it("uses the unfiltered empty probe and the favorites list when the summary fails", async () => {
+  getSummary.mockRejectedValue(new Error("summary failed"));
+  renderHome();
+  expect(await screen.findByRole("link", { name: "문서, example.com 바로 열기" })).toBeTruthy();
+  expect(getLinkList).toHaveBeenCalledWith({ size: 1 });
+  expect(getLinkList).toHaveBeenCalledWith({ size: 8, isFavorite: true });
+});
+
+it("retries a section error when the native refresh control is pulled", async () => {
+  getLinkList.mockRejectedValueOnce(new Error("favorites failed"));
+  renderHome();
+  expect(
+    await screen.findByText("즐겨찾기를 불러오지 못했어요. 잠시 후 다시 시도해주세요."),
+  ).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /다시 시도/ })).toBeNull();
+  fireEvent(screen.UNSAFE_getByType(RefreshControl), "refresh");
+  expect(await screen.findByRole("link", { name: "문서, example.com 바로 열기" })).toBeTruthy();
+  await waitFor(() => expect(getSummary).toHaveBeenCalledTimes(2));
 });
 
 it("uses the summary to resolve a non-empty account without calling the fallback list", async () => {
   renderHome();
   expect(await screen.findByTestId("home-content")).toBeTruthy();
-  expect(getLinkList).not.toHaveBeenCalled();
+  expect(getLinkList).not.toHaveBeenCalledWith({ size: 1 });
 });
 
 it("uses the unfiltered empty probe when the summary fails", async () => {

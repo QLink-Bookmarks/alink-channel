@@ -1,7 +1,15 @@
 import { type Page, expect, test } from "@playwright/test";
 
-import { isWideProject } from "./support/helpers";
-import { envelope, makeLink, mockApi } from "./support/mock-api";
+import { firstRowCount, isWideProject } from "./support/helpers";
+import {
+  BROKEN_IMAGE,
+  GOOD_FAVICON,
+  GOOD_IMAGE,
+  envelope,
+  makeDetail,
+  makeLink,
+  mockApi,
+} from "./support/mock-api";
 
 const summaryPath = "/api/users/me/home";
 const summary = { linkCount: 1, favoriteCount: 0, recentLinkCount: 0, dueTodoCount: 0 };
@@ -41,6 +49,7 @@ test("opens the new home on direct entry and reload and shows unnamed skeletons 
   });
   await page.goto("/home");
   await expect(page.getByTestId("home-skeleton")).toBeVisible();
+  await expect(page.getByTestId("favorites-skeleton")).toBeVisible();
   await expect(page.getByRole("heading", { name: "홈", level: 1 })).toHaveCount(1);
   await expect(page.getByRole("heading", { level: 2 })).toHaveCount(0);
   pending.release();
@@ -141,4 +150,239 @@ test("refreshes on a home navigation or pull and retains content during the requ
     await sidebarHome(page).click();
     await expect.poll(() => refreshes).toBe(3);
   }
+});
+
+const favorite = makeLink({ id: 1, title: "첫 번째 즐겨찾기", isFavorite: true });
+const errorLine = "즐겨찾기를 불러오지 못했어요. 잠시 후 다시 시도해주세요.";
+const favorites = (page: Page) => page.getByRole("region", { name: "즐겨찾기" });
+const tiles = (page: Page) => favorites(page).getByRole("link");
+
+test("lays out eight favorites with one line each for name and domain", async ({ page }) => {
+  const links = Array.from({ length: 8 }, (_, index) =>
+    makeLink({ id: index + 1, isFavorite: true, title: `즐겨찾기 ${index + 1}` }),
+  );
+  links[0].title = "폭이 좁아도 한 줄에 머무르는 제목 ".repeat(8).trim();
+  const longDomain = "extremely-long-subdomain-for-favorite-preview.example.com";
+  links[0].url = `https://www.${longDomain}/article`;
+  await mockApi(page, { links });
+  await page.goto("/home");
+  await expect(tiles(page)).toHaveCount(8);
+  const longTile = tiles(page).filter({ hasText: longDomain });
+  for (const value of [links[0].title, longDomain]) {
+    const clipped = await longTile.getByText(value, { exact: true }).evaluate((node) => ({
+      overflow: node.scrollWidth > node.clientWidth,
+      ellipsis: getComputedStyle(node).textOverflow,
+    }));
+    expect(clipped).toEqual({ overflow: true, ellipsis: "ellipsis" });
+  }
+  await expect.poll(() => firstRowCount(tiles(page))).toBe(isWideProject() ? 8 : 4);
+  await expect(favorites(page).getByRole("button")).toHaveCount(0);
+  const sectionText = await favorites(page).innerText();
+  expect(sectionText.replace(/\s+/g, "")).toBe(
+    ["즐겨찾기", ...(await tiles(page).allInnerTexts())].join("").replace(/\s+/g, ""),
+  );
+  expect(await favorites(page).evaluate((section) => getComputedStyle(section).boxShadow)).toBe(
+    "none",
+  );
+  if (isWideProject()) {
+    const title = await favorites(page).getByRole("heading").boundingBox();
+    const tile = await tiles(page).first().boundingBox();
+    expect(tile!.x).toBeGreaterThan(title!.x + title!.width);
+    for (const [width, columns] of [
+      [768, 4],
+      [769, 8],
+    ]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect.poll(() => firstRowCount(tiles(page))).toBe(columns);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    }
+  }
+  await page.reload();
+  await expect(tiles(page)).toHaveCount(8);
+});
+
+test("falls back from a broken thumbnail to a favicon, then to a domain letter", async ({
+  page,
+}) => {
+  const links = [
+    makeLink({
+      id: 2,
+      isFavorite: true,
+      url: "https://www.example.com/story",
+      title: "대표 이미지",
+      thumbnailUrl: GOOD_IMAGE,
+    }),
+    makeLink({
+      id: 3,
+      isFavorite: true,
+      title: "깨진 대표 이미지",
+      thumbnailUrl: BROKEN_IMAGE,
+      faviconUrl: GOOD_FAVICON,
+    }),
+    makeLink({
+      id: 4,
+      isFavorite: true,
+      title: "깨진 파비콘",
+      url: "https://www.notion.so/team",
+      thumbnailUrl: null,
+      faviconUrl: BROKEN_IMAGE,
+    }),
+  ];
+  await mockApi(page, { links });
+  await page
+    .context()
+    .route("https://www.example.com/story", (route) => route.fulfill({ body: "원본 링크" }));
+  await page.goto("/home");
+  const original = favorites(page).getByRole("link", {
+    name: "대표 이미지, example.com 바로 열기",
+    exact: true,
+  });
+  await expect(original.locator(`img[src="${GOOD_IMAGE}"]`)).toBeVisible();
+  await expect(
+    favorites(page)
+      .getByRole("link", { name: /^깨진 대표 이미지,/ })
+      .locator(`img[src="${GOOD_FAVICON}"]`),
+  ).toBeVisible();
+  await expect(
+    favorites(page)
+      .getByRole("link", { name: /^깨진 파비콘,/ })
+      .getByText("N", { exact: true }),
+  ).toBeVisible();
+  const previews = await favorites(page)
+    .getByTestId("favorite-preview")
+    .evaluateAll((nodes) => nodes.map((node) => [node.clientWidth, node.clientHeight]));
+  expect(previews).toEqual([previews[0], previews[0], previews[0]]);
+  const popup = page.waitForEvent("popup");
+  await original.click();
+  await expect(await popup).toHaveURL("https://www.example.com/story");
+  await expect(page).toHaveURL(/\/home$/);
+});
+
+for (const summaryFails of [false, true]) {
+  test(`more uses the favorites filter when the summary ${summaryFails ? "fails" : "succeeds"}`, async ({
+    page,
+  }) => {
+    const links = Array.from({ length: 9 }, (_, index) =>
+      makeLink({ id: index + 1, isFavorite: true, title: `즐겨찾기 ${index + 1}` }),
+    );
+    const state = await mockApi(page, {
+      links: [...links, makeLink({ id: 99, title: "일반 링크" })],
+    });
+    if (summaryFails) {
+      await page.route("**/api/users/me/home", (route) => route.fulfill({ status: 500, json: {} }));
+    }
+    await page.goto("/home");
+    await expect(tiles(page)).toHaveCount(8);
+    expect(
+      state.requests
+        .filter(({ path, search }) => path === "/api/links" && !search.includes("size=100"))
+        .map(({ search }) => new URLSearchParams(search).get("size"))
+        .sort(),
+    ).toEqual(summaryFails ? ["1", "8"] : ["8"]);
+    await favorites(page).getByRole("button", { name: "즐겨찾기 더보기" }).click();
+    await expect(page).toHaveURL(/\/links$/);
+    await expect(page.getByTestId("link-card")).toHaveCount(9);
+    await page.getByTestId("link-filter-row-button").click();
+    await expect(page.getByRole("switch", { name: "바로가기만 보기" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+  });
+}
+
+test("distinguishes no favorites from an empty account", async ({ page }) => {
+  const state = await mockApi(page, { links: [makeLink({ id: 1 })] });
+  await page.goto("/home");
+  await expect(favorites(page).getByText("즐겨찾기가 아직 없어요.")).toBeVisible();
+  await expect(favorites(page).getByRole("img", { name: "별" })).toBeVisible();
+  await expect(favorites(page).getByText("을 눌러 추가해보세요")).toBeVisible();
+  await expect(tiles(page)).toHaveCount(0);
+  await expect(favorites(page).getByRole("button")).toHaveCount(0);
+  expect(
+    state.requests.some(
+      ({ path, search }) => path === "/api/links" && search.includes("isFavorite=true"),
+    ),
+  ).toBe(false);
+  state.links = [];
+  await page.reload();
+  for (const name of ["링크 추가", "브라우저 북마크 가져오기"]) {
+    const action = page.getByRole("button", { name, exact: true });
+    await expect(action).toBeVisible();
+    if (!isWideProject()) expect((await action.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  }
+  await expect(favorites(page)).toHaveCount(0);
+});
+
+test("refreshes a failed section and keeps the last content visible until the next result", async ({
+  page,
+}) => {
+  const state = await mockApi(page, { links: [favorite] });
+  let fail = true;
+  let response = deferred();
+  let request = deferred();
+  await page.route(
+    (url) => url.pathname === "/api/links" && url.searchParams.get("size") === "8",
+    async (route) => {
+      if (fail) return route.fulfill({ status: 500, json: {} });
+      request.release();
+      await response.ready;
+      return route.fallback();
+    },
+  );
+  await page.goto("/home");
+  await expect(favorites(page).getByText(errorLine)).toBeVisible();
+  await expect(favorites(page).getByRole("button")).toHaveCount(0);
+  fail = false;
+  if (isWideProject()) {
+    await page.getByRole("button", { name: "링크", exact: true }).first().click();
+    await sidebarHome(page).click();
+  } else {
+    await pullToRefresh(page);
+  }
+  await request.ready;
+  await expect(favorites(page).getByText(errorLine)).toBeVisible();
+  await expect(page.getByTestId("home-skeleton")).toHaveCount(0);
+  response.release();
+  await expect(tiles(page)).toHaveCount(1);
+
+  state.links = [{ ...favorite, title: "새로 받은 즐겨찾기" }];
+  response = deferred();
+  request = deferred();
+  const previousRefreshes = state.requests.filter(
+    ({ path }) => path === "/api/users/me/home",
+  ).length;
+  if (isWideProject()) {
+    const other = await page.context().newPage();
+    await other.bringToFront();
+    await page.bringToFront();
+    await other.close();
+  }
+  await expect(tiles(page).first()).toContainText(favorite.title);
+  expect(state.requests.filter(({ path }) => path === "/api/users/me/home")).toHaveLength(
+    previousRefreshes,
+  );
+  if (isWideProject()) await sidebarHome(page).click();
+  else await pullToRefresh(page);
+  await request.ready;
+  await expect(tiles(page).first()).toContainText(favorite.title);
+  await expect(page.getByTestId("home-skeleton")).toHaveCount(0);
+  response.release();
+  await expect(tiles(page).first()).toContainText("새로 받은 즐겨찾기");
+});
+
+test("adding and removing a favorite in link detail is reflected on home", async ({ page }) => {
+  await mockApi(page, { links: [favorite], details: { 1: makeDetail(favorite) } });
+  const detailUrl = isWideProject() ? "/home?linkId=1" : "/links/1";
+  await page.goto(detailUrl);
+  await expect(page.getByTestId("link-detail-title")).toHaveText(favorite.title);
+  await page.getByRole("button", { name: /바로가기.*해제|즐겨찾기.*해제/ }).click();
+  if (isWideProject()) await page.getByTestId("link-detail-close").click();
+  else await page.getByText("홈", { exact: true }).last().click();
+  await expect(favorites(page).getByText("즐겨찾기가 아직 없어요.")).toBeVisible();
+
+  await page.goto(detailUrl);
+  await page.getByRole("button", { name: /^(바로가기|즐겨찾기) 추가$/ }).click();
+  if (isWideProject()) await page.getByTestId("link-detail-close").click();
+  else await page.getByText("홈", { exact: true }).last().click();
+  await expect(tiles(page).first()).toContainText(favorite.title);
 });
