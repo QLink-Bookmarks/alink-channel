@@ -185,7 +185,11 @@ test("cards use matching media frames, show actual AI summaries and open link de
   });
   await mockApi(page, {
     links: [first, second, third],
-    details: { 1: makeDetail(first, { summary }) },
+    details: {
+      1: makeDetail(first, { summary }),
+      2: makeDetail(second, { summary: null }),
+      3: makeDetail(third),
+    },
   });
   await page.goto("/home");
   const recent = section(page);
@@ -220,25 +224,38 @@ test("cards use matching media frames, show actual AI summaries and open link de
 test("the more list uses recent ordering and retries an appended page", async ({ page }) => {
   const links = recentLinks(65);
   await mockApi(page, { links: [...links].reverse().concat(importedLink()) });
-  let fail = true;
-  await page.route(isRecentRequest, (route) => {
+  let release!: () => void;
+  const firstResponse = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let failFirst = true;
+  let failNext = true;
+  await page.route(isRecentRequest, async (route) => {
     const params = new URL(route.request().url()).searchParams;
     expect([params.get("orderKey"), params.get("order")]).toEqual(["created_at", "desc"]);
-    return fail && params.has("cursor")
-      ? route.fulfill({ status: 500, json: {} })
-      : route.fallback();
+    if (params.get("size") === "3") return route.fallback();
+    if (params.has("cursor"))
+      return failNext ? route.fulfill({ status: 500, json: {} }) : route.fallback();
+    await firstResponse;
+    return failFirst ? route.fulfill({ status: 500, json: {} }) : route.fallback();
   });
   await page.goto("/home");
   await more(page).click();
   await expect(page).toHaveURL(/\/home\/recent$/);
   await expect(page.getByText(title, { exact: true }).first()).toBeVisible();
   await expect(page.getByText(intro)).toBeVisible();
+  await expect(page.getByTestId("link-card-skeleton").first()).toBeVisible();
+  release();
+  const retry = page.getByRole("button", { name: "다시 시도" });
+  await expect(retry).toBeVisible({ timeout: 12_000 });
+  failFirst = false;
+  await retry.click();
   const listed = page.getByTestId("link-card-title");
   await expect(listed.first()).toHaveText(links[0].title);
   await listed.last().scrollIntoViewIfNeeded();
   await expect(page.getByText("링크를 불러오지 못했어요")).toBeVisible();
-  fail = false;
-  await page.getByRole("button", { name: "다시 시도" }).click();
+  failNext = false;
+  await retry.click();
   await expect(listed.nth(isWideProject() ? 60 : 30)).toBeAttached();
   await listed.last().scrollIntoViewIfNeeded();
   await expect(listed).toHaveText(links.map((link) => link.title));
@@ -267,7 +284,10 @@ test("saving a link in a populated account puts it first on home and in the link
   await mockApi(page, { links: recentLinks(3) });
   await page.goto("/home");
   await expect(card(page).first()).toContainText("최근 문서 1");
-  await page.getByRole("button", { name: "새 링크", exact: true }).first().click();
+  await page
+    .getByRole("button", { name: /새 링크/ })
+    .first()
+    .click();
   await page.getByRole("textbox", { name: "URL", exact: true }).fill("https://example.com/latest");
   await page.getByRole("textbox", { name: "제목", exact: true }).fill("새로 저장한 문서");
   await page.getByRole("button", { name: "저장", exact: true }).click();
