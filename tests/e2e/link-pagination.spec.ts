@@ -51,28 +51,12 @@ async function finishList(page: Page, total: number, pageSize = defaultPageSize(
   await expect(cards(page)).toHaveCount(total);
 }
 
-test("wide home keeps six recent cards and nine shortcuts and opens all links", async ({
-  page,
-}) => {
-  test.skip(!isWideProject());
-  const requests = await mockLinkPagination(page);
-  await page.goto("/home");
-  await expect(cards(page)).toHaveCount(6);
-  const shortcuts = page.getByText("바로가기 추가", { exact: true }).locator("..").locator("..");
-  await expect(shortcuts.getByText(/^여행 기록 \d+$/)).toHaveCount(9);
-  expect(requests.map((params) => params.get("size"))).toEqual(expect.arrayContaining(["6", "9"]));
-  const recent = page.getByText("🔖 최근 저장", { exact: true }).locator("../..");
-  await recent.getByText("전체 →").click();
-  await expect(page).toHaveURL(/\/links$/);
-  await expect(cards(page)).toHaveCount(60);
-});
-
 test("the full list loads all pages and restores the list after opening an appended link", async ({
   page,
 }) => {
   const wide = isWideProject();
   await mockLinkPagination(page);
-  await page.goto(wide ? "/links" : "/home");
+  await page.goto("/links");
   await expect(cards(page)).toHaveCount(defaultPageSize());
   if (wide) await expect(page.getByText(/개 링크$/)).toHaveCount(0);
   await finishList(page, LINK_COUNT);
@@ -90,7 +74,7 @@ test("the full list loads all pages and restores the list after opening an appen
   await (
     wide ? page.getByTestId("link-detail-close") : page.getByRole("button", { name: "뒤로" })
   ).click();
-  await expect(page).toHaveURL(wide ? /\/links$/ : /\/home$/);
+  await expect(page).toHaveURL(/\/links$/);
   await expect(lastCard).toBeInViewport();
   await expect
     .poll(async () => {
@@ -122,7 +106,7 @@ test("the chosen card size sets the page size for the first and next requests", 
     },
     wide ? "large" : "small",
   );
-  await page.goto(wide ? FOLDER_ROUTE : "/home");
+  await page.goto(wide ? FOLDER_ROUTE : "/links");
 
   if (!wide) {
     await page.getByPlaceholder("링크 · 요약 · 태그 검색…").fill(MANY_LINKS_QUERY);
@@ -157,7 +141,7 @@ test("a short wide list loads more without a scroll and stops at the end", async
 
 test("sort and shortcut filters restart at their first page", async ({ page }) => {
   const requests = await mockLinkPagination(page);
-  await page.goto(isWideProject() ? "/links" : "/home");
+  await page.goto("/links");
   await finishList(page, LINK_COUNT);
   await page.getByTestId("link-filter-row-button").click();
   await page.getByRole("radio", { name: "저장일, 내림차순" }).click();
@@ -171,12 +155,12 @@ test("sort and shortcut filters restart at their first page", async ({ page }) =
   expect(requests.find((params) => params.get("isFavorite") === "true")?.get("cursor")).toBeNull();
 });
 
-test("mobile home searches three pages, renders a body match, and resets for a new search", async ({
+test("the mobile link tab searches three pages, renders a body match, and resets for a new search", async ({
   page,
 }) => {
   test.skip(isWideProject());
   const requests = await mockLinkPagination(page);
-  await page.goto("/home");
+  await page.goto("/links");
   await expect(cards(page)).toHaveCount(30);
   const search = page.getByPlaceholder("링크 · 요약 · 태그 검색…");
   await search.fill(MANY_LINKS_QUERY);
@@ -208,9 +192,8 @@ test("mobile home searches three pages, renders a body match, and resets for a n
   await expect(page.getByText("아직 링크가 없어요")).toBeVisible();
 });
 
-for (const route of ["/home", "/links", FOLDER_ROUTE]) {
+for (const route of ["/links", FOLDER_ROUTE]) {
   test(`initial errors retry in place on ${route}`, async ({ page }) => {
-    test.skip(route === "/links" && !isWideProject());
     let fail = true;
     await mockLinkPagination(page, {
       links: makePaginationLinks(1),
@@ -236,7 +219,7 @@ test("mobile search retries the current search term after an initial error", asy
   const requests = await mockLinkPagination(page, {
     respond: (params) => ({ fail: fail && params.get("query") === OTHER_LINKS_QUERY }),
   });
-  await page.goto("/home");
+  await page.goto("/links");
   await expect(cards(page)).toHaveCount(30);
   const search = page.getByPlaceholder("링크 · 요약 · 태그 검색…");
   await search.fill(OTHER_LINKS_QUERY);
@@ -252,10 +235,8 @@ test("mobile search retries the current search term after an initial error", asy
   expect(requestsForSearch()).toHaveLength(failedAttempts + 1);
 });
 
-for (const route of ["/home", "/links", "/folders/0"]) {
+for (const route of ["/links", "/folders/0"]) {
   test(`an offline first visit stays loading until reconnecting on ${route}`, async ({ page }) => {
-    const wide = isWideProject();
-    test.skip(route === "/links" && !wide);
     const links = makePaginationLinks(1).map((link) => ({ ...link, folderId: 0 }));
     const requests = await mockLinkPagination(page, { links });
     await page.addInitScript(() => {
@@ -273,7 +254,7 @@ for (const route of ["/home", "/links", "/folders/0"]) {
     await page.goto(route);
     await expect(page.getByTestId("link-card-skeleton").first()).toBeVisible();
     await expect(cards(page)).toHaveCount(0);
-    await expect(page.getByText(/최근 저장 링크가 없어요|아직 링크가 없어요/)).toHaveCount(0);
+    await expect(page.getByText("아직 링크가 없어요")).toHaveCount(0);
     expect(requests).toHaveLength(0);
 
     await page.evaluate(() => {

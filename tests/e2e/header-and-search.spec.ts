@@ -50,7 +50,7 @@ test.describe("header icon buttons", () => {
   });
 });
 
-test.describe("search results and shortcuts", () => {
+test.describe("search results", () => {
   test("link results show the stored favicon and no due date label", async ({ page }) => {
     test.skip(!isWideProject(), "the search dialog opens from the wide top bar");
     const withFavicon = makeLink({
@@ -81,48 +81,21 @@ test.describe("search results and shortcuts", () => {
     expect(sources).toContain(GOOD_FAVICON);
     expect(sources.some((src) => src?.includes("google.com"))).toBe(false);
   });
-
-  test("shortcut tiles use the stored favicon", async ({ page }) => {
-    test.skip(!isWideProject(), "shortcut tiles are on the wide home");
-    const shortcut = makeLink({
-      id: 1,
-      url: "https://www.notion.so/team",
-      title: "노션 팀",
-      thumbnailUrl: null,
-      faviconUrl: GOOD_FAVICON,
-      isFavorite: true,
-    });
-    await mockApi(page, { links: [shortcut], details: { 1: makeDetail(shortcut) } });
-    await page.goto("/home");
-    const tileImage = page.locator(`img[src="${GOOD_FAVICON}"]`);
-    await expect(tileImage.first()).toBeVisible();
-  });
 });
 
 test("검색의 X는 입력만 지우고 포커스를 돌려준다", async ({ page }) => {
-  const wide = isWideProject();
+  test.skip(isWideProject(), "the inline link search is mobile");
   const link = makeLink({ id: 1, title: "기본 링크" });
   await mockApi(page, { links: [link] });
-  await page.goto(wide ? "/home" : "/links");
-  const input = page.getByPlaceholder(
-    wide ? "웹 검색 또는 내 링크 검색…" : "링크 · 요약 · 태그 검색…",
-  );
+  await page.goto("/links");
+  const input = page.getByPlaceholder("링크 · 요약 · 태그 검색…");
   const clear = page.getByRole("button", { name: "검색어 지우기" });
   await expect(input).toBeVisible();
   await expect(clear).toHaveCount(0);
   const field = input.locator("..");
   const homeSize = await field.boundingBox();
-  expect(homeSize?.height).toBe(wide ? 48 : 44);
+  expect(homeSize?.height).toBe(44);
   expect(await cssOf(input, "font-size")).toBe("12px");
-  const linkScope = page.getByText("⊕ 내 링크", { exact: true });
-  const submit = page.getByRole("button", { name: "검색", exact: true });
-  if (wide) {
-    await linkScope.click();
-    await input.focus();
-    await page.keyboard.press("Tab");
-    await expect(submit).toBeFocused();
-  }
-
   await input.fill("없는 검색어".repeat(30));
   const withText = await field.boundingBox();
   expect(withText?.width).toBe(homeSize?.width);
@@ -133,40 +106,23 @@ test("검색의 X는 입력만 지우고 포커스를 돌려준다", async ({ pa
   expect(clearBox.width).toBe(44);
   expect(clearBox.height).toBe(44);
   expect(clearBox.x - (inputBox.x + inputBox.width)).toBe(8);
-  if (wide) {
-    const submitBox = (await submit.boundingBox())!;
-    expect(submitBox.x - (clearBox.x + clearBox.width)).toBe(8);
-    await page.keyboard.press("Tab");
-    await expect(clear).toBeFocused();
-    await page.keyboard.press("Tab");
-    await expect(submit).toBeFocused();
-    await page.keyboard.press("Shift+Tab");
-    await page.keyboard.press("Space");
-    await expect(linkScope.locator("..")).toHaveAttribute("aria-checked", "true");
-  } else {
-    await clear.tap({ position: { x: 22, y: 1 } });
-    await expect(page.getByText("기본 링크")).toBeVisible();
-  }
+  await clear.tap({ position: { x: 22, y: 1 } });
+  await expect(page.getByText("기본 링크")).toBeVisible();
   await expect(input).toHaveValue("");
   await expect(input).toBeFocused();
   await expect(clear).toHaveCount(0);
   await page.keyboard.insertText("자료");
   await expect(input).toHaveValue("자료");
-  if (wide) {
-    await submit.click();
-    await expect(page.getByPlaceholder("링크 · 요약 · 태그 · 폴더 검색…")).toHaveValue("자료");
-  }
 });
 
 test("한글 조합 중인 첫 글자도 X로 지우고 다음 입력을 시작할 수 있다", async ({
   page,
   context,
 }) => {
+  test.skip(isWideProject(), "the inline link search is mobile");
   await mockApi(page, { links: [makeLink({ id: 1 })] });
-  await page.goto("/home");
-  const input = page.getByPlaceholder(
-    isWideProject() ? "웹 검색 또는 내 링크 검색…" : "링크 · 요약 · 태그 검색…",
-  );
+  await page.goto("/links");
+  const input = page.getByPlaceholder("링크 · 요약 · 태그 검색…");
   const clear = page.getByRole("button", { name: "검색어 지우기" });
   await input.click();
   const cdp = await context.newCDPSession(page);
@@ -222,7 +178,7 @@ test.describe("search regressions (#58)", () => {
     }
   });
 
-  test("the web result line and recent searches are as before; a response without the #58 fields shows no context or line", async ({
+  test("home opens the top-bar search and a response without the #58 fields shows no context or line", async ({
     page,
   }) => {
     test.skip(!isWideProject(), "the search dialog opens from the wide top bar");
@@ -241,19 +197,13 @@ test.describe("search regressions (#58)", () => {
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
 
-    // The wide home search bar opens the dialog with links and the web.
     await page.goto("/home");
-    const homeSearch = page.getByPlaceholder("웹 검색 또는 내 링크 검색…");
-    await homeSearch.fill("온보딩");
-    await homeSearch.press("Enter");
-    await expect(page.getByPlaceholder("링크 · 요약 · 태그 · 폴더 검색…")).toHaveValue("온보딩");
+    await page.getByText("⌘/Ctrl + K").first().click();
+    await dialog.getByPlaceholder("링크 · 요약 · 태그 · 폴더 검색…").fill("온보딩");
     await expect(dialog.getByTestId("search-link-result")).toHaveCount(2);
     // The list response has no matchedFields or contentSnippet (server before #167).
     await expect(dialog.getByTestId("search-link-snippet")).toHaveCount(0);
     await expect(dialog.getByTestId("search-link-group-divider")).toHaveCount(0);
-    await expect(dialog.getByText("🌐 웹")).toBeVisible();
-    await expect(dialog.getByText('Google에서 "온보딩" 검색')).toBeVisible();
-    await expect(dialog.getByText("google.com", { exact: true })).toBeVisible();
 
     await dialog.getByTestId("search-link-result").filter({ hasText: "온보딩 문서" }).click();
     await expect(page.getByTestId("link-detail")).toContainText("온보딩 문서");

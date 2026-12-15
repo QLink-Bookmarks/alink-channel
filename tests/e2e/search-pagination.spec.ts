@@ -15,14 +15,9 @@ const SEARCH_PLACEHOLDER = "링크 · 요약 · 태그 · 폴더 검색…";
 test.skip(() => !isWideProject(), "the search dialog is wide only");
 test.setTimeout(60_000);
 
-async function openSearch(page: Page, mode: "link" | "both" = "link") {
-  if (mode === "both") {
-    await page.goto("/home");
-    await openIntegratedSearch(page);
-  } else {
-    await page.goto("/links");
-    await page.getByText("⌘/Ctrl + K").first().click();
-  }
+async function openSearch(page: Page) {
+  await page.goto("/links");
+  await page.getByText("⌘/Ctrl + K").first().click();
   const dialog = page.getByRole("dialog");
   return {
     dialog,
@@ -32,12 +27,6 @@ async function openSearch(page: Page, mode: "link" | "both" = "link") {
     retry: dialog.getByRole("button", { name: "다시 시도" }),
     announcement: dialog.getByRole("status"),
   };
-}
-
-async function openIntegratedSearch(page: Page) {
-  const homeSearch = page.getByPlaceholder("웹 검색 또는 내 링크 검색…");
-  await homeSearch.fill(MANY_LINKS_QUERY);
-  await homeSearch.press("Enter");
 }
 
 function searchCursors(requests: URLSearchParams[], query = MANY_LINKS_QUERY) {
@@ -144,9 +133,9 @@ test("blocks the old selection and cursor as soon as a new term is entered", asy
     },
   });
   await page.setViewportSize({ width: 1280, height: 700 });
-  const { dialog, input, rows, loading, announcement } = await openSearch(page, "both");
+  const { dialog, input, rows, loading, announcement } = await openSearch(page);
+  await input.fill(MANY_LINKS_QUERY);
   await expect(rows).toHaveCount(8);
-  await expect(dialog.getByRole("button", { name: /Google에서/ })).toBeVisible();
   for (let i = 0; i < 8; i += 1) await input.press("ArrowDown");
   await expect(announcement).toHaveText("여행 기록 09");
   expect(searchCursors(requests)).toEqual([null]);
@@ -176,47 +165,6 @@ test("blocks the old selection and cursor as soon as a new term is entered", asy
   await expect(page.getByTestId("link-detail-title")).toHaveText("독서 기록 01");
 });
 
-test("the web result can be focused and opened by keyboard with link pages remaining", async ({
-  page,
-}) => {
-  let releaseNext: () => void = () => {};
-  const pendingNext = new Promise<void>((resolve) => {
-    releaseNext = resolve;
-  });
-  await mockLinkPagination(page, {
-    links: makePaginationLinks(20),
-    respond: async (params) => {
-      if (params.get("query") === MANY_LINKS_QUERY && params.has("cursor")) await pendingNext;
-      return {};
-    },
-  });
-  await page.addInitScript(() => {
-    window.open = (url) => {
-      sessionStorage.setItem("opened-web-result", String(url));
-      return null;
-    };
-  });
-  await page.setViewportSize({ width: 1280, height: 700 });
-  const { dialog, input, rows, announcement } = await openSearch(page, "both");
-  const webTitle = `Google에서 "${MANY_LINKS_QUERY}" 검색`;
-  const webResult = dialog.getByRole("button", { name: /Google에서/ });
-  await expect(rows).toHaveCount(8);
-  await expect(webResult).toBeVisible();
-
-  await input.press("ArrowUp");
-  await expect(announcement).toHaveText(webTitle);
-  await tabThrough(page, rows);
-  await page.keyboard.press("Tab");
-  await expect(webResult).toBeFocused();
-  await expect(dialog.getByText(/^📌 링크 \(/)).toHaveCount(0);
-  await page.keyboard.press("Enter");
-  await expect(dialog).toHaveCount(0);
-  expect(await page.evaluate(() => sessionStorage.getItem("opened-web-result"))).toBe(
-    `https://www.google.com/search?q=${encodeURIComponent(MANY_LINKS_QUERY)}`,
-  );
-  releaseNext();
-});
-
 test("preserves selection on a slow and repeatedly failing next page, then opens an appended link by keyboard", async ({
   page,
 }) => {
@@ -244,9 +192,9 @@ test("preserves selection on a slow and repeatedly failing next page, then opens
     },
   });
   await page.setViewportSize({ width: 1280, height: 700 });
-  const { dialog, input, rows, loading, retry, announcement } = await openSearch(page, "both");
+  const { dialog, input, rows, loading, retry, announcement } = await openSearch(page);
+  await input.fill(MANY_LINKS_QUERY);
   await expect(rows).toHaveCount(8);
-  await expect(dialog.getByText(`Google에서 "${MANY_LINKS_QUERY}" 검색`)).toBeVisible();
   await expect
     .poll(() => page.locator("html").evaluate((node) => node.classList.contains("dark")))
     .toBe(true);
@@ -302,9 +250,7 @@ test("preserves selection on a slow and repeatedly failing next page, then opens
   await expect(page.getByTestId("link-detail-title")).toHaveText("여행 기록 10");
 });
 
-test("shows the first page loading and error, retries via Tab and Enter, and keeps the web result usable", async ({
-  page,
-}) => {
+test("shows the first page loading and error and retries via Tab and Enter", async ({ page }) => {
   let releasePage: () => void = () => {};
   const pendingPage = new Promise<void>((resolve) => {
     releasePage = resolve;
@@ -320,26 +266,13 @@ test("shows the first page loading and error, retries via Tab and Enter, and kee
       return {};
     },
   });
-  await page.addInitScript(() => {
-    window.open = (url) => {
-      sessionStorage.setItem("opened-web-result", String(url));
-      return null;
-    };
-  });
-  const { dialog, input, rows, loading, retry } = await openSearch(page, "both");
+  const { dialog, input, rows, loading, retry } = await openSearch(page);
+  await input.fill(MANY_LINKS_QUERY);
   await expect(loading).toBeVisible();
   await expect(dialog.getByText(/^📌 링크 \(/)).toHaveCount(0);
   releasePage();
   await expect(dialog.getByText(ERROR_TITLE)).toBeVisible({ timeout: 12_000 });
   await expect(dialog.getByText("최신 검색어가 없어요")).toHaveCount(0);
-  const webResult = dialog.getByText(`Google에서 "${MANY_LINKS_QUERY}" 검색`);
-  await webResult.click();
-  await expect(dialog).toHaveCount(0);
-  expect(await page.evaluate(() => sessionStorage.getItem("opened-web-result"))).toBe(
-    `https://www.google.com/search?q=${encodeURIComponent(MANY_LINKS_QUERY)}`,
-  );
-
-  await openIntegratedSearch(page);
   await expect(retry).toBeVisible({ timeout: 12_000 });
   await page.keyboard.press("Tab");
   await expect(retry).toBeFocused();
