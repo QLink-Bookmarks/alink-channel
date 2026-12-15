@@ -1,0 +1,194 @@
+name: Weekly dependency check
+
+on:
+  schedule:
+    - cron: "0 0 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: weekly-deps
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Run dependency checks
+        shell: bash
+        env:
+          CI: "true"
+          NO_COLOR: "1"
+        run: |
+          mkdir -p "$RUNNER_TEMP/weekly-deps"
+
+          run_check() {
+            local output="$RUNNER_TEMP/weekly-deps/$1"
+            local status=0
+            shift
+            "$@" > "$output.log" 2>&1 || status=$?
+            printf '%s\n' "$status" > "$output.exit"
+          }
+
+          run_check bun-audit bun audit
+          run_check expo-doctor bunx expo-doctor --verbose
+          run_check expo-install bunx expo install --check
+          run_check bun-outdated bunx --package bun@1.4.4 bun outdated --no-cache
+
+      - name: Upload dependency check results
+        uses: actions/upload-artifact@v4
+        with:
+          name: weekly-deps
+          path: ${{ runner.temp }}/weekly-deps
+          if-no-files-found: error
+          overwrite: true
+
+  report:
+    needs: check
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+
+    steps:
+      - name: Download dependency check results
+        if: ${{ needs.check.result == 'success' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: weekly-deps
+          path: ${{ runner.temp }}/weekly-deps
+
+      - name: Summarize missing results
+        if: ${{ !cancelled() && (needs.check.result != 'success' || failure()) }}
+        run: printf '%s\n' '점검 결과를 가져오지 못했습니다. 워크플로 로그를 확인하세요.' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Summarize and update the issue
+        if: ${{ needs.check.result == 'success' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_TITLE: Weekly Doctor
+        run: |
+          results="$RUNNER_TEMP/weekly-deps"
+          report="$RUNNER_TEMP/weekly-deps-report.md"
+          issue_body="$RUNNER_TEMP/weekly-deps-issue.md"
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          audit_findings_pattern='^[1-9][0-9]* vulnerabilit(y|ies) \([^)]{1,128}\)$'
+          has_findings=false
+          check_failed=false
+
+          classify() {
+            local tool="$1" status="$2" log="$3"
+            case "$tool:$status" in
+              bun-audit:0) grep -qx 'No vulnerabilities found' "$log" ;;
+              bun-audit:1) grep -Eq "$audit_findings_pattern" "$log" ;;
+              expo-doctor:0|expo-doctor:1)
+                if grep -Eq 'Unexpected error while running|Directory check failed with unexpected server response|Could not fetch (bundled native modules|packages metadata)|Unable to reach well-known versions endpoint|Dependency validation is unreliable in offline-mode' "$log"; then
+                  return 1
+                fi
+                if [[ "$status" == 0 ]]; then
+                  grep -Eq '^[0-9]+/[0-9]+ checks passed\. No issues detected!$' "$log"
+                else
+                  grep -Eq '^[1-9][0-9]* checks? failed, indicating possible issues with the project\.$' "$log"
+                fi
+                ;;
+              expo-install:0|expo-install:1)
+                if grep -Eq 'Unable to reach well-known versions endpoint|Dependency validation is unreliable in offline-mode' "$log"; then
+                  return 1
+                fi
+                if [[ "$status" == 0 ]]; then
+                  grep -qx 'Dependencies are up to date' "$log"
+                else
+                  grep -qx 'Found outdated dependencies' "$log"
+                fi
+                ;;
+              bun-outdated:0) return 0 ;;
+              *) return 1 ;;
+            esac
+          }
+
+          append_issue_log() {
+            LC_ALL=C awk -v limit="$1" '
+              { bytes += length($0) + 5 }
+              bytes > limit { print "\n나머지 출력은 워크플로 실행 요약에서 확인할 수 있습니다."; exit }
+              { print "    " $0 }
+            ' "$2" >> "$issue_body"
+          }
+
+          printf '전체 도구 출력은 [워크플로 실행 요약](%s)에 있습니다.\n' "$run_url" > "$issue_body"
+          {
+            printf '## Weekly dependency check\n\n[Workflow run](%s)\n' "$run_url"
+
+            for tool in bun-audit expo-doctor expo-install bun-outdated; do
+              if [[ ! -f "$results/$tool.exit" || ! -f "$results/$tool.log" ]]; then
+                printf '\n### %s\n\n결과 파일이 없습니다.\n' "$tool"
+                check_failed=true
+                continue
+              fi
+
+              status=$(<"$results/$tool.exit")
+              log="$RUNNER_TEMP/$tool.log"
+              sed -E $'s/\x1b\\[[0-9;]*[[:alpha:]]//g; s/\r$//' "$results/$tool.log" > "$log"
+
+              if ! classify "$tool" "$status" "$log"; then
+                result='실행 실패'
+                check_failed=true
+              elif [[ "$tool" == bun-outdated ]]; then
+                result='참고용 버전 목록'
+              elif [[ "$status" == 1 ]]; then
+                result='문제 발견'
+                has_findings=true
+              else
+                result='문제 없음'
+              fi
+
+              printf '\n### %s\n\n%s (종료 코드 %s)\n\n' "$tool" "$result" "$status" | tee -a "$issue_body"
+              sed 's/^/    /' "$log"
+
+              case "$tool" in
+                bun-audit)
+                  if [[ "$result" == '문제 발견' ]]; then
+                    printf '%s\n\n' "$(grep -m 1 -E "$audit_findings_pattern" "$log")" >> "$issue_body"
+                  fi
+                  append_issue_log 26000 "$log"
+                  ;;
+                expo-doctor) append_issue_log 6500 "$log" ;;
+                expo-install) append_issue_log 4000 "$log" ;;
+                bun-outdated) append_issue_log 22000 "$log" ;;
+              esac
+            done
+          } > "$report"
+
+          cat "$report" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$check_failed" == true ]]; then
+            exit 1
+          fi
+
+          issues_url="repos/$GITHUB_REPOSITORY/issues"
+          open_issue=$(gh api --paginate "$issues_url?state=open&per_page=100" |
+            jq -sr --arg title "$ISSUE_TITLE" \
+              '[.[][] | select(.pull_request == null and .title == $title) | .number] | first // empty')
+
+          if [[ "$has_findings" == true ]]; then
+            if [[ -n "$open_issue" ]]; then
+              gh api --method PATCH "$issues_url/$open_issue" -F "body=@$issue_body" --jq '.html_url'
+            else
+              gh api --method POST "$issues_url" -f "title=$ISSUE_TITLE" -F "body=@$issue_body" --jq '.html_url'
+            fi
+          elif [[ -n "$open_issue" ]]; then
+            gh api --method PATCH "$issues_url/$open_issue" -f state=closed --jq '.html_url'
+          fi
