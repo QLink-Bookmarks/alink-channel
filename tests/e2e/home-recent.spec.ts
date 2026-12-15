@@ -123,6 +123,7 @@ test("a swipe advances one card, and a pull refreshes and fills the preview afte
   const state = await mockApi(page, { links });
   await page.goto("/home");
   await expect(card(page)).toContainText(links[0].title);
+  await expect(card(page)).toBeInViewport();
   const box = (await card(page).boundingBox())!;
   await swipe(page, { x: 320, y: box.y + 35 }, { x: 50, y: box.y + 35 });
   await expect(card(page)).toContainText(links[1].title);

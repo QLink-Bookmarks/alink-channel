@@ -12,6 +12,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react-native/icons";
 
 const PAGE_LIMIT = 3;
 const SCROLL_SETTLE_MS = 150;
+const isWeb = process.env.EXPO_OS === "web";
 
 type CardPage = {
   id: number | string;
@@ -36,7 +37,8 @@ function CardPager({ title, introduction, onMore, cards, isWide, isRefreshing }:
   const [width, setWidth] = React.useState(0);
   const [index, setIndex] = React.useState(0);
   const last = pages.length - 1;
-  const current = Math.min(index, last);
+  const current = Math.max(0, Math.min(index, last));
+  const previousLayout = React.useRef({ isRefreshing, isWide, width });
 
   function clearSettleTimer() {
     if (settleTimer.current != null) clearTimeout(settleTimer.current);
@@ -44,12 +46,23 @@ function CardPager({ title, introduction, onMore, cards, isWide, isRefreshing }:
 
   React.useEffect(() => clearSettleTimer, []);
   React.useLayoutEffect(() => {
+    const before = previousLayout.current;
+    previousLayout.current = { isRefreshing, isWide, width };
+    const startedRefresh = isRefreshing && !before.isRefreshing;
+    if (
+      !startedRefresh &&
+      before.width === width &&
+      before.isWide === isWide &&
+      current === index
+    ) {
+      return;
+    }
     clearSettleTimer();
-    const next = isRefreshing ? 0 : current;
+    const next = startedRefresh ? 0 : current;
     offset.current = next * width;
     viewport.current?.scrollTo({ x: offset.current, animated: false });
     setIndex(next);
-  }, [current, isRefreshing, width]);
+  }, [current, index, isRefreshing, isWide, width]);
 
   const lastAnnouncedPage = React.useRef(current);
   const currentTitle = pages[current]?.title;
@@ -91,6 +104,7 @@ function CardPager({ title, introduction, onMore, cards, isWide, isRefreshing }:
         <Button
           key={label}
           accessibilityLabel={label}
+          accessibilityHint={isWeb ? undefined : `${title} 넘기기`}
           accessibilityState={{ disabled: atEnd }}
           variant="ghost"
           size="icon"
@@ -130,10 +144,10 @@ function CardPager({ title, introduction, onMore, cards, isWide, isRefreshing }:
       ) : (
         <ScrollView
           ref={viewport}
-          className="min-w-0"
+          className="min-w-0 web:[scroll-snap-type:x_mandatory]"
           horizontal
-          pagingEnabled
-          disableIntervalMomentum
+          pagingEnabled={!isWeb}
+          disableIntervalMomentum={!isWeb}
           showsHorizontalScrollIndicator={false}
           scrollEventThrottle={16}
           onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
@@ -157,7 +171,7 @@ function CardPager({ title, introduction, onMore, cards, isWide, isRefreshing }:
           {pages.map((page, pageIndex) => (
             <View
               key={page.id}
-              className="shrink-0"
+              className="shrink-0 web:[scroll-snap-align:start] web:[scroll-snap-stop:always]"
               style={{ width }}
               aria-hidden={pageIndex !== current}
               importantForAccessibility={pageIndex === current ? "auto" : "no-hide-descendants"}
