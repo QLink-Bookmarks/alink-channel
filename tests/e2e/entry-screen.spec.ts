@@ -11,7 +11,7 @@ function entryOption(page: Page, name: "홈" | "링크") {
 }
 
 function storedEntryScreen(page: Page) {
-  return page.evaluate(() => sessionStorage.getItem("qlink-entry-screen"));
+  return page.evaluate(() => localStorage.getItem("qlink-entry-screen"));
 }
 
 async function mockGoogleLogin(page: Page) {
@@ -124,7 +124,7 @@ test("enters with the device copy while the settings response is unavailable", a
       },
     },
   });
-  await page.addInitScript(() => sessionStorage.setItem("qlink-entry-screen", "LINKS"));
+  await page.addInitScript(() => localStorage.setItem("qlink-entry-screen", "LINKS"));
   try {
     await page.goto("/login");
     await expect.poll(() => state.requests.some(({ path }) => path === SETTINGS_PATH)).toBe(true);
