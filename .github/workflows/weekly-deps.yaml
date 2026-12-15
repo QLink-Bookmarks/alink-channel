@@ -85,6 +85,9 @@ jobs:
         run: |
           results="$RUNNER_TEMP/weekly-deps"
           report="$RUNNER_TEMP/weekly-deps-report.md"
+          issue_body="$RUNNER_TEMP/weekly-deps-issue.md"
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          audit_findings_pattern='^[1-9][0-9]* vulnerabilit(y|ies) \([^)]{1,128}\)$'
           has_findings=false
           check_failed=false
 
@@ -92,7 +95,7 @@ jobs:
             local tool="$1" status="$2" log="$3"
             case "$tool:$status" in
               bun-audit:0) grep -qx 'No vulnerabilities found' "$log" ;;
-              bun-audit:1) grep -Eq '^[1-9][0-9]* vulnerabilit(y|ies) \(' "$log" ;;
+              bun-audit:1) grep -Eq "$audit_findings_pattern" "$log" ;;
               expo-doctor:0|expo-doctor:1)
                 if grep -Eq 'Unexpected error while running|Directory check failed with unexpected server response|Could not fetch (bundled native modules|packages metadata)|Unable to reach well-known versions endpoint|Dependency validation is unreliable in offline-mode' "$log"; then
                   return 1
@@ -118,9 +121,17 @@ jobs:
             esac
           }
 
+          append_issue_log() {
+            LC_ALL=C awk -v limit="$1" '
+              { bytes += length($0) + 5 }
+              bytes > limit { print "\n나머지 출력은 워크플로 실행 요약에서 확인할 수 있습니다."; exit }
+              { print "    " $0 }
+            ' "$2" >> "$issue_body"
+          }
+
+          printf '전체 도구 출력은 [워크플로 실행 요약](%s)에 있습니다.\n' "$run_url" > "$issue_body"
           {
-            printf '## Weekly dependency check\n\n[Workflow run](%s/%s/actions/runs/%s)\n' \
-              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
+            printf '## Weekly dependency check\n\n[Workflow run](%s)\n' "$run_url"
 
             for tool in bun-audit expo-doctor expo-install bun-outdated; do
               if [[ ! -f "$results/$tool.exit" || ! -f "$results/$tool.log" ]]; then
@@ -145,8 +156,20 @@ jobs:
                 result='문제 없음'
               fi
 
-              printf '\n### %s\n\n%s (종료 코드 %s)\n\n' "$tool" "$result" "$status"
+              printf '\n### %s\n\n%s (종료 코드 %s)\n\n' "$tool" "$result" "$status" | tee -a "$issue_body"
               sed 's/^/    /' "$log"
+
+              case "$tool" in
+                bun-audit)
+                  if [[ "$result" == '문제 발견' ]]; then
+                    printf '%s\n\n' "$(grep -m 1 -E "$audit_findings_pattern" "$log")" >> "$issue_body"
+                  fi
+                  append_issue_log 26000 "$log"
+                  ;;
+                expo-doctor) append_issue_log 6500 "$log" ;;
+                expo-install) append_issue_log 4000 "$log" ;;
+                bun-outdated) append_issue_log 22000 "$log" ;;
+              esac
             done
           } > "$report"
 
@@ -162,9 +185,9 @@ jobs:
 
           if [[ "$has_findings" == true ]]; then
             if [[ -n "$open_issue" ]]; then
-              gh api --method PATCH "$issues_url/$open_issue" -F "body=@$report" --jq '.html_url'
+              gh api --method PATCH "$issues_url/$open_issue" -F "body=@$issue_body" --jq '.html_url'
             else
-              gh api --method POST "$issues_url" -f "title=$ISSUE_TITLE" -F "body=@$report" --jq '.html_url'
+              gh api --method POST "$issues_url" -f "title=$ISSUE_TITLE" -F "body=@$issue_body" --jq '.html_url'
             fi
           elif [[ -n "$open_issue" ]]; then
             gh api --method PATCH "$issues_url/$open_issue" -f state=closed --jq '.html_url'
