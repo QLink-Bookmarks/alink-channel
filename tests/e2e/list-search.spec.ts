@@ -744,10 +744,7 @@ test("다크 테마에서도 검색 필드와 선택한 액션 상태가 보인�
   await page.goto("/folders");
   if (!isWideProject()) await page.getByRole("button", { name: "폴더 검색" }).click();
   await checkBackground("폴더 검색", isWideProject());
-  await page.goto("/home");
-  if (isWideProject()) {
-    await checkBackground("웹 검색 또는 내 링크 검색…");
-  }
+  await page.goto("/links");
   await checkBackground("링크 · 요약 · 태그 검색…");
 });
 
@@ -977,13 +974,13 @@ for (const [path, label] of [
   ["/folders", "폴더 검색"],
   ["/todos", "액션 검색"],
 ] as const) {
-  test(`모바일 ${label} 돋보기가 이동하고 입력 바가 홈과 같은 너비로 펼쳐진다`, async ({
+  test(`모바일 ${label} 돋보기가 이동하고 입력 바가 링크 탭과 같은 너비로 펼쳐진다`, async ({
     page,
   }) => {
     test.skip(isWideProject());
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await mockApi(page, { links: [makeLink({ id: 1 })] });
-    await page.goto("/home");
+    await page.goto("/links");
     const homeField = page.getByPlaceholder("링크 · 요약 · 태그 검색…").locator("..");
     await expect(homeField).toBeVisible();
     const homeBounds = (await homeField.boundingBox())!;

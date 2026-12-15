@@ -372,11 +372,7 @@ test.describe("the todo feature is called 액션", () => {
   test("home, link cards, link detail, notifications and settings use 액션", async ({ page }) => {
     await setup(page);
     await page.goto("/home");
-    await expect(page.getByText("TanStack Query v5 마이그레이션 정리").first()).toBeVisible();
-    if (isWideProject()) {
-      await expect(page.getByText("✅ 액션 3")).toBeVisible();
-      await expect(page.getByText("오늘의 액션")).toBeVisible();
-    }
+    await expect(page.getByTestId("home-content")).toBeVisible();
     expect(await visibleCopy(page)).not.toMatch(OLD_NAMES);
 
     await page.goto("/links");
@@ -485,14 +481,15 @@ test.describe("no functional text under 11px", () => {
         }),
     );
     const loaded: Record<string, string> = {
-      "/home": "TanStack Query v5 마이그레이션 정리",
+      "/home": "home-content",
       "/links": "TanStack Query v5 마이그레이션 정리",
       "/todos": "토요일 2시 방문",
       "/settings/imports": "일부 실패",
     };
     for (const [path, marker] of Object.entries(loaded)) {
       await page.goto(path);
-      await expect(page.getByText(marker).first()).toBeVisible({ timeout: 30_000 });
+      const content = path === "/home" ? page.getByTestId(marker) : page.getByText(marker).first();
+      await expect(content).toBeVisible({ timeout: 30_000 });
       await settle(page);
       if (path === "/home") {
         await expect(page.getByText("9+", { exact: true }).first()).toBeVisible();
@@ -740,14 +737,6 @@ test.describe("dialog close button", () => {
 });
 
 test.describe("more 액션 copy on screen", () => {
-  test("the wide home says 오늘의 액션이 없어요 when there are none", async ({ page }) => {
-    test.skip(!isWideProject(), "the today section is on the wide home");
-    await setupWith(page, { todos: [] });
-    await page.goto("/home");
-    await expect(page.getByText("오늘의 액션이 없어요")).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText("✅ 액션 0")).toBeVisible();
-  });
-
   test("the 액션 chip in notifications leaves only action notifications", async ({ page }) => {
     const notifications = Array.from({ length: 6 }, (_, index) => {
       const id = index + 1;
@@ -918,7 +907,9 @@ test.describe("zoomed web mobile", () => {
     const circle = (await badge.locator("..").boundingBox())!;
     expect(badgeBox.x).toBeGreaterThanOrEqual(circle.x - 0.5);
     expect(badgeBox.x + badgeBox.width).toBeLessThanOrEqual(circle.x + circle.width + 0.5);
+    expect(await noHorizontalOverflow(page)).toBe(true);
 
+    await page.getByText("링크", { exact: true }).last().click();
     const card = page.getByTestId("link-card").first();
     await card.scrollIntoViewIfNeeded();
     const cardBox = (await card.boundingBox())!;
@@ -1036,7 +1027,7 @@ test.describe("warning toast", () => {
       test.skip(!isWideProject(), "one layout is enough for the toast colours");
       await setup(page, theme, accent);
       await page.goto("/home");
-      await expect(page.getByText("TanStack Query v5 마이그레이션 정리").first()).toBeVisible({
+      await expect(page.getByTestId("home-content")).toBeVisible({
         timeout: 30_000,
       });
       await expectTheme(page, theme, accent);
