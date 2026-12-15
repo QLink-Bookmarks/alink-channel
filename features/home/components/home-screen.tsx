@@ -15,6 +15,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useHomeSummaryQuery } from "../queries";
 import { FAVORITES_LIMIT, FavoritesSection, type FavoritesSectionProps } from "./favorites-section";
 import { HomeSkeleton } from "./home-skeleton";
+import { TodayActionsSection } from "./today-actions-section";
 
 import { useFocusEffect, useRouter } from "expo-router";
 
@@ -181,6 +182,11 @@ function HomeScreen({ isWide }: { isWide: boolean }) {
           testID="home-content"
         >
           <FavoritesSection {...(previous?.favorites ?? favoritesProps)} />
+          <TodayActionsSection
+            count={summary?.dueTodoCount}
+            isWide={isWide}
+            isRefreshing={isRefreshing}
+          />
         </View>
       )}
     </ScrollView>

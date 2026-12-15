@@ -11,6 +11,13 @@ import { HomeScreen } from "./home-screen";
 
 jest.mock("../api", () => ({ getHomeSummary: jest.fn() }));
 jest.mock("@/features/links/api", () => ({ getLinks: jest.fn() }));
+jest.mock("@/features/todos/api", () => ({
+  getTodos: async () => ({
+    success: true,
+    data: { contents: [], isEmpty: true, hasNext: false, nextCursor: null },
+    error: null,
+  }),
+}));
 jest.mock("expo-router", () => ({
   useRouter: () => ({ push: jest.fn() }),
   useFocusEffect: jest.fn(),
