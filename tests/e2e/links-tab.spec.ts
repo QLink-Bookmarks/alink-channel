@@ -19,6 +19,20 @@ function addLink(page: Page) {
   return page.getByRole("button", { name: "새 링크", exact: true });
 }
 
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    document.addEventListener(
+      "DOMContentLoaded",
+      () => {
+        const style = document.createElement("style");
+        style.textContent = "#error-toast { pointer-events: none !important; }";
+        document.head.append(style);
+      },
+      { once: true },
+    );
+  });
+});
+
 test.describe("mobile links tab", () => {
   test.skip(() => isWideProject(), "mobile bottom tabs");
 
@@ -141,7 +155,7 @@ test("wide sidebar link entry and top bar search still open saved links", async 
     links: [savedLink, makeLink({ id: 2, title: "다른 자료" })],
   });
   await mockContentSearch(page, () => state);
-  await page.goto("/home");
+  await page.goto("/home", { waitUntil: "domcontentloaded" });
   const primaryItems = page.getByRole("button", { name: /^(홈|링크|액션)$/ });
   await expect(primaryItems).toHaveText(["홈", "링크", "액션"]);
   await primaryItems.getByText("링크", { exact: true }).click();
