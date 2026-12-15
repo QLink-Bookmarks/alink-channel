@@ -43,7 +43,7 @@ type GetTodosParams = TodoListSortParams & {
   cursor?: string;
   size?: number;
   isCompleted?: boolean;
-  reminderAt?: "overdue" | "upcoming";
+  reminderAt?: "overdue" | "upcoming" | "due";
 };
 
 type TodoCounts = {
