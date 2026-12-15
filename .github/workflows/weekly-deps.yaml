@@ -81,7 +81,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ISSUE_TITLE: 주간 의존성 점검
+          ISSUE_TITLE: Weekly Doctor
         run: |
           results="$RUNNER_TEMP/weekly-deps"
           report="$RUNNER_TEMP/weekly-deps-report.md"
