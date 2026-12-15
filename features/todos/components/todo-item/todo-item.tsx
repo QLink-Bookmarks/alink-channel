@@ -275,5 +275,5 @@ function TodoItem({
   );
 }
 
-export { TodoItem };
+export { ReminderLabel, TodoItem };
 export type { TodoItemProps, TodoItemVariant };
