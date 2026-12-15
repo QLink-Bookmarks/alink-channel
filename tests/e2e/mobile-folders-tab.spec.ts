@@ -373,7 +373,7 @@ test.describe("mobile folder tab", () => {
     await expect.poll(() => scrollTop(list)).toBeLessThan(deepOffset);
   });
 
-  test("restoring the tab leaves the folder picker section and the home and todo scroll positions alone", async ({
+  test("restoring the tab leaves the folder picker section and the link and todo scroll positions alone", async ({
     page,
   }) => {
     const links = Array.from({ length: 37 }, (_, index) => makeLink({ id: index + 1 }));
@@ -409,13 +409,13 @@ test.describe("mobile folder tab", () => {
     await expect(page.getByText("할일 1", { exact: true })).toBeVisible();
     await expect.poll(() => maxScrollOffset(page)).toBe(0);
 
-    await page.getByText("홈", { exact: true }).last().click();
+    await page.getByText("링크", { exact: true }).last().click();
     await expect(page.getByText(links[0].title, { exact: true }).first()).toBeVisible();
     expect((await scrollableOffsets(page)).length).toBeGreaterThan(1);
     await expect.poll(() => maxScrollOffset(page)).toBe(0);
     await page.getByText("폴더", { exact: true }).last().click();
     await expect.poll(() => scrollTop(sectionList(page, "내 폴더"))).toBe(300);
-    await page.getByText("홈", { exact: true }).last().click();
+    await page.getByText("링크", { exact: true }).last().click();
     await expect(page.getByText(links[0].title, { exact: true }).first()).toBeVisible();
     await expect.poll(() => maxScrollOffset(page)).toBe(0);
 

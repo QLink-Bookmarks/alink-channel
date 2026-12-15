@@ -105,7 +105,7 @@ async function openNewTab(
 }
 
 function homeScreen(page: Page) {
-  return page.getByRole("textbox", { name: "링크 · 요약 · 태그 검색…" }).filter({ visible: true });
+  return page.getByTestId("home-content").or(page.getByTestId("home-empty-state"));
 }
 
 function landingScreen(page: Page) {

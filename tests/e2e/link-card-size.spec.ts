@@ -144,7 +144,7 @@ test.describe("settings row", () => {
     expect(await storedSize(page)).toBeNull();
   });
 
-  test("wide: a new 화면 표시 section under 프로필 holds only 링크 카드 크기, with 작게 selected at first", async ({
+  test("wide: 화면 표시 under 프로필 includes 링크 카드 크기 with 작게 selected at first", async ({
     page,
   }) => {
     test.skip(!isWideProject(), "wide settings");
@@ -167,7 +167,7 @@ test.describe("settings row", () => {
     // Mode and accent stay in the sidebar palette, not in this section.
     await expect(page.getByRole("switch", { name: "다크 모드" })).toHaveCount(0);
     const displayCard = row.locator("xpath=..");
-    await expect(displayCard.locator("> *")).toHaveCount(1);
+    await expect(displayCard.getByTestId("settings-entry-screen")).toBeVisible();
   });
 
   test("pressing a size selects only that one and saves it on this device", async ({ page }) => {

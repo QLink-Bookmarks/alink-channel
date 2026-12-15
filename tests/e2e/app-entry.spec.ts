@@ -231,7 +231,7 @@ async function signIn(page: Page) {
 async function expectHome(page: Page) {
   await expect(page).toHaveURL(/\/home$/);
   await expect(
-    page.getByRole("textbox", { name: "링크 · 요약 · 태그 검색…" }).filter({ visible: true }),
+    page.getByTestId("home-content").or(page.getByTestId("home-empty-state")),
   ).toBeVisible();
 }
 

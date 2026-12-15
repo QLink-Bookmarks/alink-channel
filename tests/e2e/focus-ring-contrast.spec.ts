@@ -92,6 +92,12 @@ function focusableWith(page: Page, label: string): Locator {
     .last();
 }
 
+function filterChip(page: Page, wide: boolean) {
+  return wide
+    ? page.getByRole("radio", { name: "전체", exact: true })
+    : focusableWith(page, "📚 공부");
+}
+
 async function expectRingContrast(page: Page, target: Locator, name: string) {
   await tabTo(page, target);
   const surface = await surfaceBehind(target);
@@ -172,10 +178,13 @@ test.describe("keyboard focus ring", () => {
     }) => {
       await setup(page, theme, accent);
       const wide = isWideProject();
-      await page.goto(wide ? "/home" : "/links");
+      await page.goto(wide ? "/notifications" : "/links");
       await expectTheme(page, theme, accent);
-      const chip = wide ? "🔀 통합" : "📚 공부";
-      await expectRingContrast(page, focusableWith(page, chip), `${chip} chip`);
+      await expectRingContrast(
+        page,
+        filterChip(page, wide),
+        wide ? "알림 전체 chip" : "📚 공부 chip",
+      );
       if (!wide) {
         // The folder chips sit in a horizontal scroll row that clips overflow.
         const folderChip = focusableWith(page, "전체");
@@ -217,10 +226,11 @@ test.describe("keyboard focus ring", () => {
 
   test("pressing a chip with the mouse shows no ring", async ({ page }) => {
     await setup(page, "light", "blue");
-    await page.goto("/home");
+    const wide = isWideProject();
+    await page.goto(wide ? "/notifications" : "/links");
     await expectTheme(page, "light", "blue");
 
-    const chip = focusableWith(page, isWideProject() ? "🔀 통합" : "📚 공부");
+    const chip = filterChip(page, wide);
     await expect(chip).toBeVisible();
     const box = await chip.boundingBox();
     expect(box).not.toBeNull();

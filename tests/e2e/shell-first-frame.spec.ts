@@ -457,10 +457,10 @@ test.describe("mobile tab roots have no back button", () => {
   });
 
   test("link detail from home has a back button to home", async ({ page }) => {
-    const link = makeLink({ id: 3, title: "홈에서 연 링크" });
+    const link = makeLink({ id: 3, title: "홈에서 연 링크", createdAt: new Date().toISOString() });
     await mockApi(page, { links: [link], details: { 3: makeDetail(link) } });
     await page.goto("/home");
-    await page.getByTestId("link-card-title").first().click();
+    await page.getByRole("link", { name: /^홈에서 연 링크,/ }).click();
     await expect(page).toHaveURL(/\/links\/3$/);
     await backButton(page).click();
     await expect(page).toHaveURL(/\/home$/);
