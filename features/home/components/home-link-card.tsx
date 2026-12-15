@@ -11,6 +11,7 @@ import { Image } from "expo-image";
 import { type Href, Link, useRouter } from "expo-router";
 
 const isWeb = process.env.EXPO_OS === "web";
+const isIOS = process.env.EXPO_OS === "ios";
 
 type HomeLinkCardProps = {
   link: LinkListItem;
@@ -26,14 +27,19 @@ function HomeLinkCard({ link, reason, summary, href, isActive, actions }: HomeLi
   const [failedThumbnail, setFailedThumbnail] = React.useState<string | null>(null);
   const { url, title, thumbnailUrl, faviconUrl } = link;
   const domain = getDomainFromUrl(url);
+  const accessibilityLabel = `${title}, ${reason}`;
+
+  function handleOpen() {
+    router.push(href);
+  }
 
   const card = (
     <Pressable
-      accessible={isActive}
+      accessible={!isIOS && isActive}
       accessibilityRole={isActive ? "link" : "none"}
-      accessibilityLabel={`${title}, ${reason}`}
+      accessibilityLabel={isIOS ? undefined : accessibilityLabel}
       tabIndex={isWeb ? (isActive ? 0 : -1) : undefined}
-      onPress={isWeb ? undefined : () => router.push(href)}
+      onPress={isWeb ? undefined : handleOpen}
       className="min-w-0 flex-1 rounded-xl active:bg-muted web:hover:bg-muted web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-[-2px] web:focus-visible:outline-ring"
     >
       <View
@@ -67,12 +73,17 @@ function HomeLinkCard({ link, reason, summary, href, isActive, actions }: HomeLi
       </View>
       <View className="min-w-0 gap-1 p-3">
         <Text
+          aria-hidden={isIOS}
           className="text-xs font-semibold text-primary"
           numberOfLines={1}
         >
           {reason}
         </Text>
         <Text
+          accessible={isIOS && isActive ? true : undefined}
+          accessibilityRole={isIOS && isActive ? "link" : undefined}
+          accessibilityLabel={isIOS && isActive ? accessibilityLabel : undefined}
+          onPress={isIOS ? handleOpen : undefined}
           className="text-base font-semibold leading-snug"
           numberOfLines={2}
         >
@@ -80,6 +91,7 @@ function HomeLinkCard({ link, reason, summary, href, isActive, actions }: HomeLi
         </Text>
         {summary?.trim() ? (
           <Text
+            aria-hidden={isIOS}
             className="text-sm leading-snug text-muted-foreground"
             numberOfLines={2}
           >
@@ -87,6 +99,7 @@ function HomeLinkCard({ link, reason, summary, href, isActive, actions }: HomeLi
           </Text>
         ) : null}
         <Text
+          aria-hidden={isIOS}
           className="text-xs text-muted-foreground"
           numberOfLines={1}
         >

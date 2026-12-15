@@ -98,7 +98,6 @@ function RecentLinksSection({
   const hasMore = count === undefined ? data?.hasNext : count > PAGE_LIMIT;
   return (
     <CardPager
-      key={cards.map(({ link }) => link.id).join(":")}
       title={RECENT_LINKS_TITLE}
       introduction={RECENT_LINKS_INTRODUCTION}
       onMore={hasMore ? () => router.push("/home/recent") : undefined}
