@@ -195,7 +195,7 @@ export const Rail: Story = {
           />
           <SidebarRailItem
             icon={BookCopy}
-            label="전체"
+            label="링크"
           />
           <SidebarRailItem
             icon={SquareCheck}

@@ -41,7 +41,7 @@ import {
   setFolderScrollOffset,
   useFolderNavigation,
 } from "@/stores/folder-navigation";
-import { useHomeSearchFocus } from "@/stores/home-search-focus";
+import { useLinksSearchFocus } from "@/stores/home-search-focus";
 import { requestLeave } from "@/stores/leave-guard";
 import { useListSearch } from "@/stores/list-search";
 import { useSearchDialog } from "@/stores/search-dialog";
@@ -338,14 +338,13 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
     [],
   );
 
-  const requestHomeSearchFocus = useHomeSearchFocus((state) => state.requestFocus);
+  const requestLinksSearchFocus = useLinksSearchFocus((state) => state.requestFocus);
   const handleMobileSearchPress = React.useCallback(() => {
-    // Make sure we're on /home before asking MobileHomeScreen to grab focus.
-    if (routeState.pathname !== "/home") {
-      router.replace("/home" as Href);
+    if (routeState.pathname !== "/links") {
+      router.replace("/links" as Href);
     }
-    requestHomeSearchFocus();
-  }, [requestHomeSearchFocus, routeState.pathname, router]);
+    requestLinksSearchFocus();
+  }, [requestLinksSearchFocus, routeState.pathname, router]);
 
   const handleNotificationsPress = React.useCallback(() => {
     router.push("/notifications" as Href);
@@ -450,6 +449,7 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
 
     const canKeepSheetOpen =
       routeState.pathname === "/home" ||
+      routeState.pathname === "/links" ||
       routeState.pathname === "/folders" ||
       routeState.pathname === "/todos" ||
       routeState.pathname === "/qr-scan" ||
@@ -465,9 +465,14 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    router.replace(`/links/${pendingMobileLinkId}` as Href);
+    const href = `/links/${pendingMobileLinkId}` as Href;
+    if (routeState.pathname === "/links") {
+      router.push(href);
+    } else {
+      router.replace(href);
+    }
     setPendingMobileLinkId(null);
-  }, [isAddLinkSheetOpen, pendingMobileLinkId, routeState.isWideView, router]);
+  }, [isAddLinkSheetOpen, pendingMobileLinkId, routeState.isWideView, routeState.pathname, router]);
 
   // While redirecting, the shell root stays in the same fragment slot (hidden, not unmounted) so the
   // route Slot is never remounted and keeps its navigation state. {redirect} renders last so its
@@ -617,9 +622,11 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
   }
 
   const isMobileHome = routeState.pathname === "/home";
+  const isMobileLinks = routeState.pathname === "/links";
   const isMobileListSearch = routeState.pathname === "/folders" || routeState.pathname === "/todos";
   const showMobileFab =
-    routeState.pathname === "/home" ||
+    isMobileHome ||
+    isMobileLinks ||
     routeState.pathname === "/todos" ||
     routeState.pathname.startsWith("/folders/");
 
@@ -633,7 +640,7 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
             onBack={handleBack}
             leftSlot={isMobileHome ? <BrandHeader className="px-0 pt-0" /> : undefined}
             rightSlot={
-              isMobileHome ? (
+              isMobileHome || isMobileLinks ? (
                 <View className="flex-row items-center gap-2">
                   <IconButton
                     accessibilityLabel="검색"
@@ -643,10 +650,12 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
                     variant="ghost"
                     onPress={handleMobileSearchPress}
                   />
-                  <NotificationBellButton
-                    size="sm"
-                    onPress={handleNotificationsPress}
-                  />
+                  {isMobileHome ? (
+                    <NotificationBellButton
+                      size="sm"
+                      onPress={handleNotificationsPress}
+                    />
+                  ) : null}
                 </View>
               ) : isMobileListSearch ? (
                 <Animated.View
