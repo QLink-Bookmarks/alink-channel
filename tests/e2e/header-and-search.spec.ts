@@ -99,11 +99,11 @@ test.describe("search results and shortcuts", () => {
   });
 });
 
-test("홈 검색의 X는 입력만 지우고 포커스를 돌려준다", async ({ page }) => {
+test("검색의 X는 입력만 지우고 포커스를 돌려준다", async ({ page }) => {
   const wide = isWideProject();
   const link = makeLink({ id: 1, title: "기본 링크" });
   await mockApi(page, { links: [link] });
-  await page.goto("/home");
+  await page.goto(wide ? "/home" : "/links");
   const input = page.getByPlaceholder(
     wide ? "웹 검색 또는 내 링크 검색…" : "링크 · 요약 · 태그 검색…",
   );
@@ -217,7 +217,7 @@ test.describe("search regressions (#58)", () => {
       await page.getByText("⌘/Ctrl + K").first().click();
       await expect(page.getByPlaceholder("링크 · 요약 · 태그 · 폴더 검색…")).toBeVisible();
     } else {
-      await page.goto("/home");
+      await page.goto("/links");
       await expect(page.getByPlaceholder("링크 · 요약 · 태그 검색…")).toBeVisible();
     }
   });

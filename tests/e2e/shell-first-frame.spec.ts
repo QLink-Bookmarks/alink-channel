@@ -75,7 +75,7 @@ async function expectServerHtmlWithoutShell(page: Page, path: string) {
     'aria-label="새 링크"',
     'aria-label="검색"',
     ">액션<",
-    ">전체<",
+    ">링크<",
   ]) {
     expect(root, marker).not.toContain(marker);
   }
@@ -89,7 +89,7 @@ const wideTopbarSearch = (page: Page) => page.getByText("⌘/Ctrl + K").first();
 const mobileFab = (page: Page) => page.getByRole("button", { name: "새 링크", exact: true });
 const backButton = (page: Page) => page.getByRole("button", { name: "뒤로", exact: true });
 
-const TAB_LABELS = ["홈", "폴더", "액션", "설정"];
+const TAB_LABELS = ["홈", "링크", "폴더", "액션", "설정"];
 const TODOS_TITLE = "액션";
 const mobileHeader = (page: Page) => page.getByTestId("app-header").first();
 const bottomTab = (page: Page, label: string) => page.getByText(label, { exact: true }).last();
@@ -210,12 +210,12 @@ test.describe("wide 769px direct entry keeps the address", () => {
 test.describe("mobile 768px direct entry", () => {
   test.skip(() => !isWideProject(), "widths are set per test");
 
-  test("/links goes to home", async ({ page }) => {
+  test("/links stays on the links tab", async ({ page }) => {
     await page.setViewportSize({ width: 768, height: 800 });
     await mockApi(page);
     await page.goto("/links");
-    await expect(page).toHaveURL(/\/home$/);
     await expect(mobileFab(page)).toBeVisible();
+    await expect(page).toHaveURL(/\/links$/);
   });
 
   test("/links?linkId goes to that link's detail page", async ({ page }) => {
@@ -380,6 +380,7 @@ test.describe("mobile tab roots have no back button", () => {
     await expect.poll(() => selectedTabLabel(page)).toBe("홈");
 
     const tabs = [
+      { label: "링크", path: /\/links$/ },
       { label: "폴더", path: /\/folders$/ },
       { label: "액션", path: /\/todos$/ },
       { label: "설정", path: /\/settings$/ },

@@ -51,7 +51,7 @@ async function scrollTop(list: Locator) {
 
 function bottomTabBar(page: Page) {
   let bar = page.locator("div");
-  for (const label of ["홈", "폴더", "액션", "설정"]) {
+  for (const label of ["홈", "링크", "폴더", "액션", "설정"]) {
     bar = bar.filter({ has: page.getByText(label, { exact: true }) });
   }
   return bar.last();
@@ -174,7 +174,7 @@ test.describe("mobile folder tab", () => {
     expect(ids).toEqual([...ids].sort((a, b) => b - a));
     expect((await boxOf(folderRow(mine, 11))).height).toBeGreaterThanOrEqual(60);
 
-    for (const tab of ["홈", "폴더", "액션", "설정"]) {
+    for (const tab of ["홈", "링크", "폴더", "액션", "설정"]) {
       await expect(page.getByText(tab, { exact: true }).last()).toBeVisible();
     }
   });
