@@ -1,8 +1,14 @@
 import * as React from "react";
 
+import { updateMySettings } from "@/features/account/api";
 import { useUpdateMySettingsMutation } from "@/features/account/mutations";
-import type { UpdateMySettingsRequest } from "@/features/account/types";
+import { accountQueryKeys } from "@/features/account/queries";
+import type { UpdateMySettingsRequest, UserEntryScreen } from "@/features/account/types";
+import { useAuthStore } from "@/stores/auth";
 import { useDisplaySettings } from "@/stores/display-settings";
+import { DEFAULT_ENTRY_SCREEN, useEntryScreenStore } from "@/stores/entry-screen";
+import { useToastStore } from "@/stores/toast-store";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 type SettingsPayloadKey = keyof UpdateMySettingsRequest;
 
@@ -85,4 +91,63 @@ function useSettingsAutosave() {
   }, [ai, behavior, display, hasHydrated, mutate]);
 }
 
-export { useSettingsAutosave };
+function useSaveEntryScreen() {
+  const queryClient = useQueryClient();
+  const { mutateAsync } = useMutation({
+    mutationFn: (entryScreen: UserEntryScreen) => updateMySettings({ entryScreen }),
+  });
+
+  async function handleEntryScreenChange(entryScreen: UserEntryScreen) {
+    const { pendingEntryScreen, savedEntryScreen } = useEntryScreenStore.getState();
+    if (entryScreen === (pendingEntryScreen ?? savedEntryScreen ?? DEFAULT_ENTRY_SCREEN)) return;
+
+    useEntryScreenStore.setState({ pendingEntryScreen: entryScreen });
+    if (pendingEntryScreen) return;
+
+    let signedOut = false;
+    const unsubscribe = useAuthStore.subscribe((state, previous) => {
+      if (previous.accessToken && !state.accessToken) {
+        signedOut = true;
+        useEntryScreenStore.setState({ pendingEntryScreen: null });
+      }
+    });
+
+    try {
+      let next: UserEntryScreen | null = entryScreen;
+      let didSave = false;
+      while (next) {
+        const current: UserEntryScreen = next;
+        try {
+          const response = await mutateAsync(current);
+          if (!response.success) throw new Error("Unable to save the entry screen");
+          if (signedOut) return;
+          useEntryScreenStore.setState({ savedEntryScreen: current });
+          didSave = true;
+        } catch {
+          if (signedOut) return;
+          if (useEntryScreenStore.getState().pendingEntryScreen === current) {
+            useToastStore.getState().showToast({
+              title: "설정을 저장하지 못했어요.",
+              variant: "error",
+            });
+            break;
+          }
+        }
+
+        const state = useEntryScreenStore.getState();
+        next =
+          state.pendingEntryScreen === (state.savedEntryScreen ?? DEFAULT_ENTRY_SCREEN)
+            ? null
+            : state.pendingEntryScreen;
+      }
+      if (didSave) void queryClient.invalidateQueries({ queryKey: accountQueryKeys.mySettings() });
+      useEntryScreenStore.setState({ pendingEntryScreen: null });
+    } finally {
+      unsubscribe();
+    }
+  }
+
+  return handleEntryScreenChange;
+}
+
+export { useSaveEntryScreen, useSettingsAutosave };

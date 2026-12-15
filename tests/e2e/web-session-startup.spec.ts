@@ -84,9 +84,14 @@ async function storedAuthRecord(page: Page) {
 }
 
 /** A new tab: empty sessionStorage, the refresh endpoint answered by `reply`. */
-async function openNewTab(page: Page, reply: RefreshReply | ((route: Route) => Promise<void>)) {
+async function openNewTab(
+  page: Page,
+  reply: RefreshReply | ((route: Route) => Promise<void>),
+  entryScreen?: "HOME" | "LINKS",
+) {
   const state = await mockApi(page, {
     seedSession: false,
+    entryScreen,
     links: [link],
     details: { 7: makeDetail(link) },
     handlers: {
@@ -100,7 +105,7 @@ async function openNewTab(page: Page, reply: RefreshReply | ((route: Route) => P
 }
 
 function homeScreen(page: Page) {
-  return page.getByRole("textbox", { name: "링크 · 요약 · 태그 검색…" }).filter({ visible: true });
+  return page.getByTestId("home-content").or(page.getByTestId("home-empty-state"));
 }
 
 function landingScreen(page: Page) {
@@ -181,6 +186,17 @@ test.describe("new tab in a signed-in browser", () => {
 
     await expect(page).toHaveURL(/\/home$/);
     await expect(homeScreen(page)).toBeVisible();
+    expect(await seenTexts(page)).toEqual([]);
+  });
+
+  test("/login opens the server's links setting in a new tab", async ({ page }) => {
+    await openNewTab(page, "success", "LINKS");
+    await recordTexts(page, [LANDING, LOGIN]);
+
+    await page.goto("/login");
+
+    await expect(page).toHaveURL("/links");
+    await expect(page.getByText(link.title, { exact: true }).first()).toBeVisible();
     expect(await seenTexts(page)).toEqual([]);
   });
 

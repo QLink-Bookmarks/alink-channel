@@ -45,7 +45,7 @@ import {
   useMyProfileQuery,
   useMySettingsQuery,
 } from "@/features/account/queries";
-import type { ConnectedAuthProvider } from "@/features/account/types";
+import type { ConnectedAuthProvider, UserEntryScreen } from "@/features/account/types";
 import {
   AiProviderPickerList,
   type AiProviderSelection,
@@ -68,10 +68,15 @@ import { APP_STORE_URL } from "@/lib/download-urls";
 import { reportError } from "@/lib/error-reporting";
 import { useAuthStore } from "@/stores/auth";
 import { useDisplaySettings } from "@/stores/display-settings";
+import {
+  DEFAULT_ENTRY_SCREEN,
+  normalizeEntryScreen,
+  useEntryScreenStore,
+} from "@/stores/entry-screen";
 import { useToastStore } from "@/stores/toast-store";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { useSettingsAutosave } from "../hooks/use-settings-autosave";
+import { useSaveEntryScreen, useSettingsAutosave } from "../hooks/use-settings-autosave";
 
 import Constants from "expo-constants";
 import * as Linking from "expo-linking";
@@ -670,6 +675,7 @@ function DisplaySection() {
         onModeChange={setTheme}
       />
       <LinkCardSizeRow />
+      <EntryScreenRow />
     </SettingsSectionCard>
   );
 }
@@ -679,11 +685,11 @@ const LINK_CARD_SIZE_OPTIONS: { label: string; value: LinkCardSize }[] = [
   { label: "크게", value: "large" },
 ];
 
-// Wide keeps mode and accent in the sidebar palette, so its 화면 표시 holds the card size only.
 function WideDisplaySection() {
   return (
     <SettingsSectionCard title="화면 표시">
       <LinkCardSizeRow />
+      <EntryScreenRow />
     </SettingsSectionCard>
   );
 }
@@ -711,6 +717,39 @@ function LinkCardSizeRow() {
         accessibilityLabel="링크 카드 크기"
         options={LINK_CARD_SIZE_OPTIONS}
         value={linkCardSize}
+        variant="track"
+        onValueChange={handleValueChange}
+      />
+    </View>
+  );
+}
+
+const ENTRY_SCREEN_OPTIONS: { label: string; value: UserEntryScreen }[] = [
+  { label: "홈", value: "HOME" },
+  { label: "링크", value: "LINKS" },
+];
+
+function EntryScreenRow() {
+  const entryScreen = useEntryScreenStore(
+    (state) => state.pendingEntryScreen ?? state.savedEntryScreen ?? DEFAULT_ENTRY_SCREEN,
+  );
+  const saveEntryScreen = useSaveEntryScreen();
+
+  function handleValueChange(value: string | string[]) {
+    const next = normalizeEntryScreen(value);
+    if (next) void saveEntryScreen(next);
+  }
+
+  return (
+    <View
+      className="min-h-11 flex-row items-center justify-between gap-3"
+      testID="settings-entry-screen"
+    >
+      <Text className="min-w-0 flex-1 text-sm font-semibold text-foreground">기본 진입 화면</Text>
+      <SegmentedControl
+        accessibilityLabel="기본 진입 화면"
+        options={ENTRY_SCREEN_OPTIONS}
+        value={entryScreen}
         variant="track"
         onValueChange={handleValueChange}
       />

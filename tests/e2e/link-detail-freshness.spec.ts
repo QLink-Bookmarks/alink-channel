@@ -276,7 +276,7 @@ test.describe("mobile", () => {
     page,
   }) => {
     await mockFolderScreen(page);
-    await page.goto("/home");
+    await page.goto("/links");
     await expect(page.getByTestId("link-card")).toHaveCount(3);
     await openMobileFolder(page, "공부", /\/folders\/1$/);
     await expect(page.getByTestId("link-card")).toHaveCount(3);
@@ -306,14 +306,16 @@ test.describe("mobile", () => {
     await expect(card(page, "공부 링크 3")).toBeVisible();
   });
 
-  test("a new link saved from the add sheet shows on home and in its folder", async ({ page }) => {
+  test("a new link saved from the add sheet shows on the links tab and in its folder", async ({
+    page,
+  }) => {
     await mockFolderScreen(page);
-    await page.goto("/home");
+    await page.goto("/links");
     await expect(page.getByTestId("link-card")).toHaveCount(3);
     await openMobileFolder(page, "공부", /\/folders\/1$/);
     await expect(page.getByTestId("link-card")).toHaveCount(3);
-    await pressBottomTab(page, "홈");
-    await expect(page).toHaveURL(/\/home$/);
+    await pressBottomTab(page, "링크");
+    await expect(page).toHaveURL(/\/links$/);
 
     await page.getByLabel("새 링크").click();
     await page.getByPlaceholder(/^https:\/\//).fill("https://example.com/new-note");
@@ -330,17 +332,17 @@ test.describe("mobile", () => {
     await created;
     await expect(page).toHaveURL(new RegExp(`/links/${NEW_LINK_ID}$`));
 
-    await pressBottomTab(page, "홈");
-    await expect(page).toHaveURL(/\/home$/);
+    await pressBottomTab(page, "링크");
+    await expect(page).toHaveURL(/\/links$/);
     await expect(card(page, "새로 저장한 링크")).toBeVisible();
     await openMobileFolder(page, "공부", /\/folders\/1$/);
     await expect(card(page, "새로 저장한 링크")).toBeVisible();
     await expect(page.getByTestId("link-card")).toHaveCount(4);
   });
 
-  test("a renamed folder shows its new name in the home folder chips", async ({ page }) => {
+  test("a renamed folder shows its new name in the links tab folder chips", async ({ page }) => {
     await mockFolderScreen(page);
-    await page.goto("/home");
+    await page.goto("/links");
     await expect(page.getByTestId("link-card")).toHaveCount(3);
     await expect(page.getByText("📚 공부", { exact: true }).first()).toBeVisible();
 
@@ -356,8 +358,8 @@ test.describe("mobile", () => {
     await page.getByText("저장", { exact: true }).last().click();
     await renamed;
 
-    await pressBottomTab(page, "홈");
-    await expect(page).toHaveURL(/\/home$/);
+    await pressBottomTab(page, "링크");
+    await expect(page).toHaveURL(/\/links$/);
     await expect(page.getByText("📚 공부 노트", { exact: true }).first()).toBeVisible();
     await expect(page.getByText("📚 공부", { exact: true })).toHaveCount(0);
   });

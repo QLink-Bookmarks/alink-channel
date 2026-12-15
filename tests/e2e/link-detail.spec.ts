@@ -468,7 +468,7 @@ test.describe("actions", () => {
     await page.getByRole("button", { name: "삭제", exact: true }).click();
     await expect(page.getByTestId("link-detail")).toHaveCount(0);
     if (!isWideProject()) {
-      await page.goto("/home");
+      await page.goto("/links");
     }
     await expect(page.getByTestId("link-card").first()).toBeVisible();
     await expect(page.getByTestId("link-card").filter({ hasText: "기록하는 습관" })).toHaveCount(0);
@@ -687,7 +687,7 @@ test.describe("open and close", () => {
     test.skip(isWideProject(), "mobile screen");
     const { links, details } = buildFixtures();
     await mockApi(page, { links, details });
-    await page.goto("/home");
+    await page.goto("/links");
     await page
       .getByTestId("link-card")
       .filter({ hasText: "기록하는 습관" })
@@ -697,7 +697,7 @@ test.describe("open and close", () => {
     await expect(page.getByRole("button", { name: "뒤로" })).toBeVisible();
     await expect(page.getByText("기록하는 습관이 바꾼 것들").first()).toBeVisible();
     await page.getByRole("button", { name: "뒤로" }).click();
-    await expect(page).toHaveURL(/\/home$/);
+    await expect(page).toHaveURL(/\/links$/);
     await expect(page.getByTestId("link-card").first()).toBeVisible();
   });
 });
