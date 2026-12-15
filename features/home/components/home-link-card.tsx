@@ -36,7 +36,7 @@ function HomeLinkCard({ link, reason, summary, href, isActive, actions }: HomeLi
         <Pressable
           accessibilityRole="link"
           accessibilityLabel={`${title}, ${reason}`}
-          tabIndex={isActive ? 0 : -1}
+          tabIndex={process.env.EXPO_OS === "web" ? (isActive ? 0 : -1) : undefined}
           className="min-w-0 flex-1 rounded-xl active:bg-muted web:hover:bg-muted web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-[-2px] web:focus-visible:outline-ring"
         >
           <View
