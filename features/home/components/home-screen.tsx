@@ -5,24 +5,29 @@ import { Text } from "@/components/ui/text";
 import { HomeEmptyState } from "@/features/imports/components/flow/home-empty-state";
 import { getLinks } from "@/features/links/api";
 import { getLinksQueryKey } from "@/features/links/queries";
+import type { GetLinksParams } from "@/features/links/types";
 import { useShellActions } from "@/features/navigation/hooks/use-shell-actions";
 import { usePullToRefresh } from "@/lib/hooks/use-pull-to-refresh";
+import { getListFilterKey, getListMemoryKey } from "@/lib/list-scroll-memory-rules";
+import { useListMemoryStore } from "@/stores/list-memory";
 import { useQuery } from "@tanstack/react-query";
 
 import { useHomeSummaryQuery } from "../queries";
+import { FAVORITES_LIMIT, FavoritesSection, type FavoritesSectionProps } from "./favorites-section";
 import { HomeSkeleton } from "./home-skeleton";
 
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 
 const ACCOUNT_LINKS = { size: 1 };
+const FAVORITE_LINKS = { isFavorite: true, size: FAVORITES_LIMIT };
 const WEB_PULL_DISTANCE = 64;
 
-function useHomeAccountLinksQuery(enabled: boolean, isWide: boolean) {
+function useHomeLinksQuery(params: GetLinksParams, enabled: boolean, isWide: boolean) {
   return useQuery({
     enabled,
-    queryKey: getLinksQueryKey(ACCOUNT_LINKS),
+    queryKey: getLinksQueryKey(params),
     queryFn: async () => {
-      const response = await getLinks(ACCOUNT_LINKS);
+      const response = await getLinks(params);
       if (!response.success || !response.data) {
         throw new Error("Home links are unavailable");
       }
@@ -32,6 +37,7 @@ function useHomeAccountLinksQuery(enabled: boolean, isWide: boolean) {
     refetchOnReconnect: false,
     refetchOnWindowFocus: false,
     retry: false,
+    ...(params === FAVORITE_LINKS ? { staleTime: 0 } : {}),
   });
 }
 
@@ -42,16 +48,24 @@ function openWideNewLink() {
 }
 
 function HomeScreen({ isWide }: { isWide: boolean }) {
+  const router = useRouter();
   const shellActions = useShellActions();
   const summaryQuery = useHomeSummaryQuery();
   const summary = summaryQuery.isError ? undefined : summaryQuery.data;
-  const shouldProbeAccount = summaryQuery.isFetched && summary === undefined;
-  const accountLinks = useHomeAccountLinksQuery(shouldProbeAccount, isWide);
+  const useLists = summaryQuery.isFetched && summary === undefined;
+  const accountLinks = useHomeLinksQuery(ACCOUNT_LINKS, useLists, isWide);
   const isEmpty = summary ? summary.linkCount === 0 : accountLinks.data?.isEmpty === true;
+  const shouldLoadFavorites = !isEmpty && (useLists || (summary?.favoriteCount ?? 0) > 0);
+  const favorites = useHomeLinksQuery(FAVORITE_LINKS, shouldLoadFavorites, isWide);
+  const links = shouldLoadFavorites ? (favorites.data?.contents ?? []) : [];
+  const hasMoreFavorites = summary
+    ? summary.favoriteCount > FAVORITES_LIMIT
+    : Boolean(favorites.data?.hasNext);
   const { isRefreshing, handleRefresh } = usePullToRefresh(() =>
     Promise.allSettled([
       summaryQuery.refetch({ cancelRefetch: false }),
-      ...(shouldProbeAccount ? [accountLinks.refetch({ cancelRefetch: false })] : []),
+      ...(useLists ? [accountLinks.refetch({ cancelRefetch: false })] : []),
+      ...(shouldLoadFavorites ? [favorites.refetch({ cancelRefetch: false })] : []),
     ]),
   );
   const hasFocused = React.useRef(false);
@@ -64,13 +78,35 @@ function HomeScreen({ isWide }: { isWide: boolean }) {
     }, [handleRefresh, isWide]),
   );
 
-  const isLoading = !summaryQuery.isFetched || (shouldProbeAccount && !accountLinks.isFetched);
-  const settledIsEmpty = React.useRef<boolean | null>(null);
-  React.useEffect(() => {
-    if (!isLoading) {
-      settledIsEmpty.current = isEmpty;
+  function handleMoreFavorites() {
+    const { saveFilter, savePosition } = useListMemoryStore.getState();
+    const memoryKey = getListMemoryKey("/links", isWide ? "wide" : "mobile");
+    saveFilter(getListFilterKey(memoryKey, "favoriteOnly"), true);
+    if (!isWide) {
+      saveFilter(getListFilterKey(memoryKey, "folder"), "all");
+      saveFilter(getListFilterKey(memoryKey, "searchQuery"), "");
     }
-  }, [isEmpty, isLoading]);
+    savePosition(memoryKey, 0);
+    router.push("/links");
+  }
+
+  const favoritesProps: FavoritesSectionProps = {
+    links,
+    isWide,
+    isLoading: shouldLoadFavorites && !favorites.isFetched,
+    isError:
+      shouldLoadFavorites && (favorites.isError || (favorites.isPending && favorites.isFetched)),
+    onMore: hasMoreFavorites ? handleMoreFavorites : undefined,
+  };
+  const isLoading = !summaryQuery.isFetched || (useLists && !accountLinks.isFetched);
+  const settledContent = React.useRef<{ isEmpty: boolean; favorites: FavoritesSectionProps }>(null);
+  React.useEffect(() => {
+    if (!isLoading && (isEmpty || !favoritesProps.isLoading)) {
+      settledContent.current = { isEmpty, favorites: favoritesProps };
+    }
+  });
+  const previous = isLoading || favoritesProps.isLoading ? settledContent.current : null;
+  const showEmpty = previous?.isEmpty ?? isEmpty;
 
   const scrollOffset = React.useRef(0);
   const pullStart = React.useRef<{ x: number; y: number } | null>(null);
@@ -132,9 +168,9 @@ function HomeScreen({ isWide }: { isWide: boolean }) {
       >
         홈
       </Text>
-      {isLoading && settledIsEmpty.current === null ? (
+      {isLoading && !previous ? (
         <HomeSkeleton isWide={isWide} />
-      ) : (isLoading ? settledIsEmpty.current : isEmpty) ? (
+      ) : showEmpty ? (
         <HomeEmptyState
           className="flex-1 web:[&_[role=button]]:min-h-11"
           onAddLink={isWide ? openWideNewLink : shellActions?.openNewLink}
@@ -143,7 +179,9 @@ function HomeScreen({ isWide }: { isWide: boolean }) {
         <View
           className="flex-1 gap-6"
           testID="home-content"
-        />
+        >
+          <FavoritesSection {...(previous?.favorites ?? favoritesProps)} />
+        </View>
       )}
     </ScrollView>
   );
