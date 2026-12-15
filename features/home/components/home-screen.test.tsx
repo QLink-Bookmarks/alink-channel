@@ -10,7 +10,7 @@ import { getHomeSummary } from "../api";
 import { HomeScreen } from "./home-screen";
 
 jest.mock("../api", () => ({ getHomeSummary: jest.fn() }));
-jest.mock("@/features/links/api", () => ({ getLinks: jest.fn() }));
+jest.mock("@/features/links/api", () => ({ getLinks: jest.fn(), getLinkDetail: jest.fn() }));
 jest.mock("@/features/todos/api", () => ({
   getTodos: async () => ({
     success: true,
@@ -19,6 +19,7 @@ jest.mock("@/features/todos/api", () => ({
   }),
 }));
 jest.mock("expo-router", () => ({
+  Link: ({ children }: { children: React.ReactNode }) => children,
   useRouter: () => ({ push: jest.fn() }),
   useFocusEffect: jest.fn(),
 }));
@@ -85,7 +86,7 @@ it("keeps a named, empty favorites section and skips its list when the count is 
   renderHome();
   expect(await screen.findByText("즐겨찾기가 아직 없어요.")).toBeTruthy();
   expect(screen.getByLabelText("즐겨찾기가 아직 없어요. 별을 눌러 추가해보세요")).toBeTruthy();
-  expect(getLinkList).not.toHaveBeenCalled();
+  expect(getLinkList).not.toHaveBeenCalledWith({ size: 8, isFavorite: true });
 });
 
 it("uses the unfiltered empty probe and the favorites list when the summary fails", async () => {
@@ -97,7 +98,14 @@ it("uses the unfiltered empty probe and the favorites list when the summary fail
 });
 
 it("retries a section error when the native refresh control is pulled", async () => {
-  getLinkList.mockRejectedValueOnce(new Error("favorites failed"));
+  let failed = false;
+  getLinkList.mockImplementation(async (params) => {
+    if (params?.isFavorite && !failed) {
+      failed = true;
+      throw new Error("favorites failed");
+    }
+    return linkPage([favorite]);
+  });
   renderHome();
   expect(
     await screen.findByText("즐겨찾기를 불러오지 못했어요. 잠시 후 다시 시도해주세요."),

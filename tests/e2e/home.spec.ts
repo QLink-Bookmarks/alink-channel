@@ -109,6 +109,9 @@ test("saving the first link replaces the account empty screen", async ({ page })
   else await page.getByText("홈", { exact: true }).last().click();
   await expect(homeContent(page)).toBeVisible();
   await expect(emptyHome(page)).toHaveCount(0);
+  await expect(
+    page.getByRole("region", { name: "최근에 저장한 링크" }).getByRole("link"),
+  ).toContainText("첫 링크");
 });
 
 test("refreshes on a home navigation or pull and retains content during the request", async ({
@@ -275,7 +278,12 @@ for (const summaryFails of [false, true]) {
     await expect(tiles(page)).toHaveCount(8);
     expect(
       state.requests
-        .filter(({ path, search }) => path === "/api/links" && !search.includes("size=100"))
+        .filter(
+          ({ path, search }) =>
+            path === "/api/links" &&
+            !search.includes("size=100") &&
+            !search.includes("createdAt=recent"),
+        )
         .map(({ search }) => new URLSearchParams(search).get("size"))
         .sort(),
     ).toEqual(summaryFails ? ["1", "8"] : ["8"]);

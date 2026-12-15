@@ -1,0 +1,305 @@
+import { type Page, expect, test } from "@playwright/test";
+
+import { firstRowCount, isWideProject } from "./support/helpers";
+import {
+  BROKEN_IMAGE,
+  GOOD_FAVICON,
+  GOOD_IMAGE,
+  makeDetail,
+  makeLink,
+  mockApi,
+} from "./support/mock-api";
+
+const title = "최근에 저장한 링크";
+const intro = "최근 4일 이내에 저장한 링크에요";
+const hint = `더보기를 눌러 ${title} 전체 목록을 확인해보세요`;
+const empty = `${title}가 아직 없어요. 새로 북마크를 추가해보세요`;
+const section = (page: Page) => page.getByRole("region", { name: title });
+const more = (page: Page) => section(page).getByRole("button", { name: `${title} 더보기` });
+const card = (page: Page) => section(page).getByRole("link");
+const next = (page: Page) => section(page).getByRole("button", { name: "다음" });
+const previous = (page: Page) => section(page).getByRole("button", { name: "이전" });
+const isRecentRequest = (url: URL) =>
+  url.pathname === "/api/links" && url.searchParams.get("createdAt") === "recent";
+
+function recentLinks(count: number) {
+  const now = Date.now();
+  return Array.from({ length: count }, (_, index) =>
+    makeLink({
+      id: index + 1,
+      title: `최근 문서 ${index + 1}`,
+      createdAt: new Date(now - (index + 1) * 60_000).toISOString(),
+    }),
+  );
+}
+
+const importedLink = () =>
+  makeLink({
+    id: 500,
+    title: "4일이 지난 북마크",
+    createdAt: new Date(Date.now() - 97 * 3600_000).toISOString(),
+  });
+
+async function swipe(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
+  for (let step = 1; step <= 10; step++) {
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [
+        {
+          x: from.x + ((to.x - from.x) * step) / 10,
+          y: from.y + ((to.y - from.y) * step) / 10,
+        },
+      ],
+    });
+  }
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await cdp.detach();
+}
+
+for (const count of [1, 2, 3, 4]) {
+  test(`${count} recent links use the appropriate columns and paging controls`, async ({
+    page,
+  }) => {
+    const links = recentLinks(count);
+    await mockApi(page, { links: [...links].reverse().concat(importedLink()) });
+    await page.goto("/home");
+    await expect(section(page).getByText(intro)).toBeVisible();
+    await expect(more(page)).toHaveCount(count > 3 ? 1 : 0);
+    if (isWideProject()) {
+      await expect(card(page)).toHaveCount(Math.min(count, 3));
+      await expect.poll(() => firstRowCount(card(page))).toBe(Math.min(count, 3));
+      expect((await card(page).first().boundingBox())!.width).toBeLessThan(
+        (await section(page).boundingBox())!.width / 2,
+      );
+      for (const [index, expected] of links.slice(0, 3).entries()) {
+        await expect(card(page).nth(index)).toContainText(expected.title);
+      }
+      if (count > 3) {
+        expect((await more(page).boundingBox())!.y).toBeGreaterThan(
+          (await section(page).getByText(intro).boundingBox())!.y,
+        );
+      }
+      await expect(next(page)).toHaveCount(0);
+      return;
+    }
+    await expect(card(page)).toHaveCount(1);
+    await expect(card(page)).toContainText(links[0].title);
+    if (count === 1) {
+      await expect(next(page)).toHaveCount(0);
+      return;
+    }
+    await expect(section(page).getByRole("group", { name: `${title} 넘기기` })).toBeVisible();
+    await previous(page).focus();
+    await page.keyboard.press("Enter");
+    await expect(previous(page)).toBeFocused();
+    await expect(card(page)).toContainText(links[0].title);
+    for (const link of links.slice(1, 3)) {
+      await next(page).click();
+      await expect(card(page)).toContainText(link.title);
+      await expect(card(page)).toBeInViewport();
+    }
+    if (count > 3) {
+      await next(page).click();
+      await expect(section(page).getByText(hint)).toBeInViewport();
+      await expect(card(page)).toHaveCount(0);
+    }
+    await next(page).focus();
+    await page.keyboard.press("Enter");
+    await expect(next(page)).toBeFocused();
+    await expect(section(page).getByText(/\d+\s*\/\s*\d+/)).toHaveCount(0);
+    await expect(section(page).getByText(hint)).toHaveCount(count > 3 ? 1 : 0);
+    await previous(page).click();
+    await expect(card(page)).toContainText(links[Math.min(count - 2, 2)].title);
+  });
+}
+
+test("a swipe advances one card, and a pull refreshes and fills the preview after a removal", async ({
+  page,
+}) => {
+  test.skip(isWideProject());
+  const links = recentLinks(4);
+  const state = await mockApi(page, { links });
+  await page.goto("/home");
+  await expect(card(page)).toContainText(links[0].title);
+  await expect(card(page)).toBeInViewport();
+  const box = (await card(page).boundingBox())!;
+  await swipe(page, { x: 320, y: box.y + 35 }, { x: 50, y: box.y + 35 });
+  await expect(card(page)).toContainText(links[1].title);
+  await expect(card(page)).toBeInViewport();
+  expect((await card(page).boundingBox())!.width).toBeCloseTo(box.width, 0);
+  const refreshed = page.waitForResponse((response) => isRecentRequest(new URL(response.url())));
+  await swipe(page, { x: 180, y: 185 }, { x: 180, y: 460 });
+  await refreshed;
+  await expect(card(page)).toContainText(links[0].title);
+  state.links = links.slice(1);
+  await swipe(page, { x: 180, y: 185 }, { x: 180, y: 460 });
+  await expect(card(page)).toContainText(links[1].title);
+  await expect(more(page)).toHaveCount(0);
+  await next(page).click();
+  await next(page).click();
+  await expect(card(page)).toContainText(links[3].title);
+});
+
+test("the summary can fail with a populated or empty preview, and list errors can recover", async ({
+  page,
+}) => {
+  const state = await mockApi(page, { links: [...recentLinks(4), importedLink()] });
+  await page.route("**/api/users/me/home", (route) => route.fulfill({ status: 500, json: {} }));
+  let fail = true;
+  await page.route(isRecentRequest, (route) =>
+    fail ? route.fulfill({ status: 500, json: {} }) : route.fallback(),
+  );
+  await page.goto("/home");
+  await expect(
+    section(page).getByText(`${title}를 불러오지 못했어요. 잠시 후 다시 시도해주세요.`),
+  ).toBeVisible();
+  await expect(page.getByRole("region", { name: "즐겨찾기" })).toBeVisible();
+  await expect(section(page).getByText(intro)).toHaveCount(0);
+  await expect(section(page).getByRole("button")).toHaveCount(0);
+  fail = false;
+  if (isWideProject()) {
+    await page.getByRole("button", { name: "링크", exact: true }).first().click();
+    await page.getByRole("button", { name: "홈", exact: true }).click();
+  } else {
+    await swipe(page, { x: 180, y: 185 }, { x: 180, y: 460 });
+  }
+  await expect(more(page)).toBeVisible();
+  state.links = [importedLink()];
+  await page.reload();
+  await expect(section(page).getByText(empty)).toBeVisible();
+  await expect(section(page).getByRole("button")).toHaveCount(0);
+  await expect(card(page)).toHaveCount(0);
+});
+
+test("cards use matching media frames, show actual AI summaries and open link detail", async ({
+  page,
+}) => {
+  const [first, second, third] = recentLinks(3);
+  const longTitle = "말줄임이 필요한 긴 문서 제목 ".repeat(14).trim();
+  const summary = "두 줄까지만 보이는 AI 요약 문장 ".repeat(18).trim();
+  Object.assign(first, { title: longTitle, thumbnailUrl: GOOD_IMAGE });
+  Object.assign(second, { thumbnailUrl: BROKEN_IMAGE, faviconUrl: GOOD_FAVICON });
+  Object.assign(third, {
+    status: "G",
+    thumbnailUrl: null,
+    url: "https://article.example.org/page",
+  });
+  await mockApi(page, {
+    links: [first, second, third],
+    details: {
+      1: makeDetail(first, { summary }),
+      2: makeDetail(second, { summary: null }),
+      3: makeDetail(third),
+    },
+  });
+  await page.goto("/home");
+  const recent = section(page);
+  const firstCard = recent.getByRole("link", { name: new RegExp(`^${longTitle}, .+ 저장$`) });
+  await expect(firstCard.locator(`img[src="${GOOD_IMAGE}"]`)).toBeVisible();
+  for (const text of [longTitle, summary]) {
+    const line = firstCard.getByText(text, { exact: true });
+    expect(await line.evaluate((node) => getComputedStyle(node).webkitLineClamp)).toBe("2");
+  }
+  const frames = recent.getByTestId("home-link-preview");
+  expect(
+    await frames.evaluateAll((nodes) => new Set(nodes.map((node) => node.clientHeight)).size),
+  ).toBe(1);
+  expect(
+    await recent.getByTestId("home-link-card").evaluateAll((nodes) =>
+      nodes.every((node) => {
+        const style = getComputedStyle(node);
+        return style.borderTopWidth === "1px" && style.boxShadow === "none";
+      }),
+    ),
+  ).toBe(true);
+  if (!isWideProject()) await next(page).click();
+  const broken = recent.getByRole("link", { name: /^최근 문서 2,/ });
+  await expect(broken.locator(`img[src="${GOOD_FAVICON}"]`)).toBeVisible();
+  if (!isWideProject()) await next(page).click();
+  const pending = recent.getByRole("link", { name: /^최근 문서 3,/ });
+  await expect(pending.getByText("article.example.org", { exact: true })).toHaveCount(2);
+  await pending.click();
+  await expect(page.getByTestId("link-detail-title")).toHaveText(third.title);
+});
+
+test("the more list uses recent ordering and retries an appended page", async ({ page }) => {
+  const links = recentLinks(65);
+  await mockApi(page, { links: [...links].reverse().concat(importedLink()) });
+  let release!: () => void;
+  const firstResponse = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let failFirst = true;
+  let failNext = true;
+  await page.route(isRecentRequest, async (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    expect([params.get("orderKey"), params.get("order")]).toEqual(["created_at", "desc"]);
+    if (params.get("size") === "3") return route.fallback();
+    if (params.has("cursor"))
+      return failNext ? route.fulfill({ status: 500, json: {} }) : route.fallback();
+    await firstResponse;
+    return failFirst ? route.fulfill({ status: 500, json: {} }) : route.fallback();
+  });
+  await page.goto("/home");
+  await more(page).click();
+  await expect(page).toHaveURL(/\/home\/recent$/);
+  await expect(page.getByText(title, { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(intro)).toBeVisible();
+  await expect(page.getByTestId("link-card-skeleton").first()).toBeVisible();
+  release();
+  const retry = page.getByRole("button", { name: "다시 시도" });
+  await expect(retry).toBeVisible({ timeout: 12_000 });
+  failFirst = false;
+  await retry.click();
+  const listed = page.getByTestId("link-card-title");
+  await expect(listed.first()).toHaveText(links[0].title);
+  await listed.last().scrollIntoViewIfNeeded();
+  await expect(page.getByText("링크를 불러오지 못했어요")).toBeVisible();
+  failNext = false;
+  await retry.click();
+  await expect(listed.nth(isWideProject() ? 60 : 30)).toBeAttached();
+  await listed.last().scrollIntoViewIfNeeded();
+  await expect(listed).toHaveText(links.map((link) => link.title));
+  await page.getByRole("button", { name: "뒤로" }).click();
+  await expect(page).toHaveURL(/\/home$/);
+  await expect(card(page).first()).toContainText(links[0].title);
+});
+
+test("the wide breakpoint changes the preview from one page to three columns", async ({ page }) => {
+  test.skip(!isWideProject());
+  await mockApi(page, { links: recentLinks(4) });
+  await page.setViewportSize({ width: 768, height: 800 });
+  await page.goto("/home");
+  await expect(card(page)).toHaveCount(1);
+  await expect(next(page)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(768);
+  await page.setViewportSize({ width: 769, height: 800 });
+  await expect.poll(() => firstRowCount(card(page))).toBe(3);
+  await expect(next(page)).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(769);
+});
+
+test("saving a link in a populated account puts it first on home and in the link list", async ({
+  page,
+}) => {
+  await mockApi(page, { links: recentLinks(3) });
+  await page.goto("/home");
+  await expect(card(page).first()).toContainText("최근 문서 1");
+  await page
+    .getByRole("button", { name: /새 링크/ })
+    .first()
+    .click();
+  await page.getByRole("textbox", { name: "URL", exact: true }).fill("https://example.com/latest");
+  await page.getByRole("textbox", { name: "제목", exact: true }).fill("새로 저장한 문서");
+  await page.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(page.getByTestId("link-detail-title")).toHaveText("새로 저장한 문서");
+  if (isWideProject()) await page.getByTestId("link-detail-close").click();
+  else await page.getByText("홈", { exact: true }).last().click();
+  await expect(card(page).first()).toContainText("새로 저장한 문서");
+  if (isWideProject())
+    await page.getByRole("button", { name: "링크", exact: true }).first().click();
+  else await page.getByText("링크", { exact: true }).last().click();
+  await expect(page.getByTestId("link-card-title").first()).toHaveText("새로 저장한 문서");
+});
