@@ -67,6 +67,7 @@ async function setUp(
     cancelPopupOnce?: boolean;
     connectionSessionExpired?: boolean;
     callbackResponse?: Promise<void>;
+    entryScreen?: "HOME" | "LINKS";
   } = {},
 ) {
   let agreed = !options.needsConsent;
@@ -164,6 +165,7 @@ async function setUp(
 
   return mockApi(page, {
     seedSession: !options.guest && !options.refresh,
+    entryScreen: options.entryScreen,
     folders: [folder, { ...folder, id: 4, name: "수락한 초대 폴더" }],
     links: [link],
     details: { 7: makeDetail(link) },
@@ -412,7 +414,7 @@ test("guest resumes the original folder and overlay after reloading login", asyn
   page,
   isMobile,
 }) => {
-  const state = await setUp(page, { guest: true });
+  const state = await setUp(page, { guest: true, entryScreen: "LINKS" });
   await page.goto("/privacy");
   await page.goto(destination);
   await expect(page).toHaveURL("/login");
@@ -1001,7 +1003,8 @@ for (const [invite, share] of [
   test(`invite ${invite}, share=${share}, then resume the protected destination`, async ({
     page,
   }) => {
-    const state = await setUp(page, { needsConsent: true, invite, share });
+    const entryScreen = invite === "success" && share ? "LINKS" : "HOME";
+    const state = await setUp(page, { needsConsent: true, invite, share, entryScreen });
     await page.goto("/folders/3");
     await agree(page);
     await expect(page).toHaveURL(/\/invite\?/);
@@ -1019,7 +1022,7 @@ for (const [invite, share] of [
     if (!isAccepted) await expectHome(page);
     await expect(sharedUrlField).toHaveCount(0);
     await page.reload();
-    if (isAccepted) await page.goto("/home");
+    if (isAccepted) await page.goto(entryScreen === "LINKS" ? "/links" : "/home");
     if (share) {
       await expect(sharedUrlField).toHaveValue(sharedUrl);
       await page.getByRole("button", { name: "닫기", exact: true }).last().click();
