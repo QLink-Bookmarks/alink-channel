@@ -1,0 +1,106 @@
+import * as React from "react";
+import { Pressable, View } from "react-native";
+
+import { Favicon } from "@/components/ui/favicon";
+import { Text } from "@/components/ui/text";
+import type { LinkListItem } from "@/features/links/types";
+
+import { getDomainFromUrl } from "../lib/link-card-mapper";
+
+import { Image } from "expo-image";
+import { type Href, Link } from "expo-router";
+
+type HomeLinkCardProps = {
+  link: LinkListItem;
+  reason: string;
+  summary?: string | null;
+  href: Href;
+  isActive: boolean;
+  actions?: React.ReactNode;
+};
+
+function HomeLinkCard({ link, reason, summary, href, isActive, actions }: HomeLinkCardProps) {
+  const [failedThumbnail, setFailedThumbnail] = React.useState<string | null>(null);
+  const { url, title, thumbnailUrl, faviconUrl } = link;
+  const domain = getDomainFromUrl(url);
+
+  return (
+    <View
+      className="min-w-0 flex-1 rounded-xl border border-border bg-card"
+      testID="home-link-card"
+    >
+      <Link
+        asChild
+        href={href}
+      >
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={`${title}, ${reason}`}
+          tabIndex={isActive ? 0 : -1}
+          className="min-w-0 flex-1 rounded-xl active:bg-muted web:hover:bg-muted web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-[-2px] web:focus-visible:outline-ring"
+        >
+          <View
+            aria-hidden
+            importantForAccessibility="no-hide-descendants"
+            className="h-24 flex-row items-center justify-center gap-2 overflow-hidden rounded-t-[11px] bg-accent px-3"
+            testID="home-link-preview"
+          >
+            {thumbnailUrl && failedThumbnail !== thumbnailUrl ? (
+              <Image
+                className="absolute inset-0 size-full"
+                contentFit="cover"
+                source={thumbnailUrl}
+                onError={() => setFailedThumbnail(thumbnailUrl)}
+              />
+            ) : (
+              <>
+                <Favicon
+                  url={faviconUrl ?? undefined}
+                  fallback={domain[0]?.toUpperCase()}
+                  size="sm"
+                />
+                <Text
+                  className="shrink text-sm font-medium text-accent-foreground"
+                  numberOfLines={1}
+                >
+                  {domain}
+                </Text>
+              </>
+            )}
+          </View>
+          <View className="min-w-0 gap-1 p-3">
+            <Text
+              className="text-xs font-semibold text-primary"
+              numberOfLines={1}
+            >
+              {reason}
+            </Text>
+            <Text
+              className="text-base font-semibold leading-snug"
+              numberOfLines={2}
+            >
+              {title}
+            </Text>
+            {summary?.trim() ? (
+              <Text
+                className="text-sm leading-snug text-muted-foreground"
+                numberOfLines={2}
+              >
+                {summary}
+              </Text>
+            ) : null}
+            <Text
+              className="text-xs text-muted-foreground"
+              numberOfLines={1}
+            >
+              {domain}
+            </Text>
+          </View>
+        </Pressable>
+      </Link>
+      {actions}
+    </View>
+  );
+}
+
+export { HomeLinkCard };

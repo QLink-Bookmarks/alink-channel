@@ -61,6 +61,7 @@ function isImportDetailPath(pathname: string) {
 function isKnownShellPath(pathname: string) {
   return (
     pathname === "/home" ||
+    pathname === "/home/recent" ||
     pathname === "/folders" ||
     isFolderDetailPath(pathname) ||
     pathname === "/todos" ||
@@ -82,6 +83,7 @@ function isKnownShellPath(pathname: string) {
 function canOpenWideOverlayInPlace(pathname: string) {
   return (
     pathname === "/home" ||
+    pathname === "/home/recent" ||
     pathname === "/folders" ||
     isFolderDetailPath(pathname) ||
     pathname === "/todos" ||
@@ -90,7 +92,7 @@ function canOpenWideOverlayInPlace(pathname: string) {
 }
 
 function getWideSidebarActiveItem(pathname: string): WideSidebarKey | null {
-  if (pathname === "/home") {
+  if (pathname === "/home" || pathname === "/home/recent") {
     return "home";
   }
 
@@ -110,7 +112,7 @@ function getWideSidebarActiveItem(pathname: string): WideSidebarKey | null {
 }
 
 function getMobileTabActiveItem(pathname: string): MobileTabKey | null {
-  if (pathname === "/home") {
+  if (pathname === "/home" || pathname === "/home/recent") {
     return "home";
   }
 
@@ -152,6 +154,8 @@ function getRouteTitle(pathname: string, params: RouteParams, isWideView: boolea
   switch (normalizedPathname) {
     case "/home":
       return "홈";
+    case "/home/recent":
+      return "최근에 저장한 링크";
     case "/folders":
       return isWideView ? "홈" : "폴더";
     case "/todos":

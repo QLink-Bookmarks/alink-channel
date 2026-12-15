@@ -1,0 +1,180 @@
+import * as React from "react";
+import { AccessibilityInfo, ScrollView, View } from "react-native";
+
+import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
+import { Text } from "@/components/ui/text";
+import { cn } from "@/lib/utils";
+
+import { HomeSection, type HomeSectionProps } from "./home-section";
+
+import { ChevronLeft, ChevronRight } from "lucide-react-native/icons";
+
+const PAGE_LIMIT = 3;
+const SCROLL_SETTLE_MS = 150;
+
+type CardPage = {
+  id: number | string;
+  title: string;
+  render: (isActive: boolean) => React.ReactNode;
+};
+
+type CardPagerProps = Pick<HomeSectionProps, "title" | "introduction" | "onMore"> & {
+  cards: CardPage[];
+  isWide: boolean;
+  isRefreshing: boolean;
+};
+
+function CardPager({ title, introduction, onMore, cards, isWide, isRefreshing }: CardPagerProps) {
+  const shown = cards.slice(0, PAGE_LIMIT);
+  const moreMessage = `더보기를 눌러 ${title} 전체 목록을 확인해보세요`;
+  const pages = isWide || !onMore ? shown : [...shown, { id: "more", title: moreMessage }];
+  const viewport = React.useRef<ScrollView>(null);
+  const offset = React.useRef(0);
+  const isTouching = React.useRef(false);
+  const settleTimer = React.useRef<ReturnType<typeof setTimeout>>(null);
+  const [width, setWidth] = React.useState(0);
+  const [index, setIndex] = React.useState(0);
+  const last = pages.length - 1;
+  const current = Math.min(index, last);
+
+  function clearSettleTimer() {
+    if (settleTimer.current != null) clearTimeout(settleTimer.current);
+  }
+
+  React.useEffect(() => clearSettleTimer, []);
+  React.useLayoutEffect(() => {
+    clearSettleTimer();
+    const next = isRefreshing ? 0 : current;
+    offset.current = next * width;
+    viewport.current?.scrollTo({ x: offset.current, animated: false });
+    setIndex(next);
+  }, [current, isRefreshing, width]);
+
+  const lastAnnouncedPage = React.useRef(current);
+  const currentTitle = pages[current]?.title;
+  React.useEffect(() => {
+    if (lastAnnouncedPage.current === current) return;
+    lastAnnouncedPage.current = current;
+    if (process.env.EXPO_OS === "ios" && currentTitle) {
+      AccessibilityInfo.announceForAccessibility(currentTitle);
+    }
+  }, [current, currentTitle]);
+
+  function handleSettle() {
+    clearSettleTimer();
+    if (isTouching.current || !width) return;
+    settleTimer.current = setTimeout(() => {
+      setIndex(Math.max(0, Math.min(last, Math.round(offset.current / width))));
+    }, SCROLL_SETTLE_MS);
+  }
+
+  function handleMove(delta: number) {
+    const next = current + delta;
+    if (next < 0 || next > last) return;
+    clearSettleTimer();
+    offset.current = next * width;
+    viewport.current?.scrollTo({ x: offset.current, animated: false });
+    setIndex(next);
+  }
+
+  const controls = !isWide && last > 0 && (
+    <View
+      role="group"
+      accessibilityLabel={`${title} 넘기기`}
+      className="ml-auto flex-row gap-1"
+    >
+      {[
+        { label: "이전", icon: ChevronLeft, delta: -1, atEnd: current === 0 },
+        { label: "다음", icon: ChevronRight, delta: 1, atEnd: current === last },
+      ].map(({ label, icon, delta, atEnd }) => (
+        <Button
+          key={label}
+          accessibilityLabel={label}
+          accessibilityState={{ disabled: atEnd }}
+          variant="ghost"
+          size="icon"
+          className={cn("size-11 border border-border", atEnd && "opacity-40")}
+          onPress={() => handleMove(delta)}
+        >
+          <Icon
+            as={icon}
+            size={18}
+            className="text-foreground"
+          />
+        </Button>
+      ))}
+    </View>
+  );
+
+  return (
+    <HomeSection
+      title={title}
+      introduction={introduction}
+      onMore={onMore}
+      headerActions={controls}
+    >
+      {isWide ? (
+        <View className="flex-row gap-3">
+          {Array.from({ length: PAGE_LIMIT }, (_, column) => (
+            <View
+              key={shown[column]?.id ?? column}
+              className="min-w-0 flex-1"
+            >
+              {shown[column]?.render(true)}
+            </View>
+          ))}
+        </View>
+      ) : pages.length === 1 ? (
+        shown[0]?.render(true)
+      ) : (
+        <ScrollView
+          ref={viewport}
+          className="min-w-0"
+          horizontal
+          pagingEnabled
+          disableIntervalMomentum
+          showsHorizontalScrollIndicator={false}
+          scrollEventThrottle={16}
+          onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+          onScroll={(event) => {
+            offset.current = event.nativeEvent.contentOffset.x;
+            handleSettle();
+          }}
+          onTouchStart={() => {
+            isTouching.current = true;
+            clearSettleTimer();
+          }}
+          onTouchEnd={() => {
+            isTouching.current = false;
+            handleSettle();
+          }}
+          onTouchCancel={() => {
+            isTouching.current = false;
+            handleSettle();
+          }}
+        >
+          {pages.map((page, pageIndex) => (
+            <View
+              key={page.id}
+              className="shrink-0"
+              style={{ width }}
+              aria-hidden={pageIndex !== current}
+              importantForAccessibility={pageIndex === current ? "auto" : "no-hide-descendants"}
+            >
+              {"render" in page ? (
+                page.render(pageIndex === current)
+              ) : (
+                <View className="flex-1 items-center justify-center p-6">
+                  <Text className="text-center text-sm text-muted-foreground">{page.title}</Text>
+                </View>
+              )}
+            </View>
+          ))}
+        </ScrollView>
+      )}
+    </HomeSection>
+  );
+}
+
+export { CardPager, PAGE_LIMIT };
