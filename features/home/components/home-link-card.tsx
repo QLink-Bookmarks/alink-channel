@@ -29,7 +29,8 @@ function HomeLinkCard({ link, reason, summary, href, isActive, actions }: HomeLi
 
   const card = (
     <Pressable
-      accessibilityRole="link"
+      accessible={isActive}
+      accessibilityRole={isActive ? "link" : "none"}
       accessibilityLabel={`${title}, ${reason}`}
       tabIndex={isWeb ? (isActive ? 0 : -1) : undefined}
       onPress={isWeb ? undefined : () => router.push(href)}
