@@ -89,12 +89,11 @@ it("requests a limited due list, keeps completed rows until refresh, and restore
   });
   toggle(1);
   toggle(2);
-  expect(titles()).toEqual(["액션 3", "액션 1", "액션 2"]);
+  await waitFor(() => expect(titles()).toEqual(["액션 3", "액션 1", "액션 2"]));
   expect(screen.getAllByTestId("todo-item-reminder")).toHaveLength(1);
-  await waitFor(() => expect(saveCompletion).toHaveBeenCalledTimes(2));
-  await act(async () => {});
+  expect(saveCompletion).toHaveBeenCalledTimes(2);
   toggle(1);
-  expect(titles()).toEqual(["액션 1", "액션 3", "액션 2"]);
+  await waitFor(() => expect(titles()).toEqual(["액션 1", "액션 3", "액션 2"]));
   expect(screen.getByText("3개")).toBeTruthy();
   expect(getList).toHaveBeenCalledTimes(1);
 
@@ -127,7 +126,7 @@ it("ignores a second press during a pending save and rolls back a failed write",
     within(screen.getAllByTestId("today-action-row")[2]).queryByTestId("todo-item-reminder"),
   ).toBeNull();
   await act(async () => reject(new Error("failed")));
-  expect(titles()).toEqual(["액션 1", "액션 2", "액션 3"]);
+  await waitFor(() => expect(titles()).toEqual(["액션 1", "액션 2", "액션 3"]));
   expect(
     screen.getByRole("checkbox", { name: "액션 1 완료" }).props.accessibilityState.checked,
   ).toBe(false);

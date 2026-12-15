@@ -267,6 +267,28 @@ test("rolls back a failed check and keeps rapid presses consistent with the acti
   else await expect(check(page, "액션 1")).toHaveCount(0);
 });
 
+test("mobile home keeps its completed row after returning from a linked detail", async ({
+  page,
+}) => {
+  test.skip(isWideProject(), "Wide home refreshes on return.");
+  await setup(page, upcomingTodos(1));
+  await page.goto("/home");
+  const saved = page.waitForResponse(
+    (response) => response.url().endsWith("/1/completed") && response.ok(),
+  );
+  await check(page, "액션 1").click();
+  await saved;
+  await row(page, "액션 1").getByRole("link").click();
+  await expect(page.getByTestId("link-detail-title")).toHaveText(link.title);
+  await page.getByRole("button", { name: "뒤로" }).click();
+  await expect(page).toHaveURL(/\/home$/);
+  await expect(titles(page)).toHaveText(["액션 1"]);
+  await expect(check(page, "액션 1")).toBeChecked();
+  await expect(section(page).getByText("1개", { exact: true })).toBeVisible();
+  await reloadHome(page);
+  await expect(section(page)).toHaveCount(0);
+});
+
 test("skips the action request at zero and hides the section if the fetched list is empty", async ({
   page,
 }) => {
