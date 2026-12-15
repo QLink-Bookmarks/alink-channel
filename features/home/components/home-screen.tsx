@@ -1,0 +1,152 @@
+import * as React from "react";
+import { type GestureResponderEvent, RefreshControl, ScrollView, View } from "react-native";
+
+import { Text } from "@/components/ui/text";
+import { HomeEmptyState } from "@/features/imports/components/flow/home-empty-state";
+import { getLinks } from "@/features/links/api";
+import { getLinksQueryKey } from "@/features/links/queries";
+import { useShellActions } from "@/features/navigation/hooks/use-shell-actions";
+import { usePullToRefresh } from "@/lib/hooks/use-pull-to-refresh";
+import { useQuery } from "@tanstack/react-query";
+
+import { useHomeSummaryQuery } from "../queries";
+import { HomeSkeleton } from "./home-skeleton";
+
+import { useFocusEffect } from "expo-router";
+
+const ACCOUNT_LINKS = { size: 1 };
+const WEB_PULL_DISTANCE = 64;
+
+function useHomeAccountLinksQuery(enabled: boolean, isWide: boolean) {
+  return useQuery({
+    enabled,
+    queryKey: getLinksQueryKey(ACCOUNT_LINKS),
+    queryFn: async () => {
+      const response = await getLinks(ACCOUNT_LINKS);
+      if (!response.success || !response.data) {
+        throw new Error("Home links are unavailable");
+      }
+      return response.data;
+    },
+    refetchOnMount: isWide ? "always" : true,
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+}
+
+function openWideNewLink() {
+  window.dispatchEvent(
+    new KeyboardEvent("keydown", { code: "KeyN", key: "n", altKey: true, bubbles: true }),
+  );
+}
+
+function HomeScreen({ isWide }: { isWide: boolean }) {
+  const shellActions = useShellActions();
+  const summaryQuery = useHomeSummaryQuery();
+  const summary = summaryQuery.isError ? undefined : summaryQuery.data;
+  const shouldProbeAccount = summaryQuery.isFetched && summary === undefined;
+  const accountLinks = useHomeAccountLinksQuery(shouldProbeAccount, isWide);
+  const isEmpty = summary ? summary.linkCount === 0 : accountLinks.data?.isEmpty === true;
+  const { isRefreshing, handleRefresh } = usePullToRefresh(() =>
+    Promise.allSettled([
+      summaryQuery.refetch({ cancelRefetch: false }),
+      ...(shouldProbeAccount ? [accountLinks.refetch({ cancelRefetch: false })] : []),
+    ]),
+  );
+  const hasFocused = React.useRef(false);
+  useFocusEffect(
+    React.useCallback(() => {
+      if (isWide && hasFocused.current) {
+        handleRefresh();
+      }
+      hasFocused.current = true;
+    }, [handleRefresh, isWide]),
+  );
+
+  const isLoading = !summaryQuery.isFetched || (shouldProbeAccount && !accountLinks.isFetched);
+  const settledIsEmpty = React.useRef<boolean | null>(null);
+  React.useEffect(() => {
+    if (!isLoading) {
+      settledIsEmpty.current = isEmpty;
+    }
+  }, [isEmpty, isLoading]);
+
+  const scrollOffset = React.useRef(0);
+  const pullStart = React.useRef<{ x: number; y: number } | null>(null);
+  function handleTouchStart(event: GestureResponderEvent) {
+    const { touches } = event.nativeEvent;
+    pullStart.current =
+      scrollOffset.current <= 0 && touches.length === 1
+        ? { x: touches[0].pageX, y: touches[0].pageY }
+        : null;
+  }
+  function handleTouchEnd(event: GestureResponderEvent) {
+    const start = pullStart.current;
+    pullStart.current = null;
+    const touch = event.nativeEvent.changedTouches[0];
+    if (start && touch) {
+      const distance = touch.pageY - start.y;
+      if (distance >= WEB_PULL_DISTANCE && distance > Math.abs(touch.pageX - start.x)) {
+        handleRefresh();
+      }
+    }
+  }
+  const isMobileWeb = process.env.EXPO_OS === "web" && !isWide;
+
+  return (
+    <ScrollView
+      className="flex-1"
+      contentContainerClassName={isWide ? "grow px-6 py-7" : "grow px-4 pt-4 pb-20"}
+      contentInsetAdjustmentBehavior="automatic"
+      refreshControl={
+        !isWide && !isMobileWeb ? (
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={handleRefresh}
+          />
+        ) : undefined
+      }
+      onScroll={
+        isMobileWeb
+          ? (event) => {
+              scrollOffset.current = event.nativeEvent.contentOffset.y;
+            }
+          : undefined
+      }
+      scrollEventThrottle={16}
+      onTouchStart={isMobileWeb ? handleTouchStart : undefined}
+      onTouchEnd={isMobileWeb ? handleTouchEnd : undefined}
+      onTouchCancel={
+        isMobileWeb
+          ? () => {
+              pullStart.current = null;
+            }
+          : undefined
+      }
+    >
+      <Text
+        variant="h1"
+        accessibilityRole="header"
+        className="absolute size-px overflow-hidden web:sr-only"
+      >
+        홈
+      </Text>
+      {isLoading && settledIsEmpty.current === null ? (
+        <HomeSkeleton isWide={isWide} />
+      ) : (isLoading ? settledIsEmpty.current : isEmpty) ? (
+        <HomeEmptyState
+          className="flex-1 web:[&_[role=button]]:min-h-11"
+          onAddLink={isWide ? openWideNewLink : shellActions?.openNewLink}
+        />
+      ) : (
+        <View
+          className="flex-1 gap-6"
+          testID="home-content"
+        />
+      )}
+    </ScrollView>
+  );
+}
+
+export { HomeScreen };
