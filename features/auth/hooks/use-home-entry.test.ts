@@ -1,3 +1,4 @@
+import { rememberReturnDestination } from "@/features/navigation/lib/return-destination";
 import { useInviteStore } from "@/stores/invite";
 import { useShareIntentStore } from "@/stores/share-intent";
 import { act, renderHook } from "@testing-library/react-native";
@@ -7,10 +8,11 @@ import { goHomeAfterInvite, useHomeEntry } from "./use-home-entry";
 const mockRouter = { replace: jest.fn(), setParams: jest.fn() };
 const mockConsumeReturn = jest.fn();
 let mockPathname = "/home";
+let mockParams: { linkId?: string } = {};
 
 jest.mock("expo-router", () => ({
   useFocusEffect: jest.requireActual("react").useEffect,
-  useGlobalSearchParams: () => ({}),
+  useGlobalSearchParams: () => mockParams,
   usePathname: () => mockPathname,
   useRouter: () => mockRouter,
 }));
@@ -33,6 +35,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockConsumeReturn.mockReturnValue(null);
   mockPathname = "/home";
+  mockParams = {};
   useInviteStore.setState({ hasHydrated: true, pending: null });
   useShareIntentStore.setState({ hasHydrated: true, pending: null });
 });
@@ -102,4 +105,42 @@ it("opens a live share once while already on home", () => {
   );
   expect(useShareIntentStore.getState().pending).toBeNull();
   expect(mockRouter.replace).not.toHaveBeenCalled();
+});
+
+it("resumes an invite before a share from the links entry", () => {
+  mockPathname = "/links";
+  mockParams = { linkId: "7" };
+  const invite = { folderId: "3", token: "invite-token" };
+  const share = { url: "https://example.com/share" };
+  useInviteStore.setState({ pending: invite });
+  useShareIntentStore.setState({ pending: share });
+  renderHook(useHomeEntry);
+  runEntryFrame();
+
+  expect(rememberReturnDestination).toHaveBeenCalledWith("/links?linkId=7");
+  expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: "/invite", params: invite });
+  expect(useShareIntentStore.getState().pending).toBe(share);
+});
+
+it("opens a stored share from links without overwriting the original destination", () => {
+  mockPathname = "/links";
+  const share = { url: "https://example.com/share" };
+  useShareIntentStore.setState({ pending: share });
+  renderHook(useHomeEntry);
+  runEntryFrame();
+
+  expect(mockRouter.setParams).toHaveBeenCalledWith(
+    expect.objectContaining({ pendingShareUrl: share.url }),
+  );
+  expect(rememberReturnDestination).not.toHaveBeenCalled();
+  expect(mockConsumeReturn).not.toHaveBeenCalled();
+});
+
+it("resumes the original protected destination from the links entry", () => {
+  mockPathname = "/links";
+  mockConsumeReturn.mockReturnValue("/folders/3?linkId=7");
+  renderHook(useHomeEntry);
+  runEntryFrame();
+
+  expect(mockRouter.replace).toHaveBeenCalledWith("/folders/3?linkId=7");
 });

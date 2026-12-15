@@ -67,6 +67,7 @@ async function setUp(
     cancelPopupOnce?: boolean;
     connectionSessionExpired?: boolean;
     callbackResponse?: Promise<void>;
+    entryScreen?: "HOME" | "LINKS";
   } = {},
 ) {
   let agreed = !options.needsConsent;
@@ -164,6 +165,7 @@ async function setUp(
 
   return mockApi(page, {
     seedSession: !options.guest && !options.refresh,
+    entryScreen: options.entryScreen,
     folders: [folder, { ...folder, id: 4, name: "수락한 초대 폴더" }],
     links: [link],
     details: { 7: makeDetail(link) },
@@ -425,6 +427,16 @@ test("guest resumes the original folder and overlay after reloading login", asyn
   await expect(page).toHaveURL("/privacy");
   await page.goto("/home");
   await expectHome(page);
+});
+
+test("resumes protected settings after login with links as the entry screen", async ({ page }) => {
+  await setUp(page, { guest: true, entryScreen: "LINKS" });
+  await page.goto("/settings");
+  await expect(page).toHaveURL("/login");
+  await page.reload();
+  await signIn(page);
+  await expect(page).toHaveURL("/settings");
+  await expect(page.getByText("기본 진입 화면", { exact: true })).toBeVisible();
 });
 
 for (const resource of ["/folders/3", "/links/7"] as const) {
@@ -1039,3 +1051,25 @@ for (const [invite, share] of [
     }
   });
 }
+
+test("resumes invite, share, and the originally requested settings with links as the entry screen", async ({
+  page,
+}) => {
+  const state = await setUp(page, {
+    needsConsent: true,
+    invite: "success",
+    share: true,
+    entryScreen: "LINKS",
+  });
+  await page.goto("/settings");
+  await agree(page);
+  await expect(page).toHaveURL(/\/invite\?/);
+  await page.getByRole("button", { name: "폴더로 이동", exact: true }).click();
+  await expect(page).toHaveURL("/folders/4");
+
+  await page.goto("/links");
+  await expect(page.getByRole("textbox", { name: "URL", exact: true })).toHaveValue(sharedUrl);
+  await page.getByRole("button", { name: "닫기", exact: true }).last().click();
+  await expect(page).toHaveURL("/settings");
+  expect(state.requests.filter(({ path }) => path === "/api/folders/4/members")).toHaveLength(1);
+});
