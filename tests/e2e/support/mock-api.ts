@@ -1087,6 +1087,7 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
             createdAt: todo.createdAt ?? DEFAULT_TODO_CREATED_AT,
             status: todoStatusOf(todo),
           }));
+        if (reminderAt !== "due") return json(scroll(todos));
         const page = paginate(todos, url);
         return json(scroll(page.contents, page.nextCursor));
       }
