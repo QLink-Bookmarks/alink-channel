@@ -77,7 +77,7 @@ it("keeps a named, empty favorites section and skips its list when the count is 
   });
   renderHome();
   expect(await screen.findByText("즐겨찾기가 아직 없어요.")).toBeTruthy();
-  expect(screen.getByLabelText("별")).toBeTruthy();
+  expect(screen.getByLabelText("즐겨찾기가 아직 없어요. 별을 눌러 추가해보세요")).toBeTruthy();
   expect(getLinkList).not.toHaveBeenCalled();
 });
 

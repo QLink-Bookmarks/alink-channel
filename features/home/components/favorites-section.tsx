@@ -17,6 +17,7 @@ import { Image } from "expo-image";
 import { Star } from "lucide-react-native/icons";
 
 const FAVORITES_LIMIT = 8;
+const isWeb = process.env.EXPO_OS === "web";
 
 function FavoriteTile({ link, isWide }: { link: LinkListItem; isWide: boolean }) {
   const [failedThumbnail, setFailedThumbnail] = React.useState<string | null>(null);
@@ -24,7 +25,7 @@ function FavoriteTile({ link, isWide }: { link: LinkListItem; isWide: boolean })
   const domain = getDomainFromUrl(url);
   const canOpen = isPreviewableUrl(url);
   const webLink =
-    process.env.EXPO_OS === "web" && canOpen
+    isWeb && canOpen
       ? { href: url, hrefAttrs: { target: "_blank", rel: "noopener noreferrer" } }
       : undefined;
 
@@ -100,12 +101,23 @@ function FavoritesSection({ links, isWide, isLoading, isError, onMore }: Favorit
         <FavoritesSkeleton isWide={isWide} />
       ) : shownLinks.length === 0 ? (
         <View className="flex-row flex-wrap items-center gap-x-1">
-          <Text className="text-sm text-muted-foreground">즐겨찾기가 아직 없어요.</Text>
-          <View className="flex-row items-center gap-0.5">
+          <Text
+            accessibilityLabel={
+              isWeb ? undefined : "즐겨찾기가 아직 없어요. 별을 눌러 추가해보세요"
+            }
+            className="text-sm text-muted-foreground"
+          >
+            즐겨찾기가 아직 없어요.
+          </Text>
+          <View
+            aria-hidden={!isWeb}
+            importantForAccessibility={isWeb ? "auto" : "no-hide-descendants"}
+            className="flex-row items-center gap-0.5"
+          >
             <View
-              accessibilityRole={process.env.EXPO_OS === "web" ? "image" : "text"}
+              accessibilityRole="image"
               accessibilityLabel="별"
-              accessible
+              accessible={isWeb}
               className="items-center"
             >
               <Icon
