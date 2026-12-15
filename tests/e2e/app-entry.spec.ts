@@ -414,7 +414,7 @@ test("guest resumes the original folder and overlay after reloading login", asyn
   page,
   isMobile,
 }) => {
-  const state = await setUp(page, { guest: true, entryScreen: "LINKS" });
+  const state = await setUp(page, { guest: true });
   await page.goto("/privacy");
   await page.goto(destination);
   await expect(page).toHaveURL("/login");
@@ -427,6 +427,16 @@ test("guest resumes the original folder and overlay after reloading login", asyn
   await expect(page).toHaveURL("/privacy");
   await page.goto("/home");
   await expectHome(page);
+});
+
+test("resumes protected settings after login with links as the entry screen", async ({ page }) => {
+  await setUp(page, { guest: true, entryScreen: "LINKS" });
+  await page.goto("/settings");
+  await expect(page).toHaveURL("/login");
+  await page.reload();
+  await signIn(page);
+  await expect(page).toHaveURL("/settings");
+  await expect(page.getByText("기본 진입 화면", { exact: true })).toBeVisible();
 });
 
 for (const resource of ["/folders/3", "/links/7"] as const) {
@@ -1003,8 +1013,7 @@ for (const [invite, share] of [
   test(`invite ${invite}, share=${share}, then resume the protected destination`, async ({
     page,
   }) => {
-    const entryScreen = invite === "success" && share ? "LINKS" : "HOME";
-    const state = await setUp(page, { needsConsent: true, invite, share, entryScreen });
+    const state = await setUp(page, { needsConsent: true, invite, share });
     await page.goto("/folders/3");
     await agree(page);
     await expect(page).toHaveURL(/\/invite\?/);
@@ -1022,7 +1031,7 @@ for (const [invite, share] of [
     if (!isAccepted) await expectHome(page);
     await expect(sharedUrlField).toHaveCount(0);
     await page.reload();
-    if (isAccepted) await page.goto(entryScreen === "LINKS" ? "/links" : "/home");
+    if (isAccepted) await page.goto("/home");
     if (share) {
       await expect(sharedUrlField).toHaveValue(sharedUrl);
       await page.getByRole("button", { name: "닫기", exact: true }).last().click();
@@ -1042,3 +1051,25 @@ for (const [invite, share] of [
     }
   });
 }
+
+test("resumes invite, share, and the originally requested settings with links as the entry screen", async ({
+  page,
+}) => {
+  const state = await setUp(page, {
+    needsConsent: true,
+    invite: "success",
+    share: true,
+    entryScreen: "LINKS",
+  });
+  await page.goto("/settings");
+  await agree(page);
+  await expect(page).toHaveURL(/\/invite\?/);
+  await page.getByRole("button", { name: "폴더로 이동", exact: true }).click();
+  await expect(page).toHaveURL("/folders/4");
+
+  await page.goto("/links");
+  await expect(page.getByRole("textbox", { name: "URL", exact: true })).toHaveValue(sharedUrl);
+  await page.getByRole("button", { name: "닫기", exact: true }).last().click();
+  await expect(page).toHaveURL("/settings");
+  expect(state.requests.filter(({ path }) => path === "/api/folders/4/members")).toHaveLength(1);
+});
