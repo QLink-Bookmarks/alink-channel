@@ -2,11 +2,11 @@ import { BottomTabs } from "@/components/layout/bottom-tabs";
 
 import type { MobileTabKey } from "../types";
 
-import { BookCopyIcon, Folder, House, ListTodo, Settings } from "lucide-react-native";
+import { Folder, House, Link, ListTodo, Settings } from "lucide-react-native";
 
 const mobileTabItems = [
   { key: "home", label: "홈", icon: House, href: "/home" },
-  { key: "links", label: "링크", icon: BookCopyIcon, href: "/links" },
+  { key: "links", label: "링크", icon: Link, href: "/links" },
   { key: "folders", label: "폴더", icon: Folder, href: "/folders" },
   { key: "todos", label: "액션", icon: ListTodo, href: "/todos" },
   { key: "settings", label: "설정", icon: Settings, href: "/settings" },
