@@ -27,7 +27,6 @@ function HomeLinkCard({ link, reason, summary, href, isActive, actions }: HomeLi
   const [failedThumbnail, setFailedThumbnail] = React.useState<string | null>(null);
   const { url, title, thumbnailUrl, faviconUrl } = link;
   const domain = getDomainFromUrl(url);
-  const summaryText = summary?.trim();
   const accessibilityLabel = `${title}, ${reason}`;
 
   function handleOpen() {
@@ -83,18 +82,14 @@ function HomeLinkCard({ link, reason, summary, href, isActive, actions }: HomeLi
         <Text
           accessible={isIOS && isActive ? true : undefined}
           accessibilityRole={isIOS && isActive ? "link" : undefined}
-          accessibilityLabel={
-            isIOS && isActive
-              ? [title, reason, summaryText, domain].filter(Boolean).join(", ")
-              : undefined
-          }
+          accessibilityLabel={isIOS && isActive ? accessibilityLabel : undefined}
           onPress={isIOS ? handleOpen : undefined}
           className="text-base font-semibold leading-snug"
           numberOfLines={2}
         >
           {title}
         </Text>
-        {summaryText ? (
+        {summary?.trim() ? (
           <Text
             aria-hidden={isIOS}
             className="text-sm leading-snug text-muted-foreground"
