@@ -180,7 +180,7 @@ test.describe("wide sidebar folder sections", () => {
     const fixed = [
       page.getByRole("button", { name: /새 링크/ }).first(),
       page.getByRole("button", { name: /^홈$/ }),
-      page.getByRole("button", { name: /^전체$/ }),
+      page.getByRole("button", { name: /^링크$/ }),
       page.getByRole("button", { name: /^액션$/ }),
       toggle(page, "내 폴더"),
       toggle(page, "공유 폴더"),
@@ -404,7 +404,7 @@ test.describe("wide sidebar folder sections", () => {
     await expect(page).toHaveURL(/\/folders\/34$/);
     for (const [name, url] of [
       [/^홈$/, /\/home$/],
-      [/^전체$/, /\/links/],
+      [/^링크$/, /\/links/],
       [/^액션$/, /\/todos$/],
     ] as const) {
       await page.getByRole("button", { name }).click();
@@ -510,7 +510,7 @@ test.describe("wide sidebar folder states", () => {
     await expect(area.getByText("폴더를 불러오지 못했어요")).toBeVisible({ timeout: 30_000 });
     await expect(uncategorized(page)).toHaveAccessibleName("미분류");
     for (const [name, url] of [
-      [/^전체$/, /\/links/],
+      [/^링크$/, /\/links/],
       [/^액션$/, /\/todos$/],
       [/^홈$/, /\/home$/],
     ] as const) {
@@ -734,7 +734,7 @@ test.describe("wide sidebar folder states", () => {
     await expect(folderRow(page, 5)).toHaveAccessibleName("폴더 5, 링크 0개");
     await expect(folderRow(page, 5)).toHaveAttribute("aria-current", "page");
     await expect(folderRow(page, 4)).not.toHaveAttribute("aria-current", "page");
-    for (const name of [/^홈$/, /^전체$/, /^액션$/]) {
+    for (const name of [/^홈$/, /^링크$/, /^액션$/]) {
       await expect(page.getByRole("button", { name })).not.toHaveAttribute("aria-selected");
     }
     await expect(folderRow(page, 5)).not.toHaveAttribute("aria-selected");
@@ -961,7 +961,7 @@ test.describe("wide sidebar at low heights", () => {
     await expect(page).toHaveURL(/\/folders\/7$/);
   });
 
-  test("no path shows on 홈, 전체, 액션 or 미분류, nor while folders first load", async ({
+  test("no path shows on 홈, 링크, 액션 or 미분류, nor while folders first load", async ({
     page,
   }) => {
     await mockApi(page, { folders: makeFolders(10, 3), folderPages: { delayMs: { 0: 3000 } } });
@@ -978,7 +978,7 @@ test.describe("wide sidebar at low heights", () => {
 
     for (const [name, url] of [
       [/^홈$/, /\/home$/],
-      [/^전체$/, /\/links/],
+      [/^링크$/, /\/links/],
       [/^액션$/, /\/todos$/],
       [/^미분류/, /\/folders\/0$/],
     ] as const) {

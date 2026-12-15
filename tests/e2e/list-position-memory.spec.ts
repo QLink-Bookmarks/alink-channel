@@ -250,9 +250,9 @@ async function maxScrollTopOf(anchor: Locator) {
 test.describe("mobile tabs", () => {
   test.skip(() => isWideProject(), "web mobile bottom tabs");
 
-  test("home and todos each come back where they were left", async ({ page }) => {
+  test("links and todos each come back where they were left", async ({ page }) => {
     await mockScreens(page);
-    await page.goto("/home");
+    await page.goto("/links");
     await expect(linkCards(page)).toHaveCount(30);
     await scrollListTo(page, linkCards(page), 1500);
 
@@ -261,8 +261,8 @@ test.describe("mobile tabs", () => {
     await expect(todoCards(page).first()).toBeVisible();
     await scrollListTo(page, todoCards(page), 900);
 
-    await pressBottomTab(page, "홈");
-    await expect(page).toHaveURL(/\/home$/);
+    await pressBottomTab(page, "링크");
+    await expect(page).toHaveURL(/\/links$/);
     await expectScrollTop(linkCards(page), 1500);
 
     await pressBottomTab(page, "액션");
@@ -271,23 +271,23 @@ test.describe("mobile tabs", () => {
 
   test("pressing the current tab keeps the position", async ({ page }) => {
     await mockScreens(page);
-    await page.goto("/home");
+    await page.goto("/links");
     await expect(linkCards(page)).toHaveCount(30);
     await scrollListTo(page, linkCards(page), 1200);
 
-    await pressBottomTab(page, "홈");
-    await expect(page).toHaveURL(/\/home$/);
+    await pressBottomTab(page, "링크");
+    await expect(page).toHaveURL(/\/links$/);
     await expectScrollTopToStay(linkCards(page), 1200);
   });
 
   test("a list left at the top comes back at the top", async ({ page }) => {
     await mockScreens(page);
-    await page.goto("/home");
+    await page.goto("/links");
     await expect(linkCards(page)).toHaveCount(30);
 
     await pressBottomTab(page, "액션");
     await expect(todoCards(page).first()).toBeVisible();
-    await pressBottomTab(page, "홈");
+    await pressBottomTab(page, "링크");
     await expectScrollTop(linkCards(page), 0);
   });
 
@@ -299,7 +299,7 @@ test.describe("mobile tabs", () => {
     await expect(todoCards(page)).toHaveCount(45);
     await scrollListTo(page, todoCards(page), 700);
 
-    await pressBottomTab(page, "홈");
+    await pressBottomTab(page, "링크");
     await expect(linkCards(page).first()).toBeVisible();
     await pressBottomTab(page, "액션");
 
@@ -432,7 +432,7 @@ test.describe("wide sidebar", () => {
     await pressSidebar(page, "홈");
     await expect(page).toHaveURL(/\/home$/);
 
-    await pressSidebar(page, "전체");
+    await pressSidebar(page, "링크");
     await expectScrollTop(linkCards(page), 900);
     await pressSidebar(page, "공부");
     await expectScrollTop(linkCards(page), 700);

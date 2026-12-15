@@ -19,9 +19,9 @@ describe("getRedirectHref on mobile", () => {
     expect(redirect(false, "/links/", { linkId: "5" })).toBe("/links/5");
   });
 
-  it("sends /links without a link to home", () => {
-    expect(redirect(false, "/links")).toBe("/home");
-    expect(redirect(false, "/links/")).toBe("/home");
+  it("keeps /links without a linkId", () => {
+    expect(redirect(false, "/links")).toBeUndefined();
+    expect(redirect(false, "/links/")).toBeUndefined();
   });
 
   it.each(["/home", "/folders", "/folders/3", "/todos", "/notifications"])(
@@ -95,7 +95,7 @@ describe("getRedirectHref on wide", () => {
 });
 
 describe("isMobileTabRootPath", () => {
-  it.each(["/home", "/folders", "/todos", "/settings", "/folders/", "/settings/"])(
+  it.each(["/home", "/links", "/folders", "/todos", "/settings", "/folders/", "/settings/"])(
     "treats %s as a bottom tab root",
     (pathname) => {
       expect(isMobileTabRootPath(pathname)).toBe(true);
@@ -104,7 +104,6 @@ describe("isMobileTabRootPath", () => {
 
   it.each([
     "/",
-    "/links",
     "/links/5",
     "/folders/3",
     "/folders/0",
@@ -116,6 +115,12 @@ describe("isMobileTabRootPath", () => {
     "/homepage",
   ])("does not treat %s as a bottom tab root", (pathname) => {
     expect(isMobileTabRootPath(pathname)).toBe(false);
+  });
+});
+
+describe("mobile links routes", () => {
+  it("selects the links tab on the list route", () => {
+    expect(getMobileTabActiveItem("/links")).toBe("links");
   });
 });
 

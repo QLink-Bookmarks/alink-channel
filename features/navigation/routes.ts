@@ -12,7 +12,7 @@ const folderLabels: Record<string, string> = {
   product: "Product",
 };
 
-const MOBILE_TAB_ROOT_PATHS = ["/home", "/folders", "/todos", "/settings"];
+const MOBILE_TAB_ROOT_PATHS = ["/home", "/links", "/folders", "/todos", "/settings"];
 
 function normalizePathname(pathname: string) {
   if (!pathname || pathname === "/") {
@@ -112,6 +112,10 @@ function getWideSidebarActiveItem(pathname: string): WideSidebarKey | null {
 function getMobileTabActiveItem(pathname: string): MobileTabKey | null {
   if (pathname === "/home") {
     return "home";
+  }
+
+  if (pathname === "/links") {
+    return "links";
   }
 
   if (pathname === "/folders" || isFolderDetailPath(pathname)) {
@@ -267,10 +271,6 @@ function getRedirectHref({ isWideView, pathname, searchParams }: ShellRouteState
     const targetHref = `/links/${encodeURIComponent(linkId)}`;
 
     return normalizedPathname === targetHref ? undefined : targetHref;
-  }
-
-  if (!isWideView && normalizedPathname === "/links") {
-    return "/home";
   }
 
   if (isWideView && linkId && !canOpenWideOverlayInPlace(normalizedPathname)) {
