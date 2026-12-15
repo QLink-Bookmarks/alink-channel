@@ -119,8 +119,8 @@ describe("isMobileTabRootPath", () => {
 });
 
 describe("mobile links routes", () => {
-  it.each(["/links", "/links/5"])("selects the links tab on %s", (pathname) => {
-    expect(getMobileTabActiveItem(pathname)).toBe("links");
+  it("selects the links tab on the list route", () => {
+    expect(getMobileTabActiveItem("/links")).toBe("links");
   });
 });
 

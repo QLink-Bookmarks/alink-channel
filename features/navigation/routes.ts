@@ -114,7 +114,7 @@ function getMobileTabActiveItem(pathname: string): MobileTabKey | null {
     return "home";
   }
 
-  if (pathname === "/links" || isLinkDetailPath(pathname)) {
+  if (pathname === "/links") {
     return "links";
   }
 
