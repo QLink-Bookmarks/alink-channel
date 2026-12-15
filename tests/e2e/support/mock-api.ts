@@ -1,5 +1,6 @@
 import type { Page, Route } from "@playwright/test";
 
+import type { UserEntryScreen } from "../../../features/account/types";
 import { FOLDER_API_ERROR_CODES } from "../../../features/folders/lib/folder-api-errors";
 
 /**
@@ -172,6 +173,7 @@ type MockApiOptions = {
   todos?: MockTodo[];
   notifications?: MockNotification[];
   folderMembers?: Record<number, MockFolderMembers>;
+  entryScreen?: UserEntryScreen;
   /** Custom handlers checked first, keyed by `METHOD /api/path` (path without query). */
   handlers?: Record<string, Handler>;
   /** Seed the tab's `qlink-auth` record before every load (default true). */
@@ -199,20 +201,26 @@ function envelope(data: unknown) {
   return { success: true, data, error: null };
 }
 
+function settingsData(
+  theme: "light" | "dark",
+  accent: "gray" | "pink" | "blue",
+  entryScreen: UserEntryScreen,
+) {
+  return {
+    display: { theme, accent },
+    behavior: { allowsReminderNotification: false, entryScreen },
+    ai: { defaultProvider: null, defaultModel: null },
+    providers: [],
+  };
+}
+
 /** Serves the settings endpoint with the given theme and accent. */
 function settingsHandler(theme: "light" | "dark", accent: "gray" | "pink" | "blue"): Handler {
   return (route) =>
     route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify(
-        envelope({
-          display: { theme, accent },
-          behavior: { allowsReminderNotification: false },
-          ai: { defaultProvider: null, defaultModel: null },
-          providers: [],
-        }),
-      ),
+      body: JSON.stringify(envelope(settingsData(theme, accent, "HOME"))),
     });
 }
 
@@ -349,7 +357,11 @@ function countTodos(
   return counts;
 }
 
-function filterLinks(links: MockLink[], url: URL) {
+function isRecentLink(link: MockLink, now: number) {
+  return Date.parse(link.createdAt) >= now - 96 * HOUR_MS;
+}
+
+function filterLinks(links: MockLink[], url: URL, createdAt: string | null) {
   let result = links;
   const folderId = url.searchParams.get("folderId");
   if (folderId != null) {
@@ -361,6 +373,10 @@ function filterLinks(links: MockLink[], url: URL) {
   const isPublic = url.searchParams.get("isPublic");
   if (isPublic === "true" || isPublic === "false") {
     result = result.filter((link) => link.isPublic === (isPublic === "true"));
+  }
+  if (createdAt === "recent") {
+    const now = Date.now();
+    result = result.filter((link) => isRecentLink(link, now));
   }
   return result;
 }
@@ -459,6 +475,19 @@ function compareNotifications(sort: { key: string; direction: "asc" | "desc" }) 
 
 const DEFAULT_TODO_CREATED_AT = "2026-10-29T10:00:00.000Z";
 
+function isDueTodo(todo: MockTodo, now: number) {
+  return (
+    !todo.completedAt && todo.reminderAt != null && Date.parse(todo.reminderAt) < now + 24 * HOUR_MS
+  );
+}
+
+function matchesTodoReminder(todo: MockTodo, reminderAt: string, now: number) {
+  if (reminderAt === "due") return isDueTodo(todo, now);
+  if (todo.completedAt || todo.reminderAt == null) return false;
+  const at = Date.parse(todo.reminderAt);
+  return reminderAt === "overdue" ? at < now : at >= now;
+}
+
 /** #197: done → COMPLETED, not done with a reminder already past → OVERDUE, else ACTIVE. */
 function todoStatusOf(todo: { reminderAt: string | null; completedAt: string | null }) {
   if (todo.completedAt) return "COMPLETED" as MockTodoStatus;
@@ -518,6 +547,7 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
     notifications: options.notifications ?? [],
     folders: options.folders ?? DEFAULT_FOLDERS,
     folderMembers: options.folderMembers ?? {},
+    entryScreen: options.entryScreen ?? "HOME",
     folderPages: {
       failPages: new Set<number>(),
       failAll: false,
@@ -657,12 +687,27 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
         );
       }
       if (method === "GET" && path === "/api/users/me/settings") {
+        return json(envelope(settingsData("light", "gray", state.entryScreen)));
+      }
+      if (method === "PATCH" && path === "/api/users/me/settings") {
+        const entryScreen = (body as { entryScreen?: unknown } | null)?.entryScreen;
+        if (entryScreen != null) {
+          if (entryScreen !== "HOME" && entryScreen !== "LINKS") {
+            const error = errorJson("USER_400_0010", 400);
+            return json(error.body, error.status);
+          }
+          state.entryScreen = entryScreen;
+        }
+        return json(envelope(null));
+      }
+      if (method === "GET" && path === "/api/users/me/home") {
+        const now = Date.now();
         return json(
           envelope({
-            display: { theme: "light", accent: "gray" },
-            behavior: { allowsReminderNotification: false },
-            ai: { defaultProvider: null, defaultModel: null },
-            providers: [],
+            linkCount: state.links.length,
+            favoriteCount: state.links.filter((link) => link.isFavorite).length,
+            recentLinkCount: state.links.filter((link) => isRecentLink(link, now)).length,
+            dueTodoCount: state.todos.filter((todo) => isDueTodo(todo, now)).length,
           }),
         );
       }
@@ -846,12 +891,17 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
         return json(scroll([]));
       }
       if (method === "GET" && path === "/api/links") {
+        const createdAt = url.searchParams.get("createdAt")?.toLowerCase() ?? null;
+        if (createdAt != null && createdAt !== "recent") {
+          const error = errorJson("COMMON_INVALID_FILTER", 400);
+          return json(error.body, error.status);
+        }
         const sort = readListSort(url, LINK_SORT_DEFAULTS);
         if (!sort) {
           const error = errorJson("COMMON_INVALID_SORT_ORDER", 400);
           return json(error.body, error.status);
         }
-        const sorted = [...filterLinks(state.links, url)].sort(compareLinks(sort));
+        const sorted = [...filterLinks(state.links, url, createdAt)].sort(compareLinks(sort));
         const page = paginate(sorted, url);
         return json(scroll(page.contents, page.nextCursor));
       }
@@ -897,8 +947,7 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
           return json(envelope(detail));
         }
         if (method === "DELETE") {
-          delete state.details[id];
-          state.links = state.links.filter((link) => link.id !== id);
+          removeLinks(new Set([id]));
           return json(envelope(null));
         }
         if (method === "PATCH") {
@@ -1007,11 +1056,15 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
       }
       if (method === "GET" && path === "/api/todos") {
         const isCompleted = url.searchParams.get("isCompleted");
+        const reminderAt = url.searchParams.get("reminderAt")?.toLowerCase() ?? null;
         const status = url.searchParams.get("status")?.toUpperCase() ?? null;
         const isKnownStatus = status === "ACTIVE" || status === "OVERDUE" || status === "COMPLETED";
+        const isKnownReminder =
+          reminderAt === "overdue" || reminderAt === "upcoming" || reminderAt === "due";
         if (
           (status != null && !isKnownStatus) ||
-          (status != null && (isCompleted != null || url.searchParams.has("reminderAt")))
+          (reminderAt != null && !isKnownReminder) ||
+          (status != null && (isCompleted != null || reminderAt != null))
         ) {
           const error = errorJson("COMMON_INVALID_FILTER", 400);
           return json(error.body, error.status);
@@ -1021,18 +1074,21 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
           const error = errorJson("COMMON_INVALID_SORT_ORDER", 400);
           return json(error.body, error.status);
         }
+        const now = Date.now();
         const todos = state.todos
           .filter(
             (todo) => isCompleted == null || Boolean(todo.completedAt) === (isCompleted === "true"),
           )
           .filter((todo) => status == null || todoStatusOf(todo) === status)
+          .filter((todo) => reminderAt == null || matchesTodoReminder(todo, reminderAt, now))
           .sort(compareTodos(sort))
           .map((todo) => ({
             ...todo,
             createdAt: todo.createdAt ?? DEFAULT_TODO_CREATED_AT,
             status: todoStatusOf(todo),
           }));
-        return json(scroll(todos));
+        const page = paginate(todos, url);
+        return json(scroll(page.contents, page.nextCursor));
       }
       const completeMatch = path.match(/^\/api\/todos\/(\d+)\/completed$/);
       if (completeMatch && method === "PUT") {
