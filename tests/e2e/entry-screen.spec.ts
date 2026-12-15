@@ -34,10 +34,7 @@ async function signIn(page: Page) {
 
 async function signOut(page: Page) {
   await page.getByRole("button", { name: "로그아웃", exact: true }).click();
-  await page
-    .getByRole("alertdialog")
-    .getByRole("button", { name: "로그아웃", exact: true })
-    .click();
+  await page.getByRole("dialog").getByRole("button", { name: "로그아웃", exact: true }).click();
   await expect(page).toHaveURL("/");
 }
 
