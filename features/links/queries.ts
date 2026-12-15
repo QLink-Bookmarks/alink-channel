@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { homeQueryKeys } from "@/features/home/queries";
 import {
   type QueryClient,
   useInfiniteQuery,
@@ -41,8 +42,8 @@ function getLinkPreviewQueryKey(url: string) {
 const SEARCH_QUERY_KEY_ROOT = ["search"] as const;
 
 /**
- * After a link is deleted, moved or changed: refreshes the link lists and the search
- * results only. Not the `["links"]` root — that would also re-run the previews
+ * After a link is deleted, moved or changed: refreshes the link lists, search
+ * results and home summary. Invalidating the `["links"]` root would also re-run the previews
  * (`staleTime: Infinity`; extracting again uploads the images again) and refetch the
  * details, including the 404 of a deleted link. Details are refreshed by their callers.
  */
@@ -50,6 +51,7 @@ function invalidateLinkListAndSearchQueries(queryClient: QueryClient) {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: getLinkListsQueryKey() }),
     queryClient.invalidateQueries({ queryKey: SEARCH_QUERY_KEY_ROOT }),
+    queryClient.invalidateQueries({ queryKey: homeQueryKeys.summary() }),
   ]);
 }
 
