@@ -119,7 +119,7 @@ async function settledSheetBox(page: Page) {
 async function dragSheetDown(page: Page) {
   const box = await settledSheetBox(page);
   const x = box.x + box.width / 2;
-  const y = box.y - 14;
+  const y = (await boxOf(page.getByText("링크 수정", { exact: true }))).y + 5;
   await page.mouse.move(x, y);
   await page.mouse.down();
   for (let step = 1; step <= 12; step += 1) {
@@ -130,9 +130,7 @@ async function dragSheetDown(page: Page) {
 
 async function tapAboveSheet(page: Page) {
   await settledSheetBox(page);
-  await page
-    .getByRole("button", { name: "Bottom sheet backdrop" })
-    .click({ position: { x: 195, y: 40 } });
+  await page.getByTestId("sheet-backdrop-press").click({ position: { x: 195, y: 4 } });
 }
 
 test.describe("layout", () => {
@@ -797,10 +795,7 @@ test.describe("todo cards and saving edits (#27)", () => {
 
     await page.getByTestId("link-detail-edit").click();
     await title.fill("고친 제목");
-    await settledSheetBox(page);
-    await page
-      .getByRole("button", { name: "Bottom sheet backdrop" })
-      .click({ position: { x: 195, y: 40 } });
+    await tapAboveSheet(page);
     await expect(prompt).toBeVisible();
     await page.getByRole("button", { name: "저장 안 함" }).click();
     await expect(title).toHaveCount(0);
@@ -878,7 +873,7 @@ test.describe("todo cards and saving edits (#27)", () => {
     const { links, details } = buildFixtures();
     const state = await mockApi(page, { links, details });
     await page.route("**/api/links/1", async (route) => {
-      if (route.request().method() === "PATCH") {
+      if (route.request().method() === "PUT") {
         await new Promise((resolve) => setTimeout(resolve, 400));
       }
       await route.fallback();
@@ -892,7 +887,7 @@ test.describe("todo cards and saving edits (#27)", () => {
     await expect(savedToast).toBeVisible();
     await page.waitForTimeout(800);
     expect(
-      state.requests.filter((r) => r.method === "PATCH" && r.path === "/api/links/1"),
+      state.requests.filter((r) => r.method === "PUT" && r.path === "/api/links/1"),
     ).toHaveLength(1);
     await expect(savedToast).toHaveCount(1);
   });
