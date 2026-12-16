@@ -640,20 +640,20 @@ test.describe("keeping the choice", () => {
     await expect(sizeOption(next, "작게")).toHaveAttribute("aria-checked", "true");
   });
 
-  test("signing out and back in on this device keeps the chosen size", async ({ page }) => {
+  test("signing out resets the device choice to the layout default", async ({ page }) => {
     await setup(page);
     await page.goto("/settings");
     await pickSize(page, isWideProject() ? "크게" : "작게");
     await page.getByRole("button", { name: "로그아웃", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "로그아웃" }).click();
     await expect(page.getByTestId("toast-card").getByText("로그아웃 되었어요")).toBeVisible();
-    expect(await storedSize(page)).toBe(isWideProject() ? "large" : "small");
+    expect(await storedSize(page)).toBeNull();
 
     // The mock signs the page back in on the next load.
     await page.goto("/links");
-    await expectColumns(page, 2);
+    await expectColumns(page, isWideProject() ? 4 : 1);
     await page.goto("/settings");
-    await expect(sizeOption(page, isWideProject() ? "크게" : "작게")).toHaveAttribute(
+    await expect(sizeOption(page, isWideProject() ? "작게" : "크게")).toHaveAttribute(
       "aria-checked",
       "true",
     );
