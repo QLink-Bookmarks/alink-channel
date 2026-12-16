@@ -1,7 +1,8 @@
 import { type Page, expect, test } from "@playwright/test";
 
+import { textContrast } from "./support/color";
 import { firstRowCount, isWideProject } from "./support/helpers";
-import { envelope, makeDetail, makeLink, mockApi } from "./support/mock-api";
+import { envelope, makeDetail, makeLink, mockApi, settingsHandler } from "./support/mock-api";
 
 const title = "잊고 있던 링크";
 const introduction = "잊고 계셨던 링크들이에요! 오랜만에 열어볼까요?";
@@ -384,3 +385,35 @@ test("handles loading, retry and empty states on direct list entry", async ({ pa
   await expect(page.getByRole("heading", { name: recentlySaved })).toBeVisible();
   await expect(section(page)).toHaveCount(0);
 });
+
+for (const accent of ["gray", "pink", "blue"] as const) {
+  test(`distinguishes forgotten card actions in dark mode with ${accent}`, async ({ page }) => {
+    const data = fixture(1);
+    await mockApi(page, {
+      ...data,
+      linkViews: { ...data.linkViews, 50: Array(3).fill(daysAgo(0)) },
+      handlers: { "GET /api/users/me/settings": settingsHandler("dark", accent) },
+    });
+    await page.goto("/home");
+    await expect(page.locator("html")).toHaveAttribute("data-accent", accent);
+    await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+    await expect(page.getByTestId("home-content").getByRole("heading", { level: 2 })).toHaveText([
+      "즐겨찾기",
+      "자주 찾는 링크",
+      title,
+      recentlySaved,
+    ]);
+    const card = section(page).getByTestId("home-link-card");
+    await expect(card).toHaveCSS("border-top-width", "1px");
+    await expect(card).toHaveCSS("box-shadow", "none");
+    const background = await card.evaluate((node) => getComputedStyle(node).backgroundColor);
+    await expect(card).not.toHaveCSS("border-top-color", background);
+    for (const button of [exclude(page, 1), remove(page, 1)]) {
+      await expect(button).not.toHaveCSS("background-color", background);
+      await expect(button).toHaveCSS("box-shadow", "none");
+      expect(await textContrast(button.getByText(/제외|삭제/))).toBeGreaterThanOrEqual(4.5);
+    }
+    await remove(page, 1).click();
+    await expect(dialog(page)).toHaveCSS("box-shadow", "none");
+  });
+}
