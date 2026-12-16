@@ -339,7 +339,7 @@ test.describe("folder header actions", () => {
     await expect(visibleDivider(page)).toHaveCount(0);
   });
 
-  test("while my profile loads, a shared folder header shows no action at all", async ({
+  test("a shared folder waits for the profile before showing its header actions", async ({
     page,
   }) => {
     let release: () => void = () => {};
@@ -369,13 +369,24 @@ test.describe("folder header actions", () => {
       }).observe(document, { childList: true, subtree: true });
     });
 
-    await openFolder(page, MEMBER_FOLDER);
-    await page.waitForTimeout(500);
+    const profileRequested = page.waitForRequest(
+      (request) =>
+        request.method() === "GET" && new URL(request.url()).pathname === "/api/users/me",
+    );
+    await page.goto(`/folders/${MEMBER_FOLDER.id}`);
+    await profileRequested;
+    await expect(page.getByText("인증 정보를 확인 중입니다…", { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /^(폴더 수정|폴더 공유|공유 폴더 삭제|공유 폴더 나가기)$/ }),
+    ).toHaveCount(0);
     expect(
       await page.evaluate(() => Boolean((window as { __sawAction?: boolean }).__sawAction)),
     ).toBe(false);
 
     release();
+    await expect(
+      page.getByText(`${MEMBER_FOLDER.emoji} ${MEMBER_FOLDER.name}`).first(),
+    ).toBeVisible();
     await expect(page.getByRole("button", { name: "공유 폴더 나가기", exact: true })).toBeVisible();
   });
 
