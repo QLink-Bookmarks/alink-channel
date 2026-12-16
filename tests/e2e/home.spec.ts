@@ -284,7 +284,8 @@ for (const summaryFails of [false, true]) {
             !search.includes("size=100") &&
             !search.includes("isRecent=true") &&
             !search.includes("isFrequent=true") &&
-            !search.includes("isForgotten=true"),
+            !search.includes("isForgotten=true") &&
+            !search.includes("status=F"),
         )
         .map(({ search }) => new URLSearchParams(search).get("size"))
         .sort(),
