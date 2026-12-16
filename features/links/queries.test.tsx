@@ -198,12 +198,12 @@ describe("useLinksQuery", () => {
   });
 
   it("passes the recent filter through to the link list API", async () => {
-    const { result } = renderLinksHook({ createdAt: "recent", size: 3 });
+    const { result } = renderLinksHook({ isRecent: true, size: 3 });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(fetchLinks).toHaveBeenCalledWith({
       orderKey: "created_at",
       order: "desc",
-      createdAt: "recent",
+      isRecent: true,
       size: 3,
     });
   });

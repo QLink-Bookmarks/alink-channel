@@ -20,7 +20,7 @@ const card = (page: Page) => section(page).getByRole("link");
 const next = (page: Page) => section(page).getByRole("button", { name: "다음" });
 const previous = (page: Page) => section(page).getByRole("button", { name: "이전" });
 const isRecentRequest = (url: URL) =>
-  url.pathname === "/api/links" && url.searchParams.get("createdAt") === "recent";
+  url.pathname === "/api/links" && url.searchParams.get("isRecent") === "true";
 
 function recentLinks(count: number) {
   const now = Date.now();
@@ -237,6 +237,7 @@ test("the more list uses recent ordering and retries an appended page", async ({
   let failNext = true;
   await page.route(isRecentRequest, async (route) => {
     const params = new URL(route.request().url()).searchParams;
+    expect(params.has("createdAt")).toBe(false);
     expect([params.get("orderKey"), params.get("order")]).toEqual(["created_at", "desc"]);
     if (params.get("size") === "3") return route.fallback();
     if (params.has("cursor"))
