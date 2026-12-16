@@ -454,9 +454,10 @@ test.describe("mobile folder tab uncategorized row (#27)", () => {
     await page.getByText("홈", { exact: true }).last().click();
     await expect(page).toHaveURL(/\/home$/);
     await header.getByRole("button", { name: "새 링크", exact: true }).click();
-    await expect(page.getByText("새 링크 추가", { exact: true }).first()).toBeVisible();
-    await page.getByRole("button", { name: "닫기", exact: true }).click();
-    await expect(page.getByText("새 링크 추가", { exact: true })).toHaveCount(0);
+    const sheetTitle = page.getByRole("heading", { name: "새 링크 추가" });
+    await expect(sheetTitle).toBeVisible();
+    await sheetTitle.locator("..").getByRole("button", { name: "닫기", exact: true }).click();
+    await expect(sheetTitle).toHaveCount(0);
 
     await page.getByText("폴더", { exact: true }).last().click();
     await expect(page).toHaveURL(/\/folders$/);
