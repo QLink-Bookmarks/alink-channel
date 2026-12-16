@@ -65,7 +65,9 @@ for (const count of [1, 2, 3, 4]) {
     const links = recentLinks(count);
     await mockApi(page, { links: [...links].reverse().concat(importedLink()) });
     await page.goto("/home");
-    await expect(section(page).getByText(intro)).toBeVisible();
+    const heading = section(page).getByRole("heading", { name: title });
+    await expect(heading).toBeVisible();
+    await expect(section(page).getByText(intro, { exact: true })).toHaveCount(0);
     await expect(more(page)).toHaveCount(count > 3 ? 1 : 0);
     if (isWideProject()) {
       await expect(card(page)).toHaveCount(Math.min(count, 3));
@@ -78,7 +80,7 @@ for (const count of [1, 2, 3, 4]) {
       }
       if (count > 3) {
         expect((await more(page).boundingBox())!.y).toBeGreaterThan(
-          (await section(page).getByText(intro).boundingBox())!.y,
+          (await heading.boundingBox())!.y,
         );
       }
       await expect(next(page)).toHaveCount(0);
@@ -246,7 +248,7 @@ test("the more list uses recent ordering and retries an appended page", async ({
   await more(page).click();
   await expect(page).toHaveURL(/\/home\/recent$/);
   await expect(page.getByText(title, { exact: true }).first()).toBeVisible();
-  await expect(page.getByText(intro)).toBeVisible();
+  await expect(page.getByText(intro, { exact: true })).toHaveCount(0);
   await expect(page.getByTestId("link-card-skeleton").first()).toBeVisible();
   release();
   const retry = page.getByRole("button", { name: "다시 시도" });
@@ -288,8 +290,8 @@ test("saving a link in a populated account puts it first on home and in the link
   await page.goto("/home");
   await expect(card(page).first()).toContainText("최근 문서 1");
   await page
-    .getByRole("button", { name: /새 링크/ })
-    .first()
+    .getByTestId(isWideProject() ? "wide-app-header" : "app-header")
+    .getByRole("button", { name: "새 링크", exact: true })
     .click();
   await page.getByRole("textbox", { name: "URL", exact: true }).fill("https://example.com/latest");
   await page.getByRole("textbox", { name: "제목", exact: true }).fill("새로 저장한 문서");

@@ -12,6 +12,7 @@ const mockRoute = {
   params: {} as Record<string, string>,
 };
 const mockFormMounts = { count: 0 };
+let mockIsWideView = true;
 
 const mockRouter = {
   back: jest.fn(),
@@ -31,7 +32,7 @@ jest.mock("expo-router", () => ({
 
 jest.mock("../hooks/use-shell-route-state", () => ({
   useShellRouteState: () => ({
-    isWideView: true,
+    isWideView: mockIsWideView,
     mobileTabKey: null,
     overlayBaseHref: mockRoute.pathname,
     overlayLinkId: undefined,
@@ -120,13 +121,23 @@ jest.mock("@/features/links/components/link-create-form", () => {
 jest.mock("@/components/error/route-error-boundary", () => ({
   RouteErrorBoundary: ({ children }: { children: React.ReactNode }) => children,
 }));
-jest.mock("@/components/layout/app-header", () => ({ AppHeader: () => null }));
+jest.mock("@/components/layout/app-header", () => ({
+  AppHeader: ({ rightSlot }: { rightSlot: React.ReactNode }) => rightSlot,
+}));
 jest.mock("@/components/layout/bottom-tabs", () => ({ BottomTabs: () => null }));
 jest.mock("@/components/layout/brand-header", () => ({ BrandHeader: () => null }));
-jest.mock("@/components/layout/fab", () => ({ Fab: () => null }));
-jest.mock("@/components/layout/sheet", () => ({ Sheet: () => null }));
-jest.mock("@/components/layout/topbar", () => ({ Topbar: () => null }));
-jest.mock("@/components/ui/icon-button", () => ({ IconButton: () => null }));
+jest.mock("@/components/layout/sheet", () => ({
+  Sheet: ({ open, children }: { open: boolean; children: React.ReactNode }) =>
+    open ? children : null,
+}));
+jest.mock("@/components/layout/topbar", () => ({
+  Topbar: ({ actions }: { actions: React.ReactNode }) => actions,
+}));
+jest.mock("@/components/ui/icon-button", () => ({
+  IconButton: () => null,
+  PressableHitSlopArea: () => null,
+}));
+jest.mock("@/components/ui/linear-gradient", () => ({ LinearGradient: () => null }));
 jest.mock("@/features/announcements/components/announcements-header-action", () => ({
   AnnouncementsHeaderAction: () => null,
 }));
@@ -152,6 +163,7 @@ jest.mock("@/features/notifications/components/notification-bell-button", () => 
 jest.mock("@/features/search/components/search-dialog", () => ({ SearchDialog: () => null }));
 const mockOpenSection = jest.fn();
 jest.mock("@/stores/folder-navigation", () => ({
+  clearFolderNavigation: jest.fn(),
   setFolderScrollOffset: jest.fn(),
   useFolderNavigation: () => mockOpenSection,
 }));
@@ -225,4 +237,31 @@ describe("ResponsiveShell wide new link dialog on a route change", () => {
 
     expect(screen.getByTestId("form-url")).toHaveTextContent("https://example.com/shared");
   });
+});
+
+describe.each([true, false])("ResponsiveShell add link header (wide: %s)", (isWide) => {
+  beforeEach(() => {
+    mockIsWideView = isWide;
+    mockRoute.params = {};
+  });
+
+  afterEach(() => {
+    mockIsWideView = true;
+  });
+
+  it.each(["/home", "/links"])("opens the add link form from %s", (pathname) => {
+    mockRoute.pathname = pathname;
+    render(<Shell />);
+    fireEvent.press(screen.getByLabelText("새 링크"));
+    expect(screen.getByTestId("form-url")).toBeVisible();
+  });
+
+  it.each(["/home/recent", "/folders", "/folders/1", "/todos", "/settings"])(
+    "omits the header action on %s",
+    (pathname) => {
+      mockRoute.pathname = pathname;
+      render(<Shell />);
+      expect(screen.queryByLabelText("새 링크")).toBeNull();
+    },
+  );
 });

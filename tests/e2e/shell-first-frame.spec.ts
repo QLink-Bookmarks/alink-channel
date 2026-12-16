@@ -86,7 +86,8 @@ function firstDrawnState(states: ShellState[]) {
 }
 
 const wideTopbarSearch = (page: Page) => page.getByText("⌘/Ctrl + K").first();
-const mobileFab = (page: Page) => page.getByRole("button", { name: "새 링크", exact: true });
+const mobileHeaderAddLink = (page: Page) =>
+  page.getByTestId("app-header").getByRole("button", { name: "새 링크", exact: true });
 const backButton = (page: Page) => page.getByRole("button", { name: "뒤로", exact: true });
 
 const TAB_LABELS = ["홈", "링크", "폴더", "액션", "설정"];
@@ -139,7 +140,7 @@ test.describe("first frame on web", () => {
       expect(states).toContain("wide");
       expect(states).not.toContain("mobile");
       expect(states).not.toContain("both");
-      await expect(mobileFab(page)).toHaveCount(0);
+      await expect(mobileHeaderAddLink(page)).toHaveCount(0);
       expect(warnings).toEqual([]);
     });
   }
@@ -150,9 +151,9 @@ test.describe("first frame on web", () => {
     await mockApi(page);
     await recordShellStates(page);
     await page.goto("/home");
-    await expect(mobileFab(page)).toBeVisible();
+    await expect(mobileHeaderAddLink(page)).toBeVisible();
     await page.reload();
-    await expect(mobileFab(page)).toBeVisible();
+    await expect(mobileHeaderAddLink(page)).toBeVisible();
 
     const states = await shellStates(page);
     expect(firstDrawnState(states)).toBe("blank");
@@ -214,7 +215,7 @@ test.describe("mobile 768px direct entry", () => {
     await page.setViewportSize({ width: 768, height: 800 });
     await mockApi(page);
     await page.goto("/links");
-    await expect(mobileFab(page)).toBeVisible();
+    await expect(mobileHeaderAddLink(page)).toBeVisible();
     await expect(page).toHaveURL(/\/links$/);
   });
 
@@ -351,12 +352,12 @@ test.describe("window resize after the first frame", () => {
     await expect(wideTopbarSearch(page)).toBeVisible();
 
     await page.setViewportSize({ width: 768, height: 800 });
-    await expect(mobileFab(page)).toBeVisible();
+    await expect(mobileHeaderAddLink(page)).toBeVisible();
     await expect(wideTopbarSearch(page)).toHaveCount(0);
 
     await page.setViewportSize({ width: 769, height: 800 });
     await expect(wideTopbarSearch(page)).toBeVisible();
-    await expect(mobileFab(page)).toHaveCount(0);
+    await expect(mobileHeaderAddLink(page)).toHaveCount(0);
   });
 });
 
@@ -373,7 +374,7 @@ test.describe("mobile tab roots have no back button", () => {
   test("tapping each bottom tab shows no back button and selects the tab", async ({ page }) => {
     await mockApi(page);
     await page.goto("/home");
-    await expect(mobileFab(page)).toBeVisible();
+    await expect(mobileHeaderAddLink(page)).toBeVisible();
     await page.addStyleTag({
       content: "#error-toast, .tsqd-parent-container { display: none !important; }",
     });
