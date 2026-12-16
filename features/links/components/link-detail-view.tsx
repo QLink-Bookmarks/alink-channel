@@ -34,6 +34,7 @@ import {
 import { VisibilityField } from "@/features/folders/components/visibility-field";
 import { getMoveTargetFolderId } from "@/features/folders/lib/folder-pages";
 import { useFoldersQuery } from "@/features/folders/queries";
+import { useRecordLinkView } from "@/features/links/hooks/use-record-link-view";
 import { buildShareText } from "@/features/links/lib/build-share-text";
 import { shareLink } from "@/features/links/lib/share-link";
 import {
@@ -224,6 +225,11 @@ function LinkDetailView({
   const showToast = useToastStore((state) => state.showToast);
   const dismissToast = useToastStore((state) => state.dismissToast);
   const deleteLinkMutation = useDeleteLinkMutation(detail.id);
+  const recordLinkView = useRecordLinkView();
+  const handleOpenOriginal = React.useCallback(
+    () => recordLinkView(detail.id),
+    [detail.id, recordLinkView],
+  );
   const [isRefreshing, setIsRefreshing] = React.useState(false);
   const [hasRefreshFailed, setHasRefreshFailed] = React.useState(false);
   const [isEditingActions, setIsEditingActions] = React.useState(false);
@@ -765,6 +771,7 @@ function LinkDetailView({
         }}
         toolbar={toolbar}
         onBack={handleBack}
+        onOpenOriginal={handleOpenOriginal}
         ai={{
           excerpt: detail.content?.excerpt ?? null,
           status: detail.status,

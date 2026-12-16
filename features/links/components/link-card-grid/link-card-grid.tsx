@@ -24,6 +24,7 @@ import { deleteLink, patchLink } from "@/features/links/api";
 import { LinkCard } from "@/features/links/components/link-card/link-card";
 import { LinkCardSkeleton } from "@/features/links/components/link-card/link-card-skeleton";
 import { useLinkCardSize } from "@/features/links/hooks/use-link-card-size";
+import { useRecordLinkView } from "@/features/links/hooks/use-record-link-view";
 import { type LinkCardSize, getLinkCardMinWidth } from "@/features/links/lib/link-card-size";
 import { isPreviewableUrl } from "@/features/links/lib/link-preview/link-preview-result";
 import { openLinkUrl } from "@/features/links/lib/open-link-url";
@@ -220,7 +221,13 @@ function LinkCardGrid({
       patchLink(id, { folderId }),
   });
   const favoriteMutation = useSetLinkFavoriteMutation();
+  const recordLinkView = useRecordLinkView();
   const { isWideView, linkCardSize } = useLinkCardSize();
+
+  const handleOpenOriginal = (item: LinkListItem) => {
+    openLinkUrl(item.url);
+    recordLinkView(item.id);
+  };
 
   const handleBookmark = React.useCallback(
     async (item: LinkListItem) => {
@@ -312,7 +319,7 @@ function LinkCardGrid({
               <HoverActionButton
                 icon={ExternalLink}
                 label="원본 열기"
-                onPress={() => openLinkUrl(item.url)}
+                onPress={() => handleOpenOriginal(item)}
               />
               <HoverActionButton
                 icon={FolderOpen}
@@ -345,7 +352,7 @@ function LinkCardGrid({
               title={mapped.title}
               todoCounts={mapped.todoCounts}
               trailingHoverActions={trailingHoverActions}
-              onImagePress={() => openLinkUrl(item.url)}
+              onImagePress={() => handleOpenOriginal(item)}
               onPress={() => onCardPress(item)}
             />
           );
