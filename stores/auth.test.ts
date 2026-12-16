@@ -10,6 +10,7 @@ jest.mock("@/lib/session-storage", () => ({
 
 const deviceSettings = {
   "qlink-entry-screen": "LINKS",
+  "qlink-forgotten-exclusion-confirm-skipped": "true",
   "qlink-link-card-size": "small",
   "qlink-folder-navigation": JSON.stringify({ isSidebarCollapsed: true }),
   "qlink-settings": JSON.stringify({ display: { theme: "dark", accent: "blue" } }),
@@ -29,6 +30,9 @@ function verifySettingsReset(scenario: string) {
       jest.requireActual<typeof import("./entry-screen")>("./entry-screen");
     const { useFolderNavigation } =
       jest.requireActual<typeof import("./folder-navigation")>("./folder-navigation");
+    const { useForgottenExclusionConfirmStore } = jest.requireActual<
+      typeof import("./forgotten-exclusion-confirm")
+    >("./forgotten-exclusion-confirm");
     const { useLinkCardSizeStore } =
       jest.requireActual<typeof import("./link-card-size")>("./link-card-size");
 
@@ -38,16 +42,19 @@ function verifySettingsReset(scenario: string) {
     if (scenario === "sign-out") {
       expect(useAuthStore.getState().accessToken).toBe("active-token");
       expect(useEntryScreenStore.getState().savedEntryScreen).toBe("LINKS");
+      expect(useForgottenExclusionConfirmStore.getState().saved).toBe(true);
       expect(useLinkCardSizeStore.getState().linkCardSize).toBe("small");
       expect(useFolderNavigation.getState().isSidebarCollapsed).toBe(true);
       expect(useDisplaySettings.getState().display).toEqual({ theme: "dark", accent: "blue" });
       useAuthStore.getState().authenticate({ accessToken: "refreshed-token" });
       expect(useEntryScreenStore.getState().savedEntryScreen).toBe("LINKS");
+      expect(useForgottenExclusionConfirmStore.getState().saved).toBe(true);
       useAuthStore.getState().signOut();
       expect(mockStorage.has("qlink-auth")).toBe(false);
     }
 
     expect(useEntryScreenStore.getState().savedEntryScreen).toBeNull();
+    expect(useForgottenExclusionConfirmStore.getState().saved).toBeNull();
     expect(useLinkCardSizeStore.getState().linkCardSize).toBeNull();
     expect(useFolderNavigation.getState().isSidebarCollapsed).toBe(false);
     expect(useDisplaySettings.getState().display).toEqual({ theme: "light", accent: "gray" });

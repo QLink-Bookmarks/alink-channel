@@ -783,7 +783,7 @@ function ForgottenExclusionConfirmRow() {
     <Pressable
       accessibilityLabel={label}
       accessibilityRole="switch"
-      accessibilityState={{ checked: isSkipped }}
+      aria-checked={isSkipped}
       className="min-h-11 flex-row items-center justify-between gap-3 web:cursor-pointer web:focus-visible:outline-ring"
       onPress={handlePress}
       {...(process.env.EXPO_OS === "web" && { onKeyDown: handleKeyDown })}
