@@ -250,7 +250,7 @@ function ForgottenLinksSection({
   const now = Date.now();
   const showMore = action?.hasMore ?? hasMore;
   const cards = shownLinks.map((link, index) => ({
-    id: link.id,
+    id: `forgotten-${link.id}`,
     title: link.title,
     render: (isActive: boolean) => (
       <HomeLinkCard
