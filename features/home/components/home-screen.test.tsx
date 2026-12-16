@@ -10,6 +10,15 @@ import { getHomeSummary } from "../api";
 import { HomeScreen } from "./home-screen";
 
 jest.mock("../api", () => ({ getHomeSummary: jest.fn() }));
+jest.mock("@/components/layout/sheet", () => ({
+  Sheet: () => null,
+  SheetHeader: () => null,
+}));
+jest.mock("@/components/ui/dialog", () => ({
+  Dialog: () => null,
+  DialogContent: () => null,
+  DialogTitle: () => null,
+}));
 jest.mock("@/features/links/api", () => ({ getLinks: jest.fn(), getLinkDetail: jest.fn() }));
 jest.mock("@/features/settings/hooks/use-settings-autosave", () => ({
   useForgottenExclusionConfirmSkipped: () => false,
