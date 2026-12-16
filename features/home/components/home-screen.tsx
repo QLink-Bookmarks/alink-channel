@@ -13,7 +13,13 @@ import { useListMemoryStore } from "@/stores/list-memory";
 import { useQuery } from "@tanstack/react-query";
 
 import { useHomeSummaryQuery } from "../queries";
+import { PAGE_LIMIT } from "./card-pager";
 import { FAVORITES_LIMIT, FavoritesSection, type FavoritesSectionProps } from "./favorites-section";
+import {
+  FREQUENT_LINKS_PREVIEW_PARAMS,
+  FrequentLinksSection,
+  FrequentLinksSkeleton,
+} from "./frequent-links-section";
 import { HomeSkeleton } from "./home-skeleton";
 import { RecentLinksSection } from "./recent-links-section";
 import { TodayActionsSection } from "./today-actions-section";
@@ -39,7 +45,7 @@ function useHomeLinksQuery(params: GetLinksParams, enabled: boolean, isWide: boo
     refetchOnReconnect: false,
     refetchOnWindowFocus: false,
     retry: false,
-    ...(params === FAVORITE_LINKS ? { staleTime: 0 } : {}),
+    ...(params === ACCOUNT_LINKS ? {} : { staleTime: 0 }),
   });
 }
 
@@ -59,6 +65,9 @@ function HomeScreen({ isWide }: { isWide: boolean }) {
   const isEmpty = summary ? summary.linkCount === 0 : accountLinks.data?.isEmpty === true;
   const shouldLoadFavorites = !isEmpty && (useLists || (summary?.favoriteCount ?? 0) > 0);
   const favorites = useHomeLinksQuery(FAVORITE_LINKS, shouldLoadFavorites, isWide);
+  const frequentCount = summary?.frequentLinkCount;
+  const shouldLoadFrequent = useLists || (frequentCount ?? 0) > 0;
+  const frequent = useHomeLinksQuery(FREQUENT_LINKS_PREVIEW_PARAMS, shouldLoadFrequent, isWide);
   const links = shouldLoadFavorites ? (favorites.data?.contents ?? []) : [];
   const hasMoreFavorites = summary
     ? summary.favoriteCount > FAVORITES_LIMIT
@@ -68,6 +77,7 @@ function HomeScreen({ isWide }: { isWide: boolean }) {
       summaryQuery.refetch({ cancelRefetch: false }),
       ...(useLists ? [accountLinks.refetch({ cancelRefetch: false })] : []),
       ...(shouldLoadFavorites ? [favorites.refetch({ cancelRefetch: false })] : []),
+      ...(shouldLoadFrequent ? [frequent.refetch({ cancelRefetch: false })] : []),
     ]),
   );
   const hasFocused = React.useRef(false);
@@ -171,7 +181,12 @@ function HomeScreen({ isWide }: { isWide: boolean }) {
         홈
       </Text>
       {isLoading && !previous ? (
-        <HomeSkeleton isWide={isWide} />
+        <View className="gap-8">
+          <HomeSkeleton isWide={isWide} />
+          <View className="web:min-[1121px]:pl-[23%]">
+            <FrequentLinksSkeleton isWide={isWide} />
+          </View>
+        </View>
       ) : showEmpty ? (
         <HomeEmptyState
           className="flex-1 web:[&_[role=button]]:min-h-11"
@@ -188,6 +203,20 @@ function HomeScreen({ isWide }: { isWide: boolean }) {
             isWide={isWide}
             isRefreshing={isRefreshing}
           />
+          {shouldLoadFrequent ? (
+            <FrequentLinksSection
+              links={frequent.data?.contents ?? []}
+              hasMore={
+                frequentCount === undefined
+                  ? Boolean(frequent.data?.hasNext)
+                  : frequentCount > PAGE_LIMIT
+              }
+              isError={frequent.isError}
+              isLoading={frequent.isPending}
+              isWide={isWide}
+              isRefreshing={isRefreshing}
+            />
+          ) : null}
           <RecentLinksSection
             count={summary?.recentLinkCount}
             isWide={isWide}
