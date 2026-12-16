@@ -27,6 +27,7 @@ jest.mock("expo-router", () => ({
 const getSummary = jest.mocked(getHomeSummary);
 const getLinkList = jest.mocked(getLinks);
 const counts = { linkCount: 1, favoriteCount: 1, dueTodoCount: 0, recentLinkCount: 1 };
+const frequentPreview = { isFrequent: true, orderKey: "recent_view_count", size: 3 };
 const favorite: LinkListItem = {
   id: 1,
   url: "https://example.com/article",
@@ -41,10 +42,10 @@ const favorite: LinkListItem = {
   todoCounts: { open: 0, dueSoon: 0, overdue: 0, completed: 0 },
 };
 
-function linkPage(contents: LinkListItem[]) {
+function linkPage(contents: LinkListItem[], hasNext = false) {
   return {
     success: true,
-    data: { contents, isEmpty: !contents.length, hasNext: false, nextCursor: null },
+    data: { contents, isEmpty: !contents.length, hasNext, nextCursor: hasNext ? "next" : null },
     error: null,
   };
 }
@@ -145,4 +146,29 @@ it("refreshes the native empty account with the new summary", async () => {
   fireEvent(screen.UNSAFE_getByType(RefreshControl), "refresh");
   expect(await screen.findByTestId("home-content")).toBeTruthy();
   await waitFor(() => expect(getSummary).toHaveBeenCalledTimes(2));
+});
+
+it.each([undefined, 0])("skips the frequent preview for summary count %s", async (count) => {
+  getSummary.mockResolvedValue({
+    success: true,
+    data: { ...counts, frequentLinkCount: count },
+    error: null,
+  });
+  renderHome();
+  expect(await screen.findByTestId("home-content")).toBeTruthy();
+  expect(screen.queryByText("자주 찾는 링크")).toBeNull();
+  expect(getLinkList).not.toHaveBeenCalledWith(frequentPreview);
+});
+
+it("uses the preview cursor when the summary fails", async () => {
+  getSummary.mockRejectedValue(new Error("summary failed"));
+  getLinkList.mockImplementation(async (params) =>
+    params?.isFrequent
+      ? linkPage([{ ...favorite, recentViewCount: 3 }], true)
+      : linkPage([favorite]),
+  );
+  renderHome();
+  expect(await screen.findByRole("link", { name: "문서, 최근 2주 3번 열람" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "자주 찾는 링크 더보기" })).toBeTruthy();
+  expect(getLinkList).toHaveBeenCalledWith(frequentPreview);
 });
