@@ -16,6 +16,7 @@ const folder = {
 const link = makeLink({ id: 7, folderId: folder.id, title: "복귀 검증 링크" });
 const sharedUrl = "https://example.com/entry-share";
 const destination = "/folders/3?linkId=7";
+const settingsLabel = "기본 진입 화면";
 const landing = "웹으로 시작하기";
 const checking = "인증 정보를 확인 중입니다…";
 const consent = "서비스 이용 동의";
@@ -410,25 +411,6 @@ for (const route of ["/folders/3", "/links/7", "/qr-scan"] as const) {
   });
 }
 
-test("guest resumes the original folder and overlay after reloading login", async ({
-  page,
-  isMobile,
-}) => {
-  const state = await setUp(page, { guest: true });
-  await page.goto("/privacy");
-  await page.goto(destination);
-  await expect(page).toHaveURL("/login");
-  expect(state.requests.filter(({ path }) => path === "/api/folders/3")).toHaveLength(1);
-  expect(state.requests.some(({ path }) => path === "/api/folders")).toBe(false);
-  await page.reload();
-  await signIn(page);
-  await expectDestination(page, isMobile);
-  await page.goBack();
-  await expect(page).toHaveURL("/privacy");
-  await page.goto("/home");
-  await expectHome(page);
-});
-
 test("resumes protected settings after login with links as the entry screen", async ({ page }) => {
   await setUp(page, { guest: true, entryScreen: "LINKS" });
   await page.goto("/settings");
@@ -436,23 +418,34 @@ test("resumes protected settings after login with links as the entry screen", as
   await page.reload();
   await signIn(page);
   await expect(page).toHaveURL("/settings");
-  await expect(page.getByText("기본 진입 화면", { exact: true })).toBeVisible();
+  await expect(page.getByText(settingsLabel, { exact: true })).toBeVisible();
 });
 
-for (const resource of ["/folders/3", "/links/7"] as const) {
-  test(`guest login returns to the same direct resource ${resource}`, async ({ page }) => {
-    await setUp(page, { guest: true });
+for (const { resource, apiPath, title } of [
+  { resource: destination, apiPath: "/api/folders/3", title: "폴더를 찾을 수 없어요" },
+  { resource: "/folders/3", apiPath: "/api/folders/3", title: "폴더를 찾을 수 없어요" },
+  { resource: "/links/7", apiPath: "/api/links/7", title: "찾으시는 링크가 없어요" },
+]) {
+  test(`guest opening unavailable ${resource} returns to landing with one toast`, async ({
+    page,
+  }) => {
+    const state = await setUp(page, { guest: true });
+    await page.goto("/privacy");
     await page.goto(resource);
-    await expect(page).toHaveURL("/login");
-    await page.reload();
-    await signIn(page);
-    await expect(page).toHaveURL(resource);
-    const label = resource.startsWith("/links") ? link.title : new RegExp(folder.name);
-    await expect(page.getByText(label).filter({ visible: true }).first()).toBeVisible();
-    await expect(page.getByRole("button", { name: "로그인", exact: true })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "사이드바 열기" })).toHaveCount(0);
-    await page.reload();
-    await expect(page).toHaveURL(resource);
+    await expect(page).toHaveURL("/");
+    await expect(page.getByRole("link", { name: "로그인", exact: true })).toBeVisible();
+    const toast = page.getByTestId("toast-card");
+    await expect(toast).toHaveCount(1);
+    await expect(toast.getByText(title, { exact: true })).toBeVisible();
+    await expect(
+      toast.getByText("삭제되었거나 접근 권한이 없어요.", { exact: true }),
+    ).toBeVisible();
+    expect(state.requests.filter(({ path }) => path === apiPath)).toHaveLength(1);
+    expect(
+      state.requests.some(({ path }) => path === "/api/folders" || path === "/api/links"),
+    ).toBe(false);
+    await page.goBack();
+    await expect(page).toHaveURL("/privacy");
   });
 }
 
@@ -754,18 +747,17 @@ for (const label of ["external", "missing", "auth"]) {
 }
 
 for (const provider of ["카카오로 계속하기", "네이버로 계속하기"]) {
-  test(`OAuth callback returns to the destination once via ${provider}`, async ({
-    page,
-    isMobile,
-  }) => {
+  test(`OAuth callback returns to the destination once via ${provider}`, async ({ page }) => {
     const state = await setUp(page, { guest: true, needsConsent: true });
-    await page.goto(destination);
+    await page.goto("/settings");
+    await expect(page).toHaveURL("/login");
     await page.getByText(provider, { exact: true }).click();
     const callback = page.getByRole("link", { name: "인증 완료" });
     const callbackAddress = (await callback.getAttribute("href"))!;
     await callback.click();
     await agree(page);
-    await expectDestination(page, isMobile);
+    await expect(page).toHaveURL("/settings");
+    await expect(page.getByText(settingsLabel, { exact: true })).toBeVisible();
     await page.goBack();
     await expect(page).toHaveURL(
       provider === "네이버로 계속하기"
@@ -817,12 +809,9 @@ for (const provider of ["카카오로 계속하기", "네이버로 계속하기"
   });
 }
 
-test("cancelled and failed external login can retry the original flow", async ({
-  page,
-  isMobile,
-}) => {
+test("cancelled and failed external login can retry the original flow", async ({ page }) => {
   await setUp(page, { guest: true, signInFailures: 1 });
-  await page.goto(destination);
+  await page.goto("/settings");
   for (const [provider, result] of [
     ["카카오로 계속하기", "인증 취소"],
     ["네이버로 계속하기", "인증 취소"],
@@ -833,7 +822,8 @@ test("cancelled and failed external login can retry the original flow", async ({
     await page.getByText(provider, { exact: true }).click();
     await page.getByRole("link", { name: result }).click();
   }
-  await expectDestination(page, isMobile);
+  await expect(page).toHaveURL("/settings");
+  await expect(page.getByText(settingsLabel, { exact: true })).toBeVisible();
 });
 
 test("a fresh tab with an unsolicited callback cleans the URL and opens landing", async ({
@@ -945,8 +935,9 @@ for (const { mode, provider, apiPath } of [
     try {
       const guest = mode === "login";
       const state = await setUp(page, { guest, callbackResponse: response.promise });
-      await page.goto(guest ? destination : "/settings");
-      if (!guest) await page.getByLabel("계정 연결 추가").click();
+      await page.goto("/settings");
+      if (guest) await expect(page).toHaveURL("/login");
+      else await page.getByLabel("계정 연결 추가").click();
       await page.getByText(provider, { exact: true }).click();
       await page.getByRole("link", { name: "인증 완료" }).click();
 
@@ -969,10 +960,10 @@ for (const { mode, provider, apiPath } of [
 for (const provider of ["Apple", "Google"]) {
   test(`${provider} popup login retries after closure and resumes the protected destination`, async ({
     page,
-    isMobile,
   }) => {
     const state = await setUp(page, { guest: true, needsConsent: true, cancelPopupOnce: true });
-    await page.goto(destination);
+    await page.goto("/settings");
+    await expect(page).toHaveURL("/login");
     const button = page.getByText(`${provider}로 계속하기`, { exact: true });
     await button.click();
     await expect(page).toHaveURL("/login");
@@ -980,7 +971,8 @@ for (const provider of ["Apple", "Google"]) {
     expect(state.requests.filter(({ path }) => path === "/api/auth/sign")).toHaveLength(0);
     await button.click();
     await agree(page);
-    await expectDestination(page, isMobile);
+    await expect(page).toHaveURL("/settings");
+    await expect(page.getByText(settingsLabel, { exact: true })).toBeVisible();
     expect(
       state.requests.filter(({ path }) => path === "/api/auth/sign").map(({ body }) => body),
     ).toEqual([

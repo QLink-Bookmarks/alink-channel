@@ -293,7 +293,6 @@ test.describe("signed out direct entry", () => {
 
   for (const [path, viewport] of [
     ["/todos?linkId=7", MOBILE],
-    ["/links/7", MOBILE],
     ["/settings?linkId=7", WIDE],
   ] as const) {
     test(`${viewport.width}px ${path} goes to login`, async ({ page }) => {
@@ -303,4 +302,18 @@ test.describe("signed out direct entry", () => {
       await expect(page).toHaveURL(/\/login$/);
     });
   }
+
+  test("390px unavailable /links/7 returns to landing with one toast", async ({ page }) => {
+    await mockApi(page, { seedSession: false });
+    await page.setViewportSize(MOBILE);
+    await page.goto("/links/7");
+    await expect(page).toHaveURL("/");
+    await expect(page.getByRole("link", { name: "로그인", exact: true })).toBeVisible();
+    const toast = page.getByTestId("toast-card");
+    await expect(toast).toHaveCount(1);
+    await expect(toast.getByText("찾으시는 링크가 없어요", { exact: true })).toBeVisible();
+    await expect(
+      toast.getByText("삭제되었거나 접근 권한이 없어요.", { exact: true }),
+    ).toBeVisible();
+  });
 });
