@@ -5,6 +5,7 @@ import {
   BROKEN_IMAGE,
   GOOD_FAVICON,
   envelope,
+  makeDetail,
   makeLink,
   mockApi,
   settingsHandler,
@@ -95,7 +96,7 @@ test("shows three cards in server order with the recent view count and no card a
   );
   await expect(more(page)).toBeVisible();
   const sections = page.getByTestId("home-content").getByRole("heading", { level: 2 });
-  await expect(sections).toHaveText(["즐겨찾기", "오늘의 액션", title, "최근에 저장한 링크"]);
+  await expect(sections).toHaveText(["즐겨찾기", title, "최근에 저장한 링크"]);
 
   const expected = [links[0], links[2], links[1]];
   if (isWideProject()) {
@@ -159,7 +160,7 @@ test("updates the home preview on a mobile pull or a return to wide home", async
 
 test("shows the link on home after three original opens within a minute", async ({ page }) => {
   const link = makeLink({ id: 1, title: "다시 찾을 문서" });
-  const state = await mockApi(page, { links: [link] });
+  const state = await mockApi(page, { links: [link], details: { [link.id]: makeDetail(link) } });
   await page.context().route(link.url, (route) => route.fulfill({ body: "원본" }));
   async function openOriginal() {
     const popup = page.context().waitForEvent("page");
@@ -266,7 +267,11 @@ test("opens the full list, loads another page in order, and returns from a detai
   page,
 }) => {
   const fixtures = frequentLinks(65);
-  await mockApi(page, { ...fixtures, links: [...fixtures.links].reverse() });
+  await mockApi(page, {
+    ...fixtures,
+    links: [...fixtures.links].reverse(),
+    details: { [fixtures.links[0].id]: makeDetail(fixtures.links[0]) },
+  });
   const pending = deferred();
   let fail = true;
   await page.route(isFrequentRequest, async (route) => {
