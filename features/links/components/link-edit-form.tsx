@@ -35,6 +35,8 @@ import { Save } from "lucide-react-native/icons";
 
 const EDIT_TITLE = "링크 수정";
 const SUMMARY_PLACEHOLDER = "AI 정리하면 AI가 정리해준 요약이 들어가요";
+const TEXTAREA_MIN_HEIGHT = 64;
+const TEXTAREA_VERTICAL_BORDER = 2;
 const isWeb = process.env.EXPO_OS === "web";
 
 type LinkEditFormProps = {
@@ -46,46 +48,33 @@ type LinkEditFormProps = {
 
 function LinkEditTextarea({
   isMobile,
-  value,
-  placeholder,
   ...props
 }: React.ComponentProps<typeof Textarea> & { isMobile: boolean }) {
   const [nativeHeight, setNativeHeight] = React.useState<number>();
-  const fontClassName = isMobile ? "text-base" : "text-sm";
-  const input = (
+
+  return (
     <Textarea
       className={cn(
         "rounded-xl px-3.5 shadow-none web:resize-none web:[field-sizing:content] web:[overflow-wrap:anywhere]",
-        fontClassName,
+        isMobile ? "text-base" : "text-sm",
       )}
       numberOfLines={isWeb ? 2 : 0}
-      placeholder={placeholder}
-      scrollEnabled={false}
+      scrollEnabled={!isWeb}
       style={nativeHeight === undefined ? undefined : { height: nativeHeight }}
-      value={value}
+      onContentSizeChange={
+        isWeb
+          ? undefined
+          : ({ nativeEvent }) => {
+              setNativeHeight(
+                Math.max(
+                  TEXTAREA_MIN_HEIGHT,
+                  Math.ceil(nativeEvent.contentSize.height) + TEXTAREA_VERTICAL_BORDER,
+                ),
+              );
+            }
+      }
       {...props}
     />
-  );
-
-  if (isWeb) return input;
-
-  return (
-    <View className="relative">
-      <View
-        accessibilityElementsHidden
-        className="absolute inset-x-0 top-0 opacity-0"
-        importantForAccessibility="no-hide-descendants"
-        pointerEvents="none"
-      >
-        <Text
-          className={cn("px-4 py-2", fontClassName)}
-          onLayout={({ nativeEvent }) => setNativeHeight(Math.ceil(nativeEvent.layout.height) + 2)}
-        >
-          {`${value || placeholder || ""}\u200b`}
-        </Text>
-      </View>
-      {input}
-    </View>
   );
 }
 
