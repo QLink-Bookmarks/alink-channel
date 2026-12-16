@@ -42,13 +42,18 @@ it("reads the authenticated home summary and caches the counts", async () => {
   expect(client.getQueryData(homeQueryKeys.summary())).toEqual(summary);
 });
 
-it("exposes the view counts when the server provides them", async () => {
-  const summaryWithViews = { ...summary, frequentLinkCount: 3, forgottenLinkCount: 5 };
-  get.mockResolvedValueOnce({ success: true, data: summaryWithViews, error: null });
+it("exposes the additional counts when the server provides them", async () => {
+  const summaryWithCounts = {
+    ...summary,
+    frequentLinkCount: 3,
+    forgottenLinkCount: 5,
+    failedLinkCount: 2,
+  };
+  get.mockResolvedValueOnce({ success: true, data: summaryWithCounts, error: null });
   const { wrapper } = setup();
   const { result } = renderHook(useHomeSummaryQuery, { wrapper });
 
-  await waitFor(() => expect(result.current.data).toEqual(summaryWithViews));
+  await waitFor(() => expect(result.current.data).toEqual(summaryWithCounts));
 });
 
 it("exposes a failed request for the section fallback", async () => {
