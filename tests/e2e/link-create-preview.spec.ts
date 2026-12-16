@@ -296,15 +296,17 @@ test("page without a title: title stays empty, direct save needs a title, AI org
 
 test("preview request fails: loading ends and the link saves without images", async ({ page }) => {
   const server = await setUpPreviewServer(page);
+  server.hold();
   await openAddLink(page);
 
   await urlInput(page).fill(PAGE_UNREACHABLE);
   await expect.poll(() => server.requests.length).toBe(1);
+  await titleInput(page).fill("열리지 않는 주소");
+  server.release();
   await expectPreviewDone(page);
-  await expect(titleInput(page)).toHaveValue("");
+  await expect(titleInput(page)).toHaveValue("열리지 않는 주소");
   await expect(previewImage(page)).toHaveCount(0);
 
-  await titleInput(page).fill("열리지 않는 주소");
   await saveButton(page).click();
   expect(await lastRequest(server.linkCreates)).toMatchObject({
     url: PAGE_UNREACHABLE,
