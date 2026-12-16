@@ -62,7 +62,7 @@ function HomeLinkCard({
       accessibilityLabel={isIOS ? undefined : accessibilityLabel}
       tabIndex={isWeb ? (isActive ? 0 : -1) : undefined}
       onPress={isWeb ? undefined : handleOpen}
-      className="min-w-0 flex-1 rounded-xl active:bg-muted web:hover:bg-muted web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-[-2px] web:focus-visible:outline-ring"
+      className="min-w-0 rounded-xl active:bg-muted web:flex-1 web:hover:bg-muted web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-[-2px] web:focus-visible:outline-ring"
     >
       <View
         aria-hidden
