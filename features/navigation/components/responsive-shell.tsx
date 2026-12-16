@@ -76,11 +76,16 @@ function AddLinkHeaderButton({ onPress }: { onPress: () => void }) {
         style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, borderRadius: 12 }}
         pointerEvents="none"
       />
-      <Icon
-        as={Plus}
-        size={16}
-        className="text-primary-foreground"
-      />
+      <View
+        className="relative"
+        pointerEvents="none"
+      >
+        <Icon
+          as={Plus}
+          size={16}
+          className="text-primary-foreground"
+        />
+      </View>
     </Button>
   );
 }
