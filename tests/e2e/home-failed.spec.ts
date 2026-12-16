@@ -196,7 +196,7 @@ test("loads the exact link on demand, shows the form skeleton and restores focus
     await route.fallback();
   });
   await page.route(
-    (url) => url.pathname === "/api/links" && url.searchParams.has("createdAt"),
+    (url) => url.pathname === "/api/links" && url.searchParams.get("isRecent") === "true",
     (route) =>
       route.fulfill({
         json: envelope({ contents: [], isEmpty: true, hasNext: false, nextCursor: null }),
