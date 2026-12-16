@@ -410,7 +410,10 @@ for (const accent of ["gray", "pink", "blue"] as const) {
     await expect(card).not.toHaveCSS("border-top-color", background);
     for (const button of [exclude(page, 1), remove(page, 1)]) {
       await expect(button).not.toHaveCSS("background-color", background);
-      await expect(button).toHaveCSS("box-shadow", "none");
+      await expect(button).toHaveCSS(
+        "box-shadow",
+        /^(none|rgba\(0, 0, 0, 0\) 0px 0px 0px 0px(, rgba\(0, 0, 0, 0\) 0px 0px 0px 0px)*)$/,
+      );
       expect(await textContrast(button.getByText(/제외|삭제/))).toBeGreaterThanOrEqual(4.5);
     }
     await remove(page, 1).click();
