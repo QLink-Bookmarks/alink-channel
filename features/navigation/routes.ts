@@ -59,7 +59,7 @@ function isImportDetailPath(pathname: string) {
 }
 
 function isHomePath(pathname: string) {
-  return pathname === "/home" || pathname === "/home/recent" || pathname === "/home/frequent";
+  return ["/home", "/home/recent", "/home/frequent", "/home/forgotten"].includes(pathname);
 }
 
 function isKnownShellPath(pathname: string) {
@@ -160,6 +160,8 @@ function getRouteTitle(pathname: string, params: RouteParams, isWideView: boolea
       return "최근에 저장한 링크";
     case "/home/frequent":
       return "자주 찾는 링크";
+    case "/home/forgotten":
+      return "잊고 있던 링크";
     case "/folders":
       return isWideView ? "홈" : "폴더";
     case "/todos":

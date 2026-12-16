@@ -126,12 +126,13 @@ describe("mobile links routes", () => {
   });
 });
 
-describe("frequent links route", () => {
-  const pathname = "/home/frequent";
-
+describe.each([
+  ["/home/frequent", "자주 찾는 링크"],
+  ["/home/forgotten", "잊고 있던 링크"],
+])("home list route %s", (pathname, title) => {
   it("stays in the home section and goes back to home", () => {
     expect(isKnownShellPath(pathname)).toBe(true);
-    expect(getRouteTitle(pathname, {}, false)).toBe("자주 찾는 링크");
+    expect(getRouteTitle(pathname, {}, false)).toBe(title);
     expect(getMobileTabActiveItem(pathname)).toBe("home");
     expect(getWideSidebarActiveItem(pathname)).toBe("home");
     expect(isMobileTabRootPath(pathname)).toBe(false);

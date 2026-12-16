@@ -16,6 +16,11 @@ import { useHomeSummaryQuery } from "../queries";
 import { PAGE_LIMIT } from "./card-pager";
 import { FAVORITES_LIMIT, FavoritesSection, type FavoritesSectionProps } from "./favorites-section";
 import {
+  FORGOTTEN_LINKS_PREVIEW_PARAMS,
+  ForgottenLinksSection,
+  ForgottenLinksSkeleton,
+} from "./forgotten-links-section";
+import {
   FREQUENT_LINKS_PREVIEW_PARAMS,
   FrequentLinksSection,
   FrequentLinksSkeleton,
@@ -68,6 +73,9 @@ function HomeScreen({ isWide }: { isWide: boolean }) {
   const frequentCount = summary?.frequentLinkCount;
   const shouldLoadFrequent = useLists || (frequentCount ?? 0) > 0;
   const frequent = useHomeLinksQuery(FREQUENT_LINKS_PREVIEW_PARAMS, shouldLoadFrequent, isWide);
+  const forgottenCount = summary?.forgottenLinkCount;
+  const shouldLoadForgotten = useLists || (forgottenCount ?? 0) > 0;
+  const forgotten = useHomeLinksQuery(FORGOTTEN_LINKS_PREVIEW_PARAMS, shouldLoadForgotten, isWide);
   const links = shouldLoadFavorites ? (favorites.data?.contents ?? []) : [];
   const hasMoreFavorites = summary
     ? summary.favoriteCount > FAVORITES_LIMIT
@@ -78,6 +86,7 @@ function HomeScreen({ isWide }: { isWide: boolean }) {
       ...(useLists ? [accountLinks.refetch({ cancelRefetch: false })] : []),
       ...(shouldLoadFavorites ? [favorites.refetch({ cancelRefetch: false })] : []),
       ...(shouldLoadFrequent ? [frequent.refetch({ cancelRefetch: false })] : []),
+      ...(shouldLoadForgotten ? [forgotten.refetch({ cancelRefetch: false })] : []),
     ]),
   );
   const hasFocused = React.useRef(false);
@@ -141,6 +150,16 @@ function HomeScreen({ isWide }: { isWide: boolean }) {
     }
   }
   const isMobileWeb = process.env.EXPO_OS === "web" && !isWide;
+  const recentSectionRef = React.useRef<View>(null);
+  const handleFocusRecentSection = React.useCallback(() => {
+    if (process.env.EXPO_OS !== "web") return;
+    const section = recentSectionRef.current as unknown as HTMLElement | null;
+    const heading = section?.querySelector<HTMLElement>("[role=heading], h2");
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus();
+    }
+  }, []);
 
   return (
     <ScrollView
@@ -186,6 +205,9 @@ function HomeScreen({ isWide }: { isWide: boolean }) {
           <View className="web:min-[1121px]:pl-[23%]">
             <FrequentLinksSkeleton isWide={isWide} />
           </View>
+          <View className="web:min-[1121px]:pl-[23%]">
+            <ForgottenLinksSkeleton isWide={isWide} />
+          </View>
         </View>
       ) : showEmpty ? (
         <HomeEmptyState
@@ -217,11 +239,29 @@ function HomeScreen({ isWide }: { isWide: boolean }) {
               isRefreshing={isRefreshing}
             />
           ) : null}
-          <RecentLinksSection
-            count={summary?.recentLinkCount}
+          <ForgottenLinksSection
+            links={shouldLoadForgotten ? (forgotten.data?.contents ?? []) : []}
+            hasMore={
+              forgottenCount === undefined
+                ? Boolean(forgotten.data?.hasNext)
+                : forgottenCount > PAGE_LIMIT
+            }
+            isError={shouldLoadForgotten && forgotten.isError}
+            isLoading={shouldLoadForgotten && forgotten.isPending}
             isWide={isWide}
             isRefreshing={isRefreshing}
+            onFocusNextSection={handleFocusRecentSection}
           />
+          <View
+            className="min-w-0"
+            ref={recentSectionRef}
+          >
+            <RecentLinksSection
+              count={summary?.recentLinkCount}
+              isWide={isWide}
+              isRefreshing={isRefreshing}
+            />
+          </View>
         </View>
       )}
     </ScrollView>
