@@ -46,28 +46,40 @@ type LinkEditFormProps = {
 
 function LinkEditTextarea({
   isMobile,
+  value,
+  placeholder,
   ...props
 }: React.ComponentProps<typeof Textarea> & { isMobile: boolean }) {
-  const [height, setHeight] = React.useState<number>();
-
-  return (
+  const fontClassName = isMobile ? "text-base" : "text-sm";
+  const input = (
     <Textarea
       className={cn(
         "rounded-xl px-3.5 shadow-none web:resize-none web:[field-sizing:content] web:[overflow-wrap:anywhere]",
-        isMobile ? "text-base" : "text-sm",
+        fontClassName,
+        !isWeb && "absolute inset-0 h-full",
       )}
-      numberOfLines={2}
+      numberOfLines={isWeb ? 2 : 0}
+      placeholder={placeholder}
       scrollEnabled={false}
-      style={height === undefined ? undefined : { height }}
-      onContentSizeChange={
-        isWeb
-          ? undefined
-          : (event) => {
-              setHeight(Math.ceil(event.nativeEvent.contentSize.height) + 2);
-            }
-      }
+      value={value}
       {...props}
     />
+  );
+
+  if (isWeb) return input;
+
+  return (
+    <View className="relative min-h-16">
+      <Text
+        accessibilityElementsHidden
+        accessible={false}
+        className={cn("w-full px-4 py-2.5 opacity-0", fontClassName)}
+        importantForAccessibility="no"
+      >
+        {`${value || placeholder || ""}\u200b`}
+      </Text>
+      {input}
+    </View>
   );
 }
 
