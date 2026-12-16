@@ -2,16 +2,6 @@ import * as React from "react";
 import { ActivityIndicator, BackHandler, Pressable, View } from "react-native";
 
 import { Sheet } from "@/components/layout/sheet";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -54,6 +44,7 @@ import { hasLeaveGuard, requestLeave } from "@/stores/leave-guard";
 import { useToastStore } from "@/stores/toast-store";
 import { useQueryClient } from "@tanstack/react-query";
 
+import { LinkDeleteConfirm } from "./link-delete-confirm";
 import { LinkDetailActionsSection } from "./link-detail-actions-section";
 import { LinkDetailContent } from "./link-detail-content";
 import { LinkDetailMyNotes, type LinkFieldsUpdate } from "./link-detail-my-notes";
@@ -178,9 +169,10 @@ function mergeLinkDetail(base: LinkDetail, incoming: Partial<LinkDetail>): LinkD
   };
 }
 
-function DeleteLinkButton({ onPress }: { onPress: () => void }) {
+function DeleteLinkButton({ onPress, ref }: { onPress: () => void; ref: React.Ref<View> }) {
   return (
     <Pressable
+      ref={ref}
       accessibilityLabel="링크 삭제"
       accessibilityRole="button"
       className={cn(
@@ -254,6 +246,7 @@ function LinkDetailView({
   const initialEditText = React.useRef({ title: "", summary: "" });
   const [isUnsavedEditOpen, setIsUnsavedEditOpen] = React.useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
+  const deleteButtonRef = React.useRef<View>(null);
   useLinkDetailExcerptRecheck(detail.id, detail.content);
 
   const currentFolder = React.useMemo(
@@ -629,26 +622,13 @@ function LinkDetailView({
     setEditSheetOpen(false);
   }, [setEditSheetOpen]);
 
-  const handleDeleteLink = React.useCallback(async () => {
-    if (deleteLinkMutation.isPending) {
-      return;
-    }
-
-    try {
-      await deleteLinkMutation.mutateAsync();
-      setIsDeleteDialogOpen(false);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["links", "list"] }),
-        queryClient.invalidateQueries({ queryKey: ["folders"] }),
-      ]);
-      onDeleted?.();
-    } catch (error: unknown) {
-      reportError(error, {
-        area: "link-detail-view:delete-link",
-        extra: { linkId: detail.id },
-      });
-    }
-  }, [deleteLinkMutation, detail.id, onDeleted, queryClient]);
+  const handleLinkDeleted = React.useCallback(async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["links", "list"] }),
+      queryClient.invalidateQueries({ queryKey: ["folders"] }),
+    ]);
+    onDeleted?.();
+  }, [onDeleted, queryClient]);
 
   const handleBack = React.useCallback(() => {
     requestLeave(() => {
@@ -801,7 +781,10 @@ function LinkDetailView({
         }
         footer={
           <View className="mt-1 border-t border-border-soft pt-3">
-            <DeleteLinkButton onPress={() => setIsDeleteDialogOpen(true)} />
+            <DeleteLinkButton
+              ref={deleteButtonRef}
+              onPress={() => setIsDeleteDialogOpen(true)}
+            />
           </View>
         }
       />
@@ -834,33 +817,13 @@ function LinkDetailView({
         onOpenChange={setIsCopyFolderOpen}
       />
 
-      <AlertDialog
+      <LinkDeleteConfirm
         open={isDeleteDialogOpen}
+        triggerRef={deleteButtonRef}
+        onDelete={() => deleteLinkMutation.mutateAsync()}
+        onDeleted={handleLinkDeleted}
         onOpenChange={setIsDeleteDialogOpen}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>링크를 삭제할까요?</AlertDialogTitle>
-            <AlertDialogDescription>
-              삭제하면 이 링크 상세를 다시 되돌릴 수 없습니다.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter className="flex-row justify-center">
-            <AlertDialogCancel className="native:px-3 flex-1 justify-center sm:flex-none">
-              <Text className="text-center">취소</Text>
-            </AlertDialogCancel>
-            <AlertDialogAction
-              className="native:px-3 flex-1 justify-center sm:flex-none"
-              variant="destructive"
-              onPress={handleDeleteLink}
-            >
-              <Text className="text-center">
-                {deleteLinkMutation.isPending ? "삭제 중..." : "삭제"}
-              </Text>
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      />
 
       {isPanel ? (
         <Dialog
