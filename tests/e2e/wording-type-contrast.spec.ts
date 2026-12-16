@@ -1059,7 +1059,7 @@ test.describe("warning toast", () => {
       await expect(title).toBeVisible({ timeout: 30_000 });
       await expect(toast.getByRole("button", { name: "닫기" })).toBeVisible();
       await settle(page);
-      await expectTheme(page, theme, accent);
+      await expectTheme(page, "light", "gray");
       const findings = await statusContrast(page, [
         title,
         toast.getByText("인증 정보가 만료됐어요.", { exact: true }),

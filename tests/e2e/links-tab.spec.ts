@@ -16,7 +16,11 @@ function tab(page: Page, name: string) {
 }
 
 function addLink(page: Page) {
-  return page.getByRole("button", { name: "새 링크", exact: true });
+  return header(page).getByRole("button", { name: "새 링크", exact: true });
+}
+
+function header(page: Page) {
+  return page.getByTestId(isWideProject() ? "wide-app-header" : "app-header");
 }
 
 test.beforeEach(async ({ page }) => {
@@ -116,7 +120,7 @@ test.describe("mobile links tab", () => {
   });
 
   for (const path of ["/home", "/links"]) {
-    test(`opens the add sheet on ${path}, keeps the draft and saves it to links`, async ({
+    test(`opens the add sheet from the ${path} header, keeps the draft and saves it to links`, async ({
       page,
     }) => {
       await mockApi(page, { links: [savedLink] });
@@ -138,14 +142,62 @@ test.describe("mobile links tab", () => {
     });
   }
 
-  for (const path of ["/todos", "/folders/1"]) {
-    test(`opens the same add sheet on ${path}`, async ({ page }) => {
-      await mockApi(page, { links: [savedLink] });
-      await page.goto(path);
-      await addLink(page).click();
-      await expect(page.getByRole("heading", { name: "새 링크 추가" })).toBeVisible();
-      await expect(page).toHaveURL(path);
+  test("the actions tab has no fixed add button", async ({ page }) => {
+    await mockApi(page, { links: [savedLink] });
+    await page.goto("/todos");
+    await expect(header(page)).toBeVisible();
+    await expect(page.getByRole("button", { name: "새 링크", exact: true })).toHaveCount(0);
+  });
+});
+
+test("the home and links header add buttons reuse the header size and have a shadowless gradient", async ({
+  page,
+}) => {
+  await mockApi(page, { links: [savedLink] });
+  for (const path of ["/home", "/links"]) {
+    await page.goto(path);
+    const button = addLink(page);
+    await expect(button).toBeVisible();
+    await expect(
+      page.getByRole("main").getByRole("button", { name: "새 링크", exact: true }),
+    ).toHaveCount(0);
+    const styles = await button.evaluate((node) => {
+      const { width, height } = node.getBoundingClientRect();
+      const { boxShadow } = getComputedStyle(node);
+      const visibleShadow =
+        boxShadow !== "none" &&
+        boxShadow.replaceAll("rgba(0, 0, 0, 0) 0px 0px 0px 0px", "").replace(/[\s,]/g, "") !== "";
+      const hitArea = node.querySelector('[aria-hidden="true"]')?.getBoundingClientRect();
+      const hasGradient = Array.from(node.children).some((child) =>
+        getComputedStyle(child).backgroundImage.startsWith("linear-gradient("),
+      );
+      return {
+        width,
+        height,
+        hitWidth: hitArea?.width,
+        hitHeight: hitArea?.height,
+        visibleShadow,
+        hasGradient,
+      };
     });
+    expect(styles).toEqual({
+      width: 36,
+      height: 36,
+      hitWidth: 44,
+      hitHeight: 44,
+      visibleShadow: false,
+      hasGradient: true,
+    });
+    if (isWideProject()) {
+      await button.click();
+      await expect(page.getByRole("dialog", { name: "새 링크 추가" })).toBeVisible();
+    }
+  }
+
+  for (const path of ["/home/recent", "/todos", "/settings"]) {
+    await page.goto(path);
+    await expect(header(page)).toBeVisible();
+    await expect(addLink(page)).toHaveCount(0);
   }
 });
 

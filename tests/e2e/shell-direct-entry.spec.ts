@@ -97,7 +97,8 @@ async function writtenAddresses(page: Page): Promise<string[]> {
 const detailTitle = (page: Page) => page.getByTestId("link-detail-title");
 const linkCards = (page: Page) => page.getByTestId("link-card");
 const wideTopbarSearch = (page: Page) => page.getByText("⌘/Ctrl + K").first();
-const mobileFab = (page: Page) => page.getByRole("button", { name: "새 링크", exact: true });
+const mobileHeaderAddLink = (page: Page) =>
+  page.getByTestId("app-header").getByRole("button", { name: "새 링크", exact: true });
 const notFound = (page: Page) => page.getByText("찾으시는 링크가 없어요");
 
 async function expectMobileDetail(page: Page, id: number) {
@@ -216,7 +217,7 @@ test.describe("signed in direct entry", () => {
   test("mobile /links stays on the links tab", async ({ page }) => {
     await page.setViewportSize(MOBILE);
     await page.goto("/links");
-    await expect(mobileFab(page)).toBeVisible();
+    await expect(mobileHeaderAddLink(page)).toBeVisible();
     await expect(page).toHaveURL(/\/links$/);
   });
 

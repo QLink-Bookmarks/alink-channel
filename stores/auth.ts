@@ -1,6 +1,7 @@
 import { AppState } from "react-native";
 
 import { SessionStorage } from "@/lib/session-storage";
+import { isSignOutTransition } from "@/lib/session-tokens";
 
 import {
   keptRefreshToken,
@@ -9,6 +10,10 @@ import {
   toStoredRecord,
 } from "./auth-startup";
 import type { AuthTokens, StartupRefresh } from "./auth-tokens";
+import { clearDisplaySettings } from "./display-settings";
+import { clearEntryScreen } from "./entry-screen";
+import { clearFolderNavigation } from "./folder-navigation";
+import { clearLinkCardSize } from "./link-card-size";
 
 import { create } from "zustand";
 
@@ -34,6 +39,17 @@ const useAuthStore = create<AuthState>((set) => ({
   signOut: () => set({ accessToken: null, refreshToken: null }),
   setHasHydrated: (hasHydrated) => set({ hasHydrated }),
 }));
+
+function clearUserSettings() {
+  clearEntryScreen();
+  clearLinkCardSize();
+  clearFolderNavigation();
+  clearDisplaySettings();
+}
+
+useAuthStore.subscribe((state, previous) => {
+  if (isSignOutTransition(state, previous)) clearUserSettings();
+});
 
 async function readStoredTokens(): Promise<AuthTokens | null> {
   try {
@@ -79,6 +95,8 @@ async function hydrateAuthStore() {
   if (shouldRewriteStartupRecord(stored, tokens)) {
     writeStoredTokens(tokens ?? { accessToken: null, refreshToken: null });
   }
+  const { accessToken, refreshToken } = useAuthStore.getState();
+  if (!accessToken && !refreshToken) clearUserSettings();
   useAuthStore.setState({ hasHydrated: true });
 }
 

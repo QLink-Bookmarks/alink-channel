@@ -20,10 +20,8 @@ async function recordShellStates(page: Page) {
     const classify = () => {
       const root = document.getElementById("root");
       if (!root || root.childElementCount === 0) return "none";
-      const hasMobile =
-        root.querySelector('[aria-label="새 링크"], [aria-label="검색"]') != null ||
-        root.querySelector('[aria-label="뒤로"]') != null;
-      const hasWide = (root.textContent ?? "").includes("⌘/Ctrl + K");
+      const hasMobile = root.querySelector('[data-testid="app-header"]') != null;
+      const hasWide = root.querySelector('[data-testid="wide-app-header"]') != null;
       if (hasMobile && hasWide) return "both";
       if (hasMobile) return "mobile";
       if (hasWide) return "wide";
@@ -86,7 +84,8 @@ function firstDrawnState(states: ShellState[]) {
 }
 
 const wideTopbarSearch = (page: Page) => page.getByText("⌘/Ctrl + K").first();
-const mobileFab = (page: Page) => page.getByRole("button", { name: "새 링크", exact: true });
+const mobileHeaderAddLink = (page: Page) =>
+  page.getByTestId("app-header").getByRole("button", { name: "새 링크", exact: true });
 const backButton = (page: Page) => page.getByRole("button", { name: "뒤로", exact: true });
 
 const TAB_LABELS = ["홈", "링크", "폴더", "액션", "설정"];
@@ -139,7 +138,7 @@ test.describe("first frame on web", () => {
       expect(states).toContain("wide");
       expect(states).not.toContain("mobile");
       expect(states).not.toContain("both");
-      await expect(mobileFab(page)).toHaveCount(0);
+      await expect(mobileHeaderAddLink(page)).toHaveCount(0);
       expect(warnings).toEqual([]);
     });
   }
@@ -150,9 +149,9 @@ test.describe("first frame on web", () => {
     await mockApi(page);
     await recordShellStates(page);
     await page.goto("/home");
-    await expect(mobileFab(page)).toBeVisible();
+    await expect(mobileHeaderAddLink(page)).toBeVisible();
     await page.reload();
-    await expect(mobileFab(page)).toBeVisible();
+    await expect(mobileHeaderAddLink(page)).toBeVisible();
 
     const states = await shellStates(page);
     expect(firstDrawnState(states)).toBe("blank");
@@ -214,7 +213,7 @@ test.describe("mobile 768px direct entry", () => {
     await page.setViewportSize({ width: 768, height: 800 });
     await mockApi(page);
     await page.goto("/links");
-    await expect(mobileFab(page)).toBeVisible();
+    await expect(mobileHeaderAddLink(page)).toBeVisible();
     await expect(page).toHaveURL(/\/links$/);
   });
 
@@ -351,12 +350,12 @@ test.describe("window resize after the first frame", () => {
     await expect(wideTopbarSearch(page)).toBeVisible();
 
     await page.setViewportSize({ width: 768, height: 800 });
-    await expect(mobileFab(page)).toBeVisible();
+    await expect(mobileHeaderAddLink(page)).toBeVisible();
     await expect(wideTopbarSearch(page)).toHaveCount(0);
 
     await page.setViewportSize({ width: 769, height: 800 });
     await expect(wideTopbarSearch(page)).toBeVisible();
-    await expect(mobileFab(page)).toHaveCount(0);
+    await expect(mobileHeaderAddLink(page)).toHaveCount(0);
   });
 });
 
@@ -373,7 +372,7 @@ test.describe("mobile tab roots have no back button", () => {
   test("tapping each bottom tab shows no back button and selects the tab", async ({ page }) => {
     await mockApi(page);
     await page.goto("/home");
-    await expect(mobileFab(page)).toBeVisible();
+    await expect(mobileHeaderAddLink(page)).toBeVisible();
     await page.addStyleTag({
       content: "#error-toast, .tsqd-parent-container { display: none !important; }",
     });
@@ -413,9 +412,10 @@ test.describe("mobile tab roots have no back button", () => {
   test("tab roots keep their header title and right buttons", async ({ page }) => {
     await mockApi(page);
     const roots = [
-      { path: "/home", title: "", buttons: ["검색", "알림"] },
-      { path: "/folders", title: "폴더", buttons: [] },
-      { path: "/todos", title: TODOS_TITLE, buttons: [] },
+      { path: "/home", title: "", buttons: ["검색", "알림", "새 링크"] },
+      { path: "/links", title: "링크", buttons: ["검색", "새 링크"] },
+      { path: "/folders", title: "폴더", buttons: ["폴더 검색"] },
+      { path: "/todos", title: TODOS_TITLE, buttons: ["액션 검색"] },
       { path: "/settings", title: "설정", buttons: [] },
     ];
     for (const root of roots) {

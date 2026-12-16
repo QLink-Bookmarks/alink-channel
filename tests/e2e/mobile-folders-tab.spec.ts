@@ -1,14 +1,7 @@
 import { type Locator, type Page, expect, test } from "@playwright/test";
 
 import { boxOf, isWideProject } from "./support/helpers";
-import {
-  type MockFolder,
-  type MockTodo,
-  makeFolders,
-  makeLink,
-  mockApi,
-  settingsHandler,
-} from "./support/mock-api";
+import { type MockFolder, type MockTodo, makeFolders, makeLink, mockApi } from "./support/mock-api";
 import { settleSections } from "./support/section-motion";
 
 const PIN_TOP = /0px 6px 10px -8px/;
@@ -50,11 +43,7 @@ async function scrollTop(list: Locator) {
 }
 
 function bottomTabBar(page: Page) {
-  let bar = page.locator("div");
-  for (const label of ["홈", "링크", "폴더", "액션", "설정"]) {
-    bar = bar.filter({ has: page.getByText(label, { exact: true }) });
-  }
-  return bar.last();
+  return page.getByRole("navigation", { name: "하단 내비게이션" });
 }
 
 async function scrollMainToEnd(page: Page) {
@@ -197,7 +186,7 @@ test.describe("mobile folder tab", () => {
     await expect(uncategorized(page)).toBeVisible();
   });
 
-  test("titles stay put while the list scrolls, and 미분류 and the new link button sit above the tabs without covering rows", async ({
+  test("folder titles stay put while the list scrolls and 미분류 sits above the tabs", async ({
     page,
   }) => {
     await mockApi(page, { folders: makeFolders(30, 0), links: [makeLink({ id: 1 })] });
@@ -214,17 +203,12 @@ test.describe("mobile folder tab", () => {
     expect((await boxOf(toggle(page, "공유 폴더"))).y).toBeCloseTo(sharedBefore.y, 0);
 
     const uncategorizedBox = await boxOf(uncategorized(page));
-    const fab = await boxOf(page.getByRole("button", { name: "새 링크" }));
     const tabs = await boxOf(page.getByText("홈", { exact: true }).last());
     const listBox = await boxOf(mine);
     expect(uncategorizedBox.y + uncategorizedBox.height).toBeLessThanOrEqual(tabs.y);
-    expect(fab.x).toBeGreaterThanOrEqual(uncategorizedBox.x + uncategorizedBox.width - 1);
-    expect(fab.y).toBeGreaterThanOrEqual(listBox.y + listBox.height - 1);
-    expect(fab.y + fab.height).toBeLessThanOrEqual(tabs.y);
+    expect(uncategorizedBox.y).toBeGreaterThanOrEqual(listBox.y + listBox.height - 1);
     await expect(uncategorized(page)).toHaveAccessibleName("미분류, 링크 1개");
-
-    await page.getByRole("button", { name: "새 링크" }).click();
-    await expect(page.getByText("새 링크 추가", { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "새 링크", exact: true })).toHaveCount(0);
   });
 
   test("scrolling to the end appends the next batches down to the oldest folder, with member counts on shared rows", async ({
@@ -430,7 +414,7 @@ test.describe("mobile folder tab uncategorized row (#27)", () => {
     test.skip(isWideProject(), "mobile folder tab only");
   });
 
-  test("the 미분류 icon and name start on the same lines as the folder rows, with at least 12px before the new link button", async ({
+  test("the 미분류 icon and name align with the folder rows and its count fits the full row", async ({
     page,
   }) => {
     await mockApi(page, { folders: makeFolders(30, 0), links: [makeLink({ id: 1 })] });
@@ -449,57 +433,38 @@ test.describe("mobile folder tab uncategorized row (#27)", () => {
     expect(Math.round(name.x)).toBe(Math.round(rowName.x));
 
     const count = await boxOf(uncategorizedRow.getByText("1개", { exact: true }));
-    const fab = await boxOf(page.getByRole("button", { name: "새 링크" }));
-    expect(fab.x - (count.x + count.width)).toBeGreaterThanOrEqual(12);
-    const viewport = page.viewportSize()?.width ?? 0;
-    expect(Math.round(viewport - (fab.x + fab.width))).toBe(24);
+    const rowBox = await boxOf(uncategorizedRow);
+    expect(Math.round(rowBox.width)).toBe(page.viewportSize()?.width);
+    expect(rowBox.x + rowBox.width - (count.x + count.width)).toBeGreaterThanOrEqual(12);
   });
 
-  test("the new link button sits in the same place on the home and folder tabs, above the tabs and past home's last content, and opens the sheet on both", async ({
+  test("home opens the add sheet from the header and the folders tab has no add link button", async ({
     page,
   }) => {
     const links = Array.from({ length: 12 }, (_, index) => makeLink({ id: index + 1 }));
     await mockApi(page, { folders: makeFolders(30, 0), links });
-    const fab = page.getByRole("button", { name: "새 링크", exact: true });
-    const tabs = page.getByText("홈", { exact: true }).last();
+    const addLink = page.getByRole("button", { name: "새 링크", exact: true });
+    const header = page.getByTestId("app-header");
 
     await page.goto("/folders");
     await expect(folderRow(sectionList(page, "내 폴더"), 30)).toBeVisible();
     await settle(page);
-    const onFolders = await boxOf(fab);
+    await expect(addLink).toHaveCount(0);
 
     await page.getByText("홈", { exact: true }).last().click();
     await expect(page).toHaveURL(/\/home$/);
-    await expect(page.getByTestId("link-card")).toHaveCount(12);
-    await settle(page);
-    const onHome = await boxOf(fab);
-    expect(Math.round(onHome.x)).toBe(Math.round(onFolders.x));
-    expect(Math.round(onHome.y)).toBe(Math.round(onFolders.y));
-    expect(Math.round(onHome.width)).toBe(Math.round(onFolders.width));
-
-    const tabBar = await boxOf(bottomTabBar(page));
-    const viewportHeight = page.viewportSize()?.height ?? 0;
-    expect(Math.round(tabBar.y + tabBar.height)).toBe(viewportHeight);
-    expect(tabBar.y).toBeLessThanOrEqual((await boxOf(tabs)).y);
-    expect(onHome.y + onHome.height).toBeLessThanOrEqual(tabBar.y);
-
-    await scrollMainToEnd(page);
-    await settle(page);
-    const lastCard = await boxOf(page.getByTestId("link-card").last());
-    expect(lastCard.y + lastCard.height).toBeLessThanOrEqual((await boxOf(fab)).y);
-
-    await fab.click();
-    await expect(page.getByText("새 링크 추가", { exact: true }).first()).toBeVisible();
-    await page.getByRole("button", { name: "닫기", exact: true }).click();
-    await expect(page.getByText("새 링크 추가", { exact: true })).toHaveCount(0);
+    await header.getByRole("button", { name: "새 링크", exact: true }).click();
+    const sheetTitle = page.getByRole("heading", { name: "새 링크 추가" });
+    await expect(sheetTitle).toBeVisible();
+    await sheetTitle.locator("..").getByRole("button", { name: "닫기", exact: true }).click();
+    await expect(sheetTitle).toHaveCount(0);
 
     await page.getByText("폴더", { exact: true }).last().click();
     await expect(page).toHaveURL(/\/folders$/);
-    await fab.click();
-    await expect(page.getByText("새 링크 추가", { exact: true }).first()).toBeVisible();
+    await expect(addLink).toHaveCount(0);
   });
 
-  test("on a folder detail scrolled to the end, the last card ends above the new link button", async ({
+  test("on a folder detail scrolled to the end, the last card is visible above the tabs", async ({
     page,
   }) => {
     const links = Array.from({ length: 12 }, (_, index) =>
@@ -512,35 +477,10 @@ test.describe("mobile folder tab uncategorized row (#27)", () => {
 
     await scrollMainToEnd(page);
     await settle(page);
-    const fab = await boxOf(page.getByRole("button", { name: "새 링크", exact: true }));
+    await expect(page.getByRole("button", { name: "새 링크", exact: true })).toHaveCount(0);
     const lastCard = await boxOf(page.getByTestId("link-card").last());
-    expect(lastCard.y + lastCard.height).toBeLessThanOrEqual(fab.y);
-    expect(fab.y + fab.height).toBeLessThanOrEqual((await boxOf(bottomTabBar(page))).y);
+    expect(lastCard.y + lastCard.height).toBeLessThanOrEqual((await boxOf(bottomTabBar(page))).y);
   });
-});
-
-test.describe("mobile new link button ring (#27)", () => {
-  test.beforeEach(() => {
-    test.skip(isWideProject(), "mobile button");
-  });
-
-  for (const theme of ["light", "dark"] as const) {
-    test(`${theme}: the new link button ${theme === "dark" ? "has no light ring" : "keeps its light ring"}`, async ({
-      page,
-    }) => {
-      await mockApi(page, {
-        folders: makeFolders(3, 0),
-        handlers: { "GET /api/users/me/settings": settingsHandler(theme, "gray") },
-      });
-      await page.goto("/home");
-      await expect(page.locator("html")).toHaveClass(theme === "dark" ? /dark/ : /^(?!.*dark)/);
-      const fab = page.getByRole("button", { name: "새 링크", exact: true });
-      await expect(fab).toBeVisible();
-      const shadow = await fab.evaluate((node) => getComputedStyle(node).boxShadow);
-      const ring = /0px 0px 0px 4px/.test(shadow);
-      expect(ring).toBe(theme === "light");
-    });
-  }
 });
 
 test.describe("mobile folder tab states", () => {

@@ -155,7 +155,7 @@ for (const member of [true, false]) {
         "aria-current",
         "page",
       );
-      await expect(page.getByRole("button", { name: "새 링크" })).toHaveCount(member ? 1 : 0);
+      await expect(page.getByRole("button", { name: "새 링크", exact: true })).toHaveCount(0);
     }
     await expect(list.getByText(action)).toHaveCount(0);
     expect(requests.some(({ url }) => url.pathname === "/api/todos")).toBe(false);

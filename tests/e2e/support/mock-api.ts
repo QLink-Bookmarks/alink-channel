@@ -361,7 +361,7 @@ function isRecentLink(link: MockLink, now: number) {
   return Date.parse(link.createdAt) >= now - 96 * HOUR_MS;
 }
 
-function filterLinks(links: MockLink[], url: URL, createdAt: string | null) {
+function filterLinks(links: MockLink[], url: URL, isRecent: boolean) {
   let result = links;
   const folderId = url.searchParams.get("folderId");
   if (folderId != null) {
@@ -374,7 +374,7 @@ function filterLinks(links: MockLink[], url: URL, createdAt: string | null) {
   if (isPublic === "true" || isPublic === "false") {
     result = result.filter((link) => link.isPublic === (isPublic === "true"));
   }
-  if (createdAt === "recent") {
+  if (isRecent) {
     const now = Date.now();
     result = result.filter((link) => isRecentLink(link, now));
   }
@@ -891,8 +891,8 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
         return json(scroll([]));
       }
       if (method === "GET" && path === "/api/links") {
-        const createdAt = url.searchParams.get("createdAt")?.toLowerCase() ?? null;
-        if (createdAt != null && createdAt !== "recent") {
+        const isRecent = url.searchParams.get("isRecent");
+        if (isRecent != null && isRecent !== "true" && isRecent !== "false") {
           const error = errorJson("COMMON_INVALID_FILTER", 400);
           return json(error.body, error.status);
         }
@@ -901,7 +901,9 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
           const error = errorJson("COMMON_INVALID_SORT_ORDER", 400);
           return json(error.body, error.status);
         }
-        const sorted = [...filterLinks(state.links, url, createdAt)].sort(compareLinks(sort));
+        const sorted = [...filterLinks(state.links, url, isRecent === "true")].sort(
+          compareLinks(sort),
+        );
         const page = paginate(sorted, url);
         return json(scroll(page.contents, page.nextCursor));
       }

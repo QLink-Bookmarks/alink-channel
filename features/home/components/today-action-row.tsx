@@ -82,11 +82,13 @@ function TodayActionRow({
           </Text>
         </View>
         {reminder?.label ? (
-          <ReminderLabel
-            label={reminder.label}
-            kind={reminder.kind}
-            overdue={reminder.overdue}
-          />
+          <View className="web:max-[260px]:min-w-0 web:max-[260px]:max-w-[55%]">
+            <ReminderLabel
+              label={reminder.label}
+              kind={reminder.kind}
+              overdue={reminder.overdue}
+            />
+          </View>
         ) : null}
       </Pressable>
     </View>

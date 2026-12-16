@@ -15,8 +15,7 @@ import { HomeSection } from "./home-section";
 import { useRouter } from "expo-router";
 
 const RECENT_LINKS_TITLE = "최근에 저장한 링크";
-const RECENT_LINKS_INTRODUCTION = "최근 4일 이내에 저장한 링크에요";
-const RECENT_LINKS_PARAMS = { createdAt: "recent", orderKey: "created_at", order: "desc" } as const;
+const RECENT_LINKS_PARAMS = { isRecent: true, orderKey: "created_at", order: "desc" } as const;
 const PREVIEW_PARAMS = { ...RECENT_LINKS_PARAMS, size: PAGE_LIMIT };
 
 async function getRecentPreview() {
@@ -99,7 +98,6 @@ function RecentLinksSection({
   return (
     <CardPager
       title={RECENT_LINKS_TITLE}
-      introduction={RECENT_LINKS_INTRODUCTION}
       onMore={hasMore ? () => router.push("/home/recent") : undefined}
       isWide={isWide}
       isRefreshing={isRefreshing}
@@ -120,4 +118,4 @@ function RecentLinksSection({
   );
 }
 
-export { RecentLinksSection, RECENT_LINKS_TITLE, RECENT_LINKS_INTRODUCTION, RECENT_LINKS_PARAMS };
+export { RecentLinksSection, RECENT_LINKS_TITLE, RECENT_LINKS_PARAMS };

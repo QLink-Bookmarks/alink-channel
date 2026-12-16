@@ -248,7 +248,7 @@ type LinkOrderKey = "created_at" | "title";
 type GetLinksParams = {
   orderKey?: LinkOrderKey;
   order?: SortDirection;
-  createdAt?: "recent";
+  isRecent?: boolean;
   query?: string;
   folderId?: number;
   cursor?: string;
