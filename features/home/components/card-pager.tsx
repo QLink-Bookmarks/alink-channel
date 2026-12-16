@@ -180,7 +180,7 @@ function CardPager({
           {pages.map((page, pageIndex) => (
             <View
               key={page.id}
-              className="shrink-0 web:[scroll-snap-align:start] web:[scroll-snap-stop:always]"
+              className="native:flex-row shrink-0 web:[scroll-snap-align:start] web:[scroll-snap-stop:always]"
               style={{ width }}
               aria-hidden={pageIndex !== current}
               importantForAccessibility={pageIndex === current ? "auto" : "no-hide-descendants"}
