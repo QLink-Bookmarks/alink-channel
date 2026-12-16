@@ -20,6 +20,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { useHomeSummaryQuery } from "../queries";
 import { PAGE_LIMIT } from "./card-pager";
+import { useFailedLinksSection } from "./failed-links-section";
 import { FAVORITES_LIMIT, FavoritesSection, type FavoritesSectionProps } from "./favorites-section";
 import {
   FORGOTTEN_LINKS_PREVIEW_PARAMS,
@@ -82,6 +83,37 @@ function HomeScreen({ isWide }: { isWide: boolean }) {
   const forgottenCount = summary?.forgottenLinkCount;
   const shouldLoadForgotten = useLists || (forgottenCount ?? 0) > 0;
   const forgotten = useHomeLinksQuery(FORGOTTEN_LINKS_PREVIEW_PARAMS, shouldLoadForgotten, isWide);
+  const followingSectionsRef = React.useRef<View>(null);
+  const recentTitleRef = React.useRef<React.ComponentRef<typeof Text>>(null);
+  const handleFocusRecentSection = React.useCallback(() => {
+    const title = recentTitleRef.current;
+    if (!title) return;
+    if (process.env.EXPO_OS === "web") {
+      const heading = title as unknown as HTMLElement;
+      heading.tabIndex = -1;
+      heading.focus();
+    } else {
+      AccessibilityInfo.sendAccessibilityEvent(title as unknown as View, "focus");
+    }
+  }, []);
+  const handleFocusAfterReview = React.useCallback(() => {
+    if (process.env.EXPO_OS === "web" && isWide) {
+      const sections = followingSectionsRef.current as unknown as HTMLElement | null;
+      const heading = sections?.querySelector<HTMLElement>("h2, [role=heading][aria-level='2']");
+      if (heading) {
+        heading.tabIndex = -1;
+        heading.focus();
+        return;
+      }
+    }
+    handleFocusRecentSection();
+  }, [handleFocusRecentSection, isWide]);
+  const failedLinks = useFailedLinksSection({
+    count: summary?.failedLinkCount,
+    useListFallback: summaryQuery.isError,
+    isWide,
+    onFocusAdjacentSection: handleFocusAfterReview,
+  });
   const links = shouldLoadFavorites ? (favorites.data?.contents ?? []) : [];
   const hasMoreFavorites = summary
     ? summary.favoriteCount > FAVORITES_LIMIT
@@ -93,6 +125,7 @@ function HomeScreen({ isWide }: { isWide: boolean }) {
       ...(shouldLoadFavorites ? [favorites.refetch({ cancelRefetch: false })] : []),
       ...(shouldLoadFrequent ? [frequent.refetch({ cancelRefetch: false })] : []),
       ...(shouldLoadForgotten ? [forgotten.refetch({ cancelRefetch: false })] : []),
+      ...(failedLinks.enabled ? [failedLinks.refetch({ cancelRefetch: false })] : []),
     ]),
   );
   const hasFocused = React.useRef(false);
@@ -156,18 +189,6 @@ function HomeScreen({ isWide }: { isWide: boolean }) {
     }
   }
   const isMobileWeb = process.env.EXPO_OS === "web" && !isWide;
-  const recentTitleRef = React.useRef<React.ComponentRef<typeof Text>>(null);
-  const handleFocusRecentSection = React.useCallback(() => {
-    const title = recentTitleRef.current;
-    if (!title) return;
-    if (process.env.EXPO_OS === "web") {
-      const heading = title as unknown as HTMLElement;
-      heading.tabIndex = -1;
-      heading.focus();
-    } else {
-      AccessibilityInfo.sendAccessibilityEvent(title as unknown as View, "focus");
-    }
-  }, []);
 
   return (
     <ScrollView
@@ -224,7 +245,7 @@ function HomeScreen({ isWide }: { isWide: boolean }) {
         />
       ) : (
         <View
-          className="flex-1 gap-6"
+          className="flex-1 gap-6 web:min-[769px]:[&>[data-testid=failed-links-section]]:border-t web:min-[769px]:[&>[data-testid=failed-links-section]]:border-border-soft web:min-[769px]:[&>[data-testid=failed-links-section]]:pt-6"
           testID="home-content"
         >
           <FavoritesSection {...(previous?.favorites ?? favoritesProps)} />
@@ -232,42 +253,50 @@ function HomeScreen({ isWide }: { isWide: boolean }) {
             count={summary?.dueTodoCount}
             isWide={isWide}
             isRefreshing={isRefreshing}
+            aiReview={isWide ? failedLinks.section : undefined}
           />
-          {shouldLoadFrequent ? (
-            <FrequentLinksSection
-              links={frequent.data?.contents ?? []}
+          <View
+            ref={followingSectionsRef}
+            className="gap-6"
+          >
+            {shouldLoadFrequent ? (
+              <FrequentLinksSection
+                links={frequent.data?.contents ?? []}
+                hasMore={
+                  frequentCount === undefined
+                    ? Boolean(frequent.data?.hasNext)
+                    : frequentCount > PAGE_LIMIT
+                }
+                isError={frequent.isError}
+                isLoading={frequent.isPending}
+                isWide={isWide}
+                isRefreshing={isRefreshing}
+              />
+            ) : null}
+            <ForgottenLinksSection
+              links={shouldLoadForgotten ? (forgotten.data?.contents ?? []) : []}
               hasMore={
-                frequentCount === undefined
-                  ? Boolean(frequent.data?.hasNext)
-                  : frequentCount > PAGE_LIMIT
+                forgottenCount === undefined
+                  ? Boolean(forgotten.data?.hasNext)
+                  : forgottenCount > PAGE_LIMIT
               }
-              isError={frequent.isError}
-              isLoading={frequent.isPending}
+              isError={shouldLoadForgotten && forgotten.isError}
+              isLoading={shouldLoadForgotten && forgotten.isPending}
+              isWide={isWide}
+              isRefreshing={isRefreshing}
+              onFocusNextSection={handleFocusRecentSection}
+            />
+            <RecentLinksSection
+              count={summary?.recentLinkCount}
+              titleRef={recentTitleRef}
               isWide={isWide}
               isRefreshing={isRefreshing}
             />
-          ) : null}
-          <ForgottenLinksSection
-            links={shouldLoadForgotten ? (forgotten.data?.contents ?? []) : []}
-            hasMore={
-              forgottenCount === undefined
-                ? Boolean(forgotten.data?.hasNext)
-                : forgottenCount > PAGE_LIMIT
-            }
-            isError={shouldLoadForgotten && forgotten.isError}
-            isLoading={shouldLoadForgotten && forgotten.isPending}
-            isWide={isWide}
-            isRefreshing={isRefreshing}
-            onFocusNextSection={handleFocusRecentSection}
-          />
-          <RecentLinksSection
-            count={summary?.recentLinkCount}
-            titleRef={recentTitleRef}
-            isWide={isWide}
-            isRefreshing={isRefreshing}
-          />
+          </View>
+          {isWide ? null : failedLinks.section}
         </View>
       )}
+      {failedLinks.editor}
     </ScrollView>
   );
 }
