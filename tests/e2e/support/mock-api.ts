@@ -166,6 +166,7 @@ type LinkMutationControl = {
 
 type MockApiOptions = {
   links?: MockLink[];
+  linkViews?: Record<number, string[]>;
   linkMutations?: Partial<LinkMutationControl>;
   folders?: MockFolder[];
   folderPages?: Partial<FolderPageControl>;
@@ -361,6 +362,31 @@ function isRecentLink(link: MockLink, now: number) {
   return Date.parse(link.createdAt) >= now - 96 * HOUR_MS;
 }
 
+const DAY_MS = 24 * HOUR_MS;
+
+function withLinkViews(link: MockLink, views: string[], now: number) {
+  return {
+    ...link,
+    recentViewCount: views.filter((viewedAt) => Date.parse(viewedAt) >= now - 14 * DAY_MS).length,
+    lastViewedAt: views.reduce<string | null>(
+      (latest, viewedAt) =>
+        latest === null || Date.parse(viewedAt) > Date.parse(latest) ? viewedAt : latest,
+      null,
+    ),
+  };
+}
+
+type LinkWithViews = ReturnType<typeof withLinkViews>;
+
+function isForgottenLink(link: LinkWithViews, exclusions: Set<number>, now: number) {
+  return (
+    (link.ownerId ?? ME_ID) === ME_ID &&
+    Date.parse(link.createdAt) <= now - 90 * DAY_MS &&
+    (link.lastViewedAt === null || Date.parse(link.lastViewedAt) <= now - 60 * DAY_MS) &&
+    !exclusions.has(link.id)
+  );
+}
+
 function filterLinks(links: MockLink[], url: URL, isRecent: boolean) {
   let result = links;
   const folderId = url.searchParams.get("folderId");
@@ -418,18 +444,29 @@ function readListSort(
 
 const LINK_SORT_DEFAULTS = {
   key: "created_at",
-  directions: { created_at: "desc", title: "asc", similarity: "desc" } as Record<
-    string,
-    "asc" | "desc"
-  >,
+  directions: {
+    created_at: "desc",
+    title: "asc",
+    similarity: "desc",
+    recent_view_count: "desc",
+    last_viewed_at: "asc",
+  } as Record<string, "asc" | "desc">,
 };
 
 /** Sorts links as the server; equal values keep the fixture order. */
 function compareLinks(sort: { key: string; direction: "asc" | "desc" }) {
   const sign = sort.direction === "asc" ? 1 : -1;
-  return (a: MockLink, b: MockLink) => {
+  return (a: LinkWithViews, b: LinkWithViews) => {
     if (sort.key === "title") return sign * a.title.localeCompare(b.title, "ko");
     if (sort.key === "created_at") return sign * a.createdAt.localeCompare(b.createdAt);
+    if (sort.key === "recent_view_count") {
+      return sign * (a.recentViewCount - b.recentViewCount || a.id - b.id);
+    }
+    if (sort.key === "last_viewed_at") {
+      const difference =
+        Date.parse(a.lastViewedAt ?? a.createdAt) - Date.parse(b.lastViewedAt ?? b.createdAt);
+      return sign * (difference || a.id - b.id);
+    }
     return 0;
   };
 }
@@ -542,6 +579,8 @@ function compareTodos(sort: { key: string; direction: "asc" | "desc" }) {
 async function mockApi(page: Page, options: MockApiOptions = {}) {
   const state = {
     links: options.links ?? [],
+    linkViews: options.linkViews ?? ({} as Record<number, string[]>),
+    forgottenExclusions: new Set<number>(),
     details: options.details ?? {},
     todos: options.todos ?? [],
     notifications: options.notifications ?? [],
@@ -588,7 +627,11 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
   };
   const removeLinks = (ids: Set<number>) => {
     state.links = state.links.filter((link) => !ids.has(link.id));
-    for (const id of ids) delete state.details[id];
+    for (const id of ids) {
+      delete state.details[id];
+      delete state.linkViews[id];
+      state.forgottenExclusions.delete(id);
+    }
     state.todos = state.todos.filter((todo) => !ids.has(todo.linkId));
   };
   /** `DELETE /api/folders/{id}` as #165: detach, `move` (own links) or `cascade`. */
@@ -702,12 +745,19 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
       }
       if (method === "GET" && path === "/api/users/me/home") {
         const now = Date.now();
+        const links = state.links.map((link) =>
+          withLinkViews(link, state.linkViews[link.id] ?? [], now),
+        );
         return json(
           envelope({
             linkCount: state.links.length,
             favoriteCount: state.links.filter((link) => link.isFavorite).length,
             recentLinkCount: state.links.filter((link) => isRecentLink(link, now)).length,
             dueTodoCount: state.todos.filter((todo) => isDueTodo(todo, now)).length,
+            frequentLinkCount: links.filter((link) => link.recentViewCount >= 3).length,
+            forgottenLinkCount: links.filter((link) =>
+              isForgottenLink(link, state.forgottenExclusions, now),
+            ).length,
           }),
         );
       }
@@ -892,18 +942,34 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
       }
       if (method === "GET" && path === "/api/links") {
         const isRecent = url.searchParams.get("isRecent");
-        if (isRecent != null && isRecent !== "true" && isRecent !== "false") {
+        const frequent = url.searchParams.getAll("isFrequent");
+        const forgotten = url.searchParams.getAll("isForgotten");
+        if (
+          (isRecent != null && isRecent !== "true" && isRecent !== "false") ||
+          [frequent, forgotten].some(
+            (values) =>
+              values.length > 1 || values.some((value) => value !== "true" && value !== "false"),
+          )
+        ) {
           const error = errorJson("COMMON_INVALID_FILTER", 400);
           return json(error.body, error.status);
         }
         const sort = readListSort(url, LINK_SORT_DEFAULTS);
-        if (!sort) {
+        if (!sort || (sort.key === "recent_view_count" && sort.direction !== "desc")) {
           const error = errorJson("COMMON_INVALID_SORT_ORDER", 400);
           return json(error.body, error.status);
         }
-        const sorted = [...filterLinks(state.links, url, isRecent === "true")].sort(
-          compareLinks(sort),
-        );
+        const now = Date.now();
+        const sorted = filterLinks(state.links, url, isRecent === "true")
+          .map((link) => withLinkViews(link, state.linkViews[link.id] ?? [], now))
+          .filter(
+            (link) =>
+              (frequent.length === 0 || link.recentViewCount >= 3 === (frequent[0] === "true")) &&
+              (forgotten.length === 0 ||
+                isForgottenLink(link, state.forgottenExclusions, now) ===
+                  (forgotten[0] === "true")),
+          )
+          .sort(compareLinks(sort));
         const page = paginate(sorted, url);
         return json(scroll(page.contents, page.nextCursor));
       }
@@ -1051,6 +1117,40 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
         if (state.details[id]) {
           state.details[id] = { ...state.details[id], isFavorite: next };
         }
+        return json(envelope(null));
+      }
+      const viewMatch = path.match(/^\/api\/links\/(\d+)\/views$/);
+      if (viewMatch && method === "POST") {
+        const id = Number(viewMatch[1]);
+        if (
+          !request.headers().authorization ||
+          !(state.details[id] || state.links.some((link) => link.id === id))
+        ) {
+          const error = errorJson("LINK_NOT_FOUND", 404);
+          return json(error.body, error.status);
+        }
+        (state.linkViews[id] ??= []).push(new Date().toISOString());
+        return json(envelope(null), 201);
+      }
+      const exclusionMatch = path.match(/^\/api\/links\/(\d+)\/forgotten-exclusion$/);
+      if (exclusionMatch && method === "PUT") {
+        const id = Number(exclusionMatch[1]);
+        const link = state.links.find((item) => item.id === id);
+        const isExcluded = (body as { isExcluded?: unknown } | null)?.isExcluded;
+        if (!request.headers().authorization || !link) {
+          const error = errorJson("LINK_NOT_FOUND", 404);
+          return json(error.body, error.status);
+        }
+        if ((link.ownerId ?? ME_ID) !== ME_ID) {
+          const error = errorJson("LINK_DIFFERENT_OWNER", 403);
+          return json(error.body, error.status);
+        }
+        if (typeof isExcluded !== "boolean") {
+          const error = errorJson("COMMON_BAD_REQUEST", 400);
+          return json(error.body, error.status);
+        }
+        if (isExcluded) state.forgottenExclusions.add(id);
+        else state.forgottenExclusions.delete(id);
         return json(envelope(null));
       }
       if (method === "GET" && path === "/api/todos/counts") {

@@ -4,6 +4,7 @@ import { Pressable, View } from "react-native";
 import { Favicon } from "@/components/ui/favicon";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
+import { useRecordLinkView } from "@/features/links/hooks/use-record-link-view";
 import { isPreviewableUrl } from "@/features/links/lib/link-preview/link-preview-result";
 import { openLinkUrl } from "@/features/links/lib/open-link-url";
 import type { LinkListItem } from "@/features/links/types";
@@ -19,7 +20,15 @@ import { Star } from "lucide-react-native/icons";
 const FAVORITES_LIMIT = 8;
 const isWeb = process.env.EXPO_OS === "web";
 
-function FavoriteTile({ link, isWide }: { link: LinkListItem; isWide: boolean }) {
+function FavoriteTile({
+  link,
+  isWide,
+  onOpenOriginal,
+}: {
+  link: LinkListItem;
+  isWide: boolean;
+  onOpenOriginal: (linkId: number) => void;
+}) {
   const [failedThumbnail, setFailedThumbnail] = React.useState<string | null>(null);
   const { url, title, thumbnailUrl, faviconUrl } = link;
   const domain = getDomainFromUrl(url);
@@ -29,13 +38,18 @@ function FavoriteTile({ link, isWide }: { link: LinkListItem; isWide: boolean })
       ? { href: url, hrefAttrs: { target: "_blank", rel: "noopener noreferrer" } }
       : undefined;
 
+  const handleOpenOriginal = () => {
+    if (!webLink) openLinkUrl(url);
+    onOpenOriginal(link.id);
+  };
+
   return (
     <Pressable
       {...webLink}
       accessibilityRole="link"
       accessibilityLabel={`${title}, ${domain} 바로 열기`}
       className="min-h-11 min-w-0 flex-1 items-center gap-1 rounded-lg py-1 active:bg-muted web:hover:bg-muted web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-ring"
-      onPress={canOpen && !webLink ? () => openLinkUrl(url) : undefined}
+      onPress={canOpen ? handleOpenOriginal : undefined}
     >
       <View
         aria-hidden
@@ -88,6 +102,7 @@ type FavoritesSectionProps = {
 };
 
 function FavoritesSection({ links, isWide, isLoading, isError, onMore }: FavoritesSectionProps) {
+  const recordLinkView = useRecordLinkView();
   const columns = isWide ? FAVORITES_LIMIT : FAVORITES_LIMIT / 2;
   const shownLinks = links.slice(0, FAVORITES_LIMIT);
   return (
@@ -143,6 +158,7 @@ function FavoritesSection({ links, isWide, isLoading, isError, onMore }: Favorit
                     key={link.id}
                     link={link}
                     isWide={isWide}
+                    onOpenOriginal={recordLinkView}
                   />
                 ) : (
                   <View

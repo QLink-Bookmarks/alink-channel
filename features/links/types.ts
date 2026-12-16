@@ -52,6 +52,10 @@ type SetLinkFavoriteRequest = {
   isFavorite: boolean;
 };
 
+type SetLinkForgottenExclusionRequest = {
+  isExcluded: boolean;
+};
+
 type CopyLinkRequest = {
   fromFolderId: number;
   // null = "없음" (uncategorized / AI auto-classify), mirroring link creation.
@@ -226,6 +230,8 @@ type LinkListItem = {
   workModel?: string | null;
   status?: LinkStatus | null;
   isFavorite: boolean;
+  recentViewCount?: number;
+  lastViewedAt?: string | null;
   /** Same excerpt as the detail; null when there is none. */
   contentExcerpt?: string | null;
   /** Empty without a search query. */
@@ -243,7 +249,7 @@ type LinkScrollResponse = {
 
 type GetLinksResponse = ApiEnvelope<LinkScrollResponse>;
 
-type LinkOrderKey = "created_at" | "title";
+type LinkOrderKey = "created_at" | "title" | "recent_view_count" | "last_viewed_at";
 
 type GetLinksParams = {
   orderKey?: LinkOrderKey;
@@ -255,6 +261,8 @@ type GetLinksParams = {
   size?: number;
   isFavorite?: boolean;
   isPublic?: boolean;
+  isFrequent?: boolean;
+  isForgotten?: boolean;
 };
 
 // A link preview holds at most one image: the stored main image (`thumbnailUrl`),
@@ -310,6 +318,7 @@ export type {
   MatchedField,
   SetLinkFavoriteRequest,
   SetLinkFavoriteResponse,
+  SetLinkForgottenExclusionRequest,
   SourceType,
   UpdateLinkRequest,
   UpdateLinkResponse,
