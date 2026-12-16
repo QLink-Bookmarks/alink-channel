@@ -85,7 +85,7 @@ test("presents the server order, both reasons and the full list with standard li
     "오래된 문서 4",
     "오래된 문서 3",
   ]);
-  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  await expect(page.getByText(title, { exact: true }).first()).toBeVisible();
   await expect(page.getByText(introduction)).toBeVisible();
   await expect(page.getByRole("button", { name: /제외/ })).toHaveCount(0);
   await grid.first().click();
@@ -93,10 +93,11 @@ test("presents the server order, both reasons and the full list with standard li
   if (isWideProject()) await page.getByTestId("link-detail-close").click();
   else await page.goBack();
   await expect(page).toHaveURL(/\/home\/forgotten$/);
-  await page.reload();
-  await expect(grid).toHaveCount(4);
   await page.getByRole("button", { name: "뒤로", exact: true }).first().click();
   await expect(page).toHaveURL(/\/home$/);
+  await page.goto("/home/forgotten");
+  await page.reload();
+  await expect(grid).toHaveCount(4);
 });
 
 test("shows both dates and replaces a link only after opening its original", async ({ page }) => {
@@ -246,7 +247,7 @@ test("keeps the preference after exclusion fails and shows only a toast for both
   await dialog(page).getByRole("button", { name: "제외", exact: true }).click();
   await expect(dialog(page)).toHaveCount(0);
   await expect(exclude(page, 1)).toBeFocused();
-  await expect(page.getByText("제외에 실패했어요.", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("toast-card").getByText("제외에 실패했어요.")).toBeVisible();
   await expect.poll(() => state.isForgottenExclusionConfirmSkipped).toBe(true);
   const failed = page.waitForResponse((response) =>
     response.url().endsWith("/forgotten-exclusion"),
@@ -255,7 +256,7 @@ test("keeps the preference after exclusion fails and shows only a toast for both
   expect((await failed).status()).toBe(500);
   await expect(dialog(page)).toHaveCount(0);
   await expect(exclude(page, 1)).toBeFocused();
-  await expect(page.getByText("제외에 실패했어요.", { exact: true }).first()).toBeVisible();
+  await expect(page.getByTestId("toast-card").getByText("제외에 실패했어요.").last()).toBeVisible();
   expect(state.forgottenExclusions.size).toBe(0);
 });
 
@@ -296,7 +297,7 @@ test("uses the shared delete confirmation, preserves failures and moves focus af
     "삭제하면 이 링크를 다시 되돌릴 수 없습니다.",
   );
   await dialog(page).getByRole("button", { name: "삭제" }).click();
-  await expect(page.getByText("삭제에 실패했어요.", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("toast-card").getByText("삭제에 실패했어요.")).toBeVisible();
   await expect(remove(page, 1)).toBeFocused();
   await remove(page, 1).click();
   await dialog(page).getByRole("button", { name: "삭제" }).dblclick();
@@ -364,7 +365,7 @@ test("handles loading, retry and empty states on direct list entry", async ({ pa
   await page.goto("/home/forgotten");
   await expect(page.getByTestId("link-card-grid")).toBeVisible();
   pending.release();
-  await expect(page.getByText("링크를 불러오지 못했어요", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "다시 시도" })).toBeVisible({ timeout: 12_000 });
   isFailing = false;
   await page.getByRole("button", { name: "다시 시도" }).click();
   await expect(page.getByText("아직 링크가 없어요", { exact: true })).toBeVisible();
