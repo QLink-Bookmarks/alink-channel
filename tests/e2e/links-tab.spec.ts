@@ -164,12 +164,30 @@ test("the home and links header add buttons reuse the header size and have a sha
     const styles = await button.evaluate((node) => {
       const { width, height } = node.getBoundingClientRect();
       const { boxShadow } = getComputedStyle(node);
+      const visibleShadow =
+        boxShadow !== "none" &&
+        boxShadow.replaceAll("rgba(0, 0, 0, 0) 0px 0px 0px 0px", "").replace(/[\s,]/g, "") !== "";
+      const hitArea = node.querySelector('[aria-hidden="true"]')?.getBoundingClientRect();
       const hasGradient = Array.from(node.children).some((child) =>
         getComputedStyle(child).backgroundImage.startsWith("linear-gradient("),
       );
-      return { width, height, boxShadow, hasGradient };
+      return {
+        width,
+        height,
+        hitWidth: hitArea?.width,
+        hitHeight: hitArea?.height,
+        visibleShadow,
+        hasGradient,
+      };
     });
-    expect(styles).toEqual({ width: 36, height: 36, boxShadow: "none", hasGradient: true });
+    expect(styles).toEqual({
+      width: 36,
+      height: 36,
+      hitWidth: 44,
+      hitHeight: 44,
+      visibleShadow: false,
+      hasGradient: true,
+    });
     if (isWideProject()) {
       await button.click();
       await expect(page.getByRole("dialog", { name: "새 링크 추가" })).toBeVisible();

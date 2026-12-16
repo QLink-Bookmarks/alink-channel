@@ -20,10 +20,8 @@ async function recordShellStates(page: Page) {
     const classify = () => {
       const root = document.getElementById("root");
       if (!root || root.childElementCount === 0) return "none";
-      const hasMobile =
-        root.querySelector('[aria-label="새 링크"], [aria-label="검색"]') != null ||
-        root.querySelector('[aria-label="뒤로"]') != null;
-      const hasWide = (root.textContent ?? "").includes("⌘/Ctrl + K");
+      const hasMobile = root.querySelector('[data-testid="app-header"]') != null;
+      const hasWide = root.querySelector('[data-testid="wide-app-header"]') != null;
       if (hasMobile && hasWide) return "both";
       if (hasMobile) return "mobile";
       if (hasWide) return "wide";
@@ -414,9 +412,10 @@ test.describe("mobile tab roots have no back button", () => {
   test("tab roots keep their header title and right buttons", async ({ page }) => {
     await mockApi(page);
     const roots = [
-      { path: "/home", title: "", buttons: ["검색", "알림"] },
-      { path: "/folders", title: "폴더", buttons: [] },
-      { path: "/todos", title: TODOS_TITLE, buttons: [] },
+      { path: "/home", title: "", buttons: ["검색", "알림", "새 링크"] },
+      { path: "/links", title: "링크", buttons: ["검색", "새 링크"] },
+      { path: "/folders", title: "폴더", buttons: ["폴더 검색"] },
+      { path: "/todos", title: TODOS_TITLE, buttons: ["액션 검색"] },
       { path: "/settings", title: "설정", buttons: [] },
     ];
     for (const root of roots) {

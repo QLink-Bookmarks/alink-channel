@@ -43,11 +43,7 @@ async function scrollTop(list: Locator) {
 }
 
 function bottomTabBar(page: Page) {
-  let bar = page.locator("div");
-  for (const label of ["홈", "링크", "폴더", "액션", "설정"]) {
-    bar = bar.filter({ has: page.getByText(label, { exact: true }) });
-  }
-  return bar.last();
+  return page.getByRole("navigation", { name: "하단 내비게이션" });
 }
 
 async function scrollMainToEnd(page: Page) {

@@ -67,6 +67,7 @@ function AddLinkHeaderButton({ onPress }: { onPress: () => void }) {
       accessibilityLabel="새 링크"
       className="size-9 self-center rounded-xl p-0 active:opacity-90 web:hover:opacity-90"
       hitSlop={4}
+      size="icon"
       variant="ghost"
       onPress={onPress}
     >
