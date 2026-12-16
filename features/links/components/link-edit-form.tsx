@@ -50,17 +50,18 @@ function LinkEditTextarea({
   placeholder,
   ...props
 }: React.ComponentProps<typeof Textarea> & { isMobile: boolean }) {
+  const [nativeHeight, setNativeHeight] = React.useState<number>();
   const fontClassName = isMobile ? "text-base" : "text-sm";
   const input = (
     <Textarea
       className={cn(
         "rounded-xl px-3.5 shadow-none web:resize-none web:[field-sizing:content] web:[overflow-wrap:anywhere]",
         fontClassName,
-        !isWeb && "absolute inset-0 h-full",
       )}
       numberOfLines={isWeb ? 2 : 0}
       placeholder={placeholder}
       scrollEnabled={false}
+      style={nativeHeight === undefined ? undefined : { height: nativeHeight }}
       value={value}
       {...props}
     />
@@ -69,15 +70,20 @@ function LinkEditTextarea({
   if (isWeb) return input;
 
   return (
-    <View className="relative min-h-16">
-      <Text
+    <View className="relative">
+      <View
         accessibilityElementsHidden
-        accessible={false}
-        className={cn("w-full px-4 py-2.5 opacity-0", fontClassName)}
-        importantForAccessibility="no"
+        className="absolute inset-x-0 top-0 opacity-0"
+        importantForAccessibility="no-hide-descendants"
+        pointerEvents="none"
       >
-        {`${value || placeholder || ""}\u200b`}
-      </Text>
+        <Text
+          className={cn("px-4 py-2", fontClassName)}
+          onLayout={({ nativeEvent }) => setNativeHeight(Math.ceil(nativeEvent.layout.height) + 2)}
+        >
+          {`${value || placeholder || ""}\u200b`}
+        </Text>
+      </View>
       {input}
     </View>
   );
