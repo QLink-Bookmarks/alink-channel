@@ -2,6 +2,7 @@ import type { Page, Route } from "@playwright/test";
 
 import type { UserEntryScreen } from "../../../features/account/types";
 import { FOLDER_API_ERROR_CODES } from "../../../features/folders/lib/folder-api-errors";
+import type { AiFailure, LinkStatus } from "../../../features/links/types";
 
 /**
  * Controlled API responses for web e2e tests. Every request to an `/api/` path on the API
@@ -19,7 +20,7 @@ type MockLink = {
   faviconUrl: string | null;
   isVideo: boolean;
   tags: string[];
-  status: "G" | "A" | "F" | "C";
+  status: LinkStatus;
   workModel: string | null;
   isFavorite: boolean;
   isPublic?: boolean;
@@ -46,6 +47,7 @@ type MockDetailTodo = {
 type MockDetail = Omit<MockLink, "todoCounts"> & {
   access: "MEMBER";
   isOwner?: boolean;
+  aiFailure?: AiFailure | null;
   summary: string | null;
   memo: string | null;
   sourceType: "INPUT" | "QR";
@@ -299,6 +301,7 @@ function makeDetail(link: MockLink, overrides: Partial<MockDetail> = {}): MockDe
   return {
     ...rest,
     access: "MEMBER",
+    isOwner: isMockLinkOwner(link),
     summary: "요약 문장",
     memo: null,
     sourceType: "INPUT",
@@ -384,9 +387,13 @@ function withLinkViews(link: MockLink, views: string[], now: number) {
 
 type LinkWithViews = ReturnType<typeof withLinkViews>;
 
+function isMockLinkOwner(link: Pick<MockLink, "ownerId">) {
+  return (link.ownerId ?? ME_ID) === ME_ID;
+}
+
 function isForgottenLink(link: LinkWithViews, exclusions: Set<number>, now: number) {
   return (
-    (link.ownerId ?? ME_ID) === ME_ID &&
+    isMockLinkOwner(link) &&
     Date.parse(link.createdAt) <= now - 90 * DAY_MS &&
     (link.lastViewedAt === null || Date.parse(link.lastViewedAt) <= now - 60 * DAY_MS) &&
     !exclusions.has(link.id)
@@ -405,6 +412,14 @@ function filterLinks(links: MockLink[], url: URL, isRecent: boolean) {
   const isPublic = url.searchParams.get("isPublic");
   if (isPublic === "true" || isPublic === "false") {
     result = result.filter((link) => link.isPublic === (isPublic === "true"));
+  }
+  const status = url.searchParams.get("status")?.toUpperCase();
+  if (status !== undefined) {
+    result = result.filter((link) => link.status === status);
+  }
+  const isOwner = url.searchParams.get("isOwner");
+  if (isOwner != null) {
+    result = result.filter((link) => isMockLinkOwner(link) === (isOwner === "true"));
   }
   if (isRecent) {
     const now = Date.now();
@@ -784,6 +799,9 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
             favoriteCount: state.links.filter((link) => link.isFavorite).length,
             recentLinkCount: state.links.filter((link) => isRecentLink(link, now)).length,
             dueTodoCount: state.todos.filter((todo) => isDueTodo(todo, now)).length,
+            failedLinkCount: state.links.filter(
+              (link) => link.status === "F" && isMockLinkOwner(link),
+            ).length,
             frequentLinkCount: links.filter((link) => link.recentViewCount >= 3).length,
             forgottenLinkCount: links.filter((link) =>
               isForgottenLink(link, state.forgottenExclusions, now),
@@ -974,9 +992,13 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
         const isRecent = url.searchParams.get("isRecent");
         const frequent = url.searchParams.getAll("isFrequent");
         const forgotten = url.searchParams.getAll("isForgotten");
+        const owner = url.searchParams.getAll("isOwner");
+        const status = url.searchParams.getAll("status");
         if (
           (isRecent != null && isRecent !== "true" && isRecent !== "false") ||
-          [frequent, forgotten].some(
+          status.length > 1 ||
+          status.some((value) => !["G", "A", "C", "F"].includes(value.toUpperCase())) ||
+          [frequent, forgotten, owner].some(
             (values) =>
               values.length > 1 || values.some((value) => value !== "true" && value !== "false"),
           )
@@ -1027,6 +1049,29 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
         shiftFolderCount(link.folderId, 1);
         return json(envelope({ id }), 201);
       }
+      if (method === "PUT" && path === "/api/links/ai") {
+        const id = (body as { id?: number } | null)?.id;
+        if (id != null) {
+          const detail = state.details[id];
+          const link = state.links.find((item) => item.id === id);
+          if (!detail && !link) {
+            const error = errorJson("LINK_404_0001", 404);
+            return json(error.body, error.status);
+          }
+          const isOwner = detail?.isOwner ?? (link ? isMockLinkOwner(link) : false);
+          if (!isOwner) {
+            const error = errorJson("LINK_403_0001", 403);
+            return json(error.body, error.status);
+          }
+          if (detail) {
+            state.details[id] = { ...detail, status: "G", aiFailure: null };
+          }
+          state.links = state.links.map((item) =>
+            item.id === id ? { ...item, status: "G" } : item,
+          );
+          return json(envelope({ id }));
+        }
+      }
       const detailMatch = path.match(/^\/api\/links\/(\d+)$/);
       if (detailMatch) {
         const id = Number(detailMatch[1]);
@@ -1042,7 +1087,15 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
               404,
             );
           }
-          return json(envelope(detail));
+          return json(
+            envelope({
+              ...detail,
+              aiFailure:
+                detail.status === "F"
+                  ? (detail.aiFailure ?? { reason: "LEGACY", providerId: null })
+                  : null,
+            }),
+          );
         }
         if (method === "DELETE") {
           removeLinks(new Set([id]));

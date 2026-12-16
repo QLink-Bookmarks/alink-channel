@@ -706,7 +706,7 @@ function LinkDetailView({
   const toolbar = (
     <LinkDetailToolbar
       canCopy={canCopyFromSharedFolder}
-      canEdit={isLinkOwner || !canCopyFromSharedFolder}
+      canEdit={isLinkOwner}
       isCopyPending={copyLinkMutation.isPending}
       isEditing={isEditingActions}
       isFavorite={detail.isFavorite}

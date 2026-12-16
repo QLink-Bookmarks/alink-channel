@@ -156,12 +156,15 @@ describe("useLinkPreviewQuery", () => {
 describe("useLinksQuery", () => {
   const emptyPage = { isEmpty: true, contents: [], nextCursor: null, hasNext: false };
 
-  function renderLinksHook(params?: GetLinksParams) {
+  function renderLinksHook(params?: GetLinksParams, enabled = true) {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const wrapper = ({ children }: { children: React.ReactNode }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     );
-    return renderHook(() => useLinksQuery(params), { wrapper });
+    return renderHook((isEnabled: boolean) => useLinksQuery(params, isEnabled), {
+      wrapper,
+      initialProps: enabled,
+    });
   }
 
   beforeEach(() => {
@@ -205,6 +208,22 @@ describe("useLinksQuery", () => {
       order: "desc",
       isRecent: true,
       size: 3,
+    });
+  });
+
+  it("waits until enabled to fetch the first three failed links owned by the user", async () => {
+    const { result, rerender } = renderLinksHook({ status: "F", isOwner: true, size: 3 }, false);
+    expect(result.current.fetchStatus).toBe("idle");
+    expect(fetchLinks).not.toHaveBeenCalled();
+
+    rerender(true);
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(fetchLinks).toHaveBeenCalledWith({
+      orderKey: "created_at",
+      order: "desc",
+      size: 3,
+      status: "F",
+      isOwner: true,
     });
   });
 });

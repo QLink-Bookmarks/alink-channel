@@ -197,9 +197,10 @@ function resolveLinkListParams(params: GetLinksParams): GetLinksParams {
     : { orderKey: "created_at", order: "desc", size: 30, ...params };
 }
 
-function useLinksQuery(params: GetLinksParams = {}) {
+function useLinksQuery(params: GetLinksParams = {}, enabled = true) {
   const resolvedParams = resolveLinkListParams(params);
   return useQuery({
+    enabled,
     queryFn: async () => {
       const response = await getLinks(resolvedParams);
       return response.data;
