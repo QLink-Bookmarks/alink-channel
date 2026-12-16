@@ -288,7 +288,7 @@ test("opening the links tab offline after sign-in shows skeletons until reconnec
     Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
     window.dispatchEvent(new Event("offline"));
   });
-  await linksTab.click();
+  await linksTab.press("Enter");
   await expect(page).toHaveURL(/\/links$/);
   await expect(page.getByTestId("link-card-skeleton").first()).toBeVisible();
   await expect(cards(page)).toHaveCount(0);

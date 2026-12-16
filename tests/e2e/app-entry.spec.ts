@@ -697,6 +697,9 @@ test("consent reload and failed save preserve the original destination", async (
   await expect(page).toHaveURL("/agreements");
   await page.reload();
   await agree(page);
+  const errorToast = page.getByTestId("toast-card");
+  await expect(errorToast).toBeVisible();
+  await errorToast.getByRole("button", { name: "닫기", exact: true }).click();
   await expect(page.getByRole("button", { name: "계속하기" })).toBeEnabled();
   await expect(page).toHaveURL("/agreements");
   await page.getByRole("button", { name: "계속하기" }).click();
