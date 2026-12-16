@@ -117,7 +117,10 @@ test("shows three cards in server order with the recent view count and no card a
     await next(page).click();
     await expect(section(page).getByText(moreHint)).toBeInViewport();
     await expect(cards(page)).toHaveCount(0);
-    await expect(next(page)).toHaveAttribute("aria-disabled", "true");
+    await expect(next(page)).toHaveCSS("opacity", "0.4");
+    await next(page).focus();
+    await page.keyboard.press("Enter");
+    await expect(section(page).getByText(moreHint)).toBeInViewport();
     await expect(section(page).getByText(/\d+\s*\/\s*\d+/)).toHaveCount(0);
     await section(page).getByRole("button", { name: "이전" }).click();
     await expect(cards(page)).toContainText(expected[2].title);
