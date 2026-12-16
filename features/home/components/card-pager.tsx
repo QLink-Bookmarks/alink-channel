@@ -138,11 +138,11 @@ function CardPager({
       headerActions={controls}
     >
       {isWide ? (
-        <View className="flex-row gap-3">
+        <View className="native:items-start flex-row gap-3">
           {Array.from({ length: PAGE_LIMIT }, (_, column) => (
             <View
               key={shown[column]?.id ?? column}
-              className="min-w-0 flex-1"
+              className="native:flex-row native:items-start min-w-0 flex-1"
             >
               {shown[column]?.render(true)}
             </View>
