@@ -158,11 +158,7 @@ test.describe("wide", () => {
     await page.getByRole("button", { name: "수정", exact: true }).click();
     const editDialog = page.getByRole("dialog");
     await editDialog.getByPlaceholder("링크 제목").fill("고친 제목 링크 2");
-    const saved = page.waitForResponse(
-      (response) =>
-        response.request().method() === "PUT" &&
-        new URL(response.url()).pathname === "/api/links/2",
-    );
+    const saved = waitForLinkSave(page, 2, "PATCH");
     await editDialog.getByRole("button", { name: "저장", exact: true }).click();
     await saved;
     await expect(page.getByTestId("link-detail-title")).toContainText("고친 제목 링크 2");
@@ -206,10 +202,10 @@ async function openEditSheet(page: Page) {
   await expect(editSheet(page).getByPlaceholder("링크 제목")).toBeVisible();
 }
 
-async function waitForLinkPut(page: Page, linkId: number) {
+function waitForLinkSave(page: Page, linkId: number, method: "PATCH" | "PUT") {
   return page.waitForResponse(
     (response) =>
-      response.request().method() === "PUT" &&
+      response.request().method() === method &&
       new URL(response.url()).pathname === `/api/links/${linkId}`,
   );
 }
@@ -375,7 +371,7 @@ test.describe("mobile", () => {
     for (const title of ["고친 제목 1", "고친 제목 2", "고친 제목 3"]) {
       await openEditSheet(page);
       await editSheet(page).getByPlaceholder("링크 제목").fill(title);
-      const saved = waitForLinkPut(page, 2);
+      const saved = waitForLinkSave(page, 2, "PATCH");
       await editSheet(page).getByRole("button", { name: "저장", exact: true }).click();
       await saved;
       await expect(page.getByText("수정했어요.").first()).toBeVisible();
@@ -397,7 +393,7 @@ test.describe("mobile", () => {
 
     await openEditSheet(page);
     await editSheet(page).getByPlaceholder("한 줄 요약을 입력해주세요").fill("새 한 줄 요약");
-    const saved = waitForLinkPut(page, 1);
+    const saved = waitForLinkSave(page, 1, "PUT");
     await editSheet(page).getByRole("button", { name: "저장", exact: true }).click();
     await saved;
     await expect(page.getByText("수정했어요.").first()).toBeVisible();
@@ -438,7 +434,7 @@ test.describe("mobile", () => {
     await pressSheetClose(page);
     const prompt = unsavedEditPrompt(page);
     await expect(prompt).toBeVisible();
-    const saved = waitForLinkPut(page, 2);
+    const saved = waitForLinkSave(page, 2, "PATCH");
     await prompt.getByRole("button", { name: "저장", exact: true }).click();
     await saved;
     await expect(page.getByTestId("link-detail-title")).toContainText("창에서 저장한 제목");
@@ -450,7 +446,7 @@ test.describe("mobile", () => {
   }) => {
     await mockFolderScreen(page);
     await page.route("**/api/links/2", (route) =>
-      route.request().method() === "PUT" ? route.abort("internetdisconnected") : route.fallback(),
+      route.request().method() === "PATCH" ? route.abort("internetdisconnected") : route.fallback(),
     );
     await page.goto("/home");
     await openMobileFolder(page, "공부", /\/folders\/1$/);
@@ -459,7 +455,7 @@ test.describe("mobile", () => {
     await openEditSheet(page);
     await editSheet(page).getByPlaceholder("링크 제목").fill("저장 실패할 제목");
     await editSheet(page).getByRole("button", { name: "저장", exact: true }).click();
-    await expect(page.getByText("수정에 실패했어요.").first()).toBeVisible();
+    await expect(page.getByTestId("toast-card").getByText("수정에 실패했어요.")).toBeVisible();
     await expect(editSheet(page).getByPlaceholder("링크 제목")).toHaveValue("저장 실패할 제목");
     await expect(unsavedEditPrompt(page)).toHaveCount(0);
 

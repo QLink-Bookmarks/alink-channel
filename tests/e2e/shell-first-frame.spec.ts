@@ -425,6 +425,7 @@ test.describe("mobile tab roots have no back button", () => {
       await expect(header.getByTestId("app-header-title")).toHaveText(
         root.title ? [root.title] : [],
       );
+      await expect(header.getByRole("button", { name: "뒤로", exact: true })).toHaveCount(0);
       await expect
         .poll(() =>
           header

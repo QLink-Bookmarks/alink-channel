@@ -472,7 +472,9 @@ test.describe("sign out", () => {
     await page.getByRole("button", { name: "로그아웃" }).first().click();
     await page.getByRole("button", { name: "로그아웃" }).last().click();
 
-    await expect(page.getByText("로그아웃 되었어요")).toBeVisible();
+    await expect(
+      page.getByTestId("toast-card").getByText("로그아웃 되었어요", { exact: true }),
+    ).toBeVisible();
     await expect(landingScreen(page)).toBeVisible();
     const signOut = state.requests.find(
       (request) => request.method === "DELETE" && request.path === "/api/auth/signout",
