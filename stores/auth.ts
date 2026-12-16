@@ -13,6 +13,7 @@ import type { AuthTokens, StartupRefresh } from "./auth-tokens";
 import { clearDisplaySettings } from "./display-settings";
 import { clearEntryScreen } from "./entry-screen";
 import { clearFolderNavigation } from "./folder-navigation";
+import { clearForgottenExclusionConfirm } from "./forgotten-exclusion-confirm";
 import { clearLinkCardSize } from "./link-card-size";
 
 import { create } from "zustand";
@@ -42,6 +43,7 @@ const useAuthStore = create<AuthState>((set) => ({
 
 function clearUserSettings() {
   clearEntryScreen();
+  clearForgottenExclusionConfirm();
   clearLinkCardSize();
   clearFolderNavigation();
   clearDisplaySettings();

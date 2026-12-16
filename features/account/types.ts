@@ -24,6 +24,7 @@ type UserEntryScreen = "HOME" | "LINKS";
 type UserBehaviorSettings = {
   allowsReminderNotification: boolean;
   entryScreen: UserEntryScreen;
+  isForgottenExclusionConfirmSkipped?: boolean;
 };
 
 type UserAiSettings = {
@@ -50,11 +51,12 @@ type UpdateMySettingsRequest = {
   accent?: string | null;
   allowsReminder?: boolean | null;
   entryScreen?: UserEntryScreen | null;
+  isForgottenExclusionConfirmSkipped?: boolean | null;
   defaultProviderId?: number | null;
   defaultModelId?: number | null;
 };
 
-type UpdateMySettingsResponse = ApiEnvelope<GetMySettingsResponseData>;
+type UpdateMySettingsResponse = ApiEnvelope<GetMySettingsResponseData | null>;
 
 type GetMyProfileResponseData = {
   id: number;
