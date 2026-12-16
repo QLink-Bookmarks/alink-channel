@@ -214,6 +214,9 @@ test("loads the exact link on demand, shows the form skeleton and restores focus
   detail.release();
   await expect(editor(page).getByRole("textbox", { name: "제목" })).toHaveValue(links[0].title);
   await expect(editor(page).getByText(/원본 페이지를 열 수 없었어요/)).toBeVisible();
+  if (!isWideProject()) {
+    await page.getByRole("button", { name: "닫기", exact: true }).click({ trial: true });
+  }
   await page.keyboard.press("Escape");
   await expect(editor(page)).toHaveCount(0);
   await expect(rows(page).first()).toBeFocused();
