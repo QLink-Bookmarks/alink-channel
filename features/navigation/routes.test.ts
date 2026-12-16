@@ -1,6 +1,8 @@
 import {
   getBackHref,
   getMobileTabActiveItem,
+  getOverlayBaseHref,
+  getOverlayLinkId,
   getRedirectHref,
   getRouteTitle,
   getWideSidebarActiveItem,
@@ -121,6 +123,25 @@ describe("isMobileTabRootPath", () => {
 describe("mobile links routes", () => {
   it("selects the links tab on the list route", () => {
     expect(getMobileTabActiveItem("/links")).toBe("links");
+  });
+});
+
+describe("frequent links route", () => {
+  const pathname = "/home/frequent";
+
+  it("stays in the home section and goes back to home", () => {
+    expect(isKnownShellPath(pathname)).toBe(true);
+    expect(getRouteTitle(pathname, {}, false)).toBe("자주 찾는 링크");
+    expect(getMobileTabActiveItem(pathname)).toBe("home");
+    expect(getWideSidebarActiveItem(pathname)).toBe("home");
+    expect(isMobileTabRootPath(pathname)).toBe(false);
+    expect(getBackHref(pathname)).toBe("/home");
+  });
+
+  it("opens and closes the wide detail panel in place", () => {
+    expect(redirect(true, pathname, { linkId: "5" })).toBeUndefined();
+    expect(getOverlayLinkId(pathname, { linkId: "5" }, true)).toBe("5");
+    expect(getOverlayBaseHref(pathname)).toBe(pathname);
   });
 });
 
