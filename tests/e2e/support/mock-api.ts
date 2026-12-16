@@ -175,6 +175,7 @@ type MockApiOptions = {
   notifications?: MockNotification[];
   folderMembers?: Record<number, MockFolderMembers>;
   entryScreen?: UserEntryScreen;
+  isForgottenExclusionConfirmSkipped?: boolean;
   /** Custom handlers checked first, keyed by `METHOD /api/path` (path without query). */
   handlers?: Record<string, Handler>;
   /** Seed the tab's `qlink-auth` record before every load (default true). */
@@ -206,10 +207,15 @@ function settingsData(
   theme: "light" | "dark",
   accent: "gray" | "pink" | "blue",
   entryScreen: UserEntryScreen,
+  isForgottenExclusionConfirmSkipped = false,
 ) {
   return {
     display: { theme, accent },
-    behavior: { allowsReminderNotification: false, entryScreen },
+    behavior: {
+      allowsReminderNotification: false,
+      entryScreen,
+      isForgottenExclusionConfirmSkipped,
+    },
     ai: { defaultProvider: null, defaultModel: null },
     providers: [],
   };
@@ -587,6 +593,7 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
     folders: options.folders ?? DEFAULT_FOLDERS,
     folderMembers: options.folderMembers ?? {},
     entryScreen: options.entryScreen ?? "HOME",
+    isForgottenExclusionConfirmSkipped: options.isForgottenExclusionConfirmSkipped ?? false,
     folderPages: {
       failPages: new Set<number>(),
       failAll: false,
@@ -730,16 +737,39 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
         );
       }
       if (method === "GET" && path === "/api/users/me/settings") {
-        return json(envelope(settingsData("light", "gray", state.entryScreen)));
+        return json(
+          envelope(
+            settingsData(
+              "light",
+              "gray",
+              state.entryScreen,
+              state.isForgottenExclusionConfirmSkipped,
+            ),
+          ),
+        );
       }
       if (method === "PATCH" && path === "/api/users/me/settings") {
-        const entryScreen = (body as { entryScreen?: unknown } | null)?.entryScreen;
+        const { entryScreen, isForgottenExclusionConfirmSkipped } =
+          (body as {
+            entryScreen?: unknown;
+            isForgottenExclusionConfirmSkipped?: unknown;
+          } | null) ?? {};
+        if (
+          isForgottenExclusionConfirmSkipped != null &&
+          typeof isForgottenExclusionConfirmSkipped !== "boolean"
+        ) {
+          const error = errorJson("COMMON_BAD_REQUEST", 400);
+          return json(error.body, error.status);
+        }
         if (entryScreen != null) {
           if (entryScreen !== "HOME" && entryScreen !== "LINKS") {
             const error = errorJson("USER_400_0010", 400);
             return json(error.body, error.status);
           }
           state.entryScreen = entryScreen;
+        }
+        if (typeof isForgottenExclusionConfirmSkipped === "boolean") {
+          state.isForgottenExclusionConfirmSkipped = isForgottenExclusionConfirmSkipped;
         }
         return json(envelope(null));
       }
