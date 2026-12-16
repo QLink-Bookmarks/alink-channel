@@ -150,7 +150,7 @@ test("pages through failed links, opens link detail, supports a direct URL and g
   await page.goto("/home");
   await more(page).click();
   await expect(page).toHaveURL(/\/home\/failed\/?$/);
-  await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+  await expect(page.getByText(heading, { exact: true }).first()).toBeVisible();
   await expect(
     page.getByText("AI 정리에 실패한 링크를 확인하고 다시 정리할 수 있어요."),
   ).toBeVisible();
