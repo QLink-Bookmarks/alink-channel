@@ -336,3 +336,58 @@ test("hides the review section after its last link is queued and focuses the adj
     expect((await actions.boundingBox())!.width).toBe((await recent.boundingBox())!.width);
   }
 });
+
+test("updates the list and home when a link is queued from the failed list's detail", async ({
+  page,
+}) => {
+  const api = await mockApi(page, { ...fixtureLinks(4), handlers: models });
+  await page.goto("/home");
+  await more(page).click();
+  const card = page.getByRole("link", { name: /AI 생성 실패 - 문서 1(?:,|$)/ });
+  await card.click();
+  await page.getByTestId("link-detail-edit").click();
+  await page
+    .getByTestId("link-edit-bottom-bar")
+    .getByRole("button", { name: /AI 정리$/ })
+    .click();
+  await expect(page.getByText(/AI 생성 중/).first()).toBeVisible();
+  expect(api.details[1].status).toBe("G");
+  await page.goto("/home/failed");
+  await expect(page.getByRole("link", { name: /AI 생성 실패 - 문서 2(?:,|$)/ })).toBeVisible();
+  await expect(card).toHaveCount(0);
+  await page.goto("/home");
+  await expect(section(page).getByText(introduction(3))).toBeVisible();
+  await expect(rows(page)).toHaveCount(3);
+  await expect(rows(page).first()).toContainText("문서 2");
+});
+
+test("keeps manual saves in review and shows a new failure after refreshing", async ({ page }) => {
+  const api = await mockApi(page, { ...fixtureLinks(2), handlers: models });
+  await page.goto("/home");
+  await rows(page).first().click();
+  await editor(page).getByRole("textbox", { name: "제목" }).fill("검토 메모용 제목");
+  await page.getByTestId("link-edit-bottom-bar").getByRole("button", { name: /^저장/ }).click();
+  await expect(rows(page).first()).toContainText("검토 메모용 제목");
+  await expect(section(page).getByText(introduction(2))).toBeVisible();
+  expect(
+    api.requests.filter(({ method, path }) => method === "PUT" && path === "/api/links/ai"),
+  ).toHaveLength(0);
+  await rows(page).first().click();
+  const organize = page
+    .getByTestId("link-edit-bottom-bar")
+    .getByRole("button", { name: /AI 정리$/ });
+  await organize.click();
+  await expect(rows(page)).toHaveCount(1);
+  await page.reload();
+  await expect(rows(page)).toHaveCount(1);
+  api.details[1] = {
+    ...api.details[1],
+    status: "F",
+    aiFailure: { reason: "SOURCE_RESTRICTED", providerId: 1 },
+  };
+  api.links = api.links.map((link) => (link.id === 1 ? { ...link, status: "F" } : link));
+  await page.reload();
+  await expect(rows(page)).toHaveCount(2);
+  await rows(page).first().click();
+  await expect(editor(page).getByText(/로그인이 필요하거나 접근이 막힌 페이지/)).toBeVisible();
+});
