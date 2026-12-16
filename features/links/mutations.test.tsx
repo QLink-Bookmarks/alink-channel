@@ -1,15 +1,23 @@
 import * as React from "react";
 
+import { homeQueryKeys } from "@/features/home/queries";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 
-import { deleteLink, updateLink } from "./api";
-import { useDeleteLinkMutation, useUpdateLinkMutation } from "./mutations";
+import { deleteLink, recordLinkView, setLinkForgottenExclusion, updateLink } from "./api";
+import {
+  useDeleteLinkMutation,
+  useRecordLinkViewMutation,
+  useSetLinkForgottenExclusionMutation,
+  useUpdateLinkMutation,
+} from "./mutations";
 import { getLinkDetailQueryKey, getLinkPreviewQueryKey } from "./queries";
 import type { UpdateLinkRequest } from "./types";
 
 jest.mock("./api", () => ({
   deleteLink: jest.fn(async () => ({ data: null })),
+  recordLinkView: jest.fn(async () => undefined),
+  setLinkForgottenExclusion: jest.fn(async () => ({ success: true, data: null })),
   updateLink: jest.fn(async () => ({ data: null })),
 }));
 
@@ -24,6 +32,9 @@ function setup() {
   });
   const keys = {
     list: ["links", "list", { orderKey: "created_at", order: "desc" }],
+    frequent: ["links", "list", { isFrequent: true, orderKey: "recent_view_count" }],
+    forgotten: ["links", "list", { isForgotten: true, orderKey: "last_viewed_at" }, "pages"],
+    summary: homeQueryKeys.summary(),
     search: ["search", "links", "성산일출봉"],
     detail: getLinkDetailQueryKey(LINK_ID),
     otherDetail: getLinkDetailQueryKey(8),
@@ -82,4 +93,36 @@ describe("link mutations invalidate lists and search results", () => {
       refetchType: "active",
     });
   });
+});
+
+it("records every activation and marks the view data stale without refetching", async () => {
+  const { invalidate, isStale, keys, wrapper } = setup();
+  const { result } = renderHook(useRecordLinkViewMutation, { wrapper });
+  const view = { linkId: LINK_ID, authToken: "token" };
+
+  await act(async () => {
+    await Promise.all(Array.from({ length: 3 }, () => result.current.mutateAsync(view)));
+  });
+
+  expect(recordLinkView).toHaveBeenCalledTimes(3);
+  expect(recordLinkView).toHaveBeenCalledWith(LINK_ID, "token");
+  expect(isStale(keys.frequent)).toBe(true);
+  expect(isStale(keys.forgotten)).toBe(true);
+  expect(isStale(keys.summary)).toBe(true);
+  expect(invalidate.mock.calls.every(([filters]) => filters?.refetchType === "none")).toBe(true);
+});
+
+it("refreshes the forgotten lists and home summary after changing the exclusion", async () => {
+  const { isStale, keys, wrapper } = setup();
+  const { result } = renderHook(useSetLinkForgottenExclusionMutation, { wrapper });
+
+  await act(async () => {
+    await result.current.mutateAsync({ linkId: LINK_ID, payload: { isExcluded: true } });
+  });
+
+  expect(setLinkForgottenExclusion).toHaveBeenCalledWith(LINK_ID, { isExcluded: true });
+  expect(isStale(keys.forgotten)).toBe(true);
+  expect(isStale(keys.summary)).toBe(true);
+  expect(isStale(keys.frequent)).toBe(false);
+  expect(isStale(keys.list)).toBe(false);
 });
