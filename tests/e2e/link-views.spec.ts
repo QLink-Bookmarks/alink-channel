@@ -110,7 +110,7 @@ test("counts rapid repeat opens and returns the new list fields and home count",
   ]);
 });
 
-test("opens from wide card actions and saved search results, and leaves detail selection uncounted", async ({
+test("records the wide card action and leaves search result detail selection uncounted", async ({
   page,
 }) => {
   test.skip(!isWideProject(), "Wide actions and dialog");
@@ -124,15 +124,8 @@ test("opens from wide card actions and saved search results, and leaves detail s
   const dialog = await openSearch(page);
   await dialog.getByTestId("search-link-result").click();
   await expect(detailTitle(page)).toHaveText(link.title);
+  expect(state.requests.filter(({ path }) => path === viewPath)).toHaveLength(1);
   expect(state.linkViews[link.id]).toHaveLength(1);
-  await page.keyboard.press("Escape");
-  await expect(detailTitle(page)).toHaveCount(0);
-
-  await openSearch(page);
-  await openOriginal(page, dialog.getByRole("link", { name: `원본 열기, ${link.title}` }));
-  await expect.poll(() => state.linkViews[link.id]?.length).toBe(2);
-  await expect(dialog).toHaveCount(0);
-  await expect(detailTitle(page)).toHaveCount(0);
 });
 
 test("opens details from home, the recent list, actions and notifications without recording", async ({

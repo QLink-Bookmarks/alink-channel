@@ -14,8 +14,6 @@ import { Text } from "@/components/ui/text";
 import { getCardSnippet, getDomainFromUrl } from "@/features/home/lib/link-card-mapper";
 import { HighlightedText } from "@/features/links/components/snippet-text/highlighted-text";
 import { SnippetText } from "@/features/links/components/snippet-text/snippet-text";
-import { useRecordLinkView } from "@/features/links/hooks/use-record-link-view";
-import { isPreviewableUrl } from "@/features/links/lib/link-preview/link-preview-result";
 import type { LinkListItem } from "@/features/links/types";
 import { useCursorPagination } from "@/lib/hooks/use-cursor-pagination";
 import { cn } from "@/lib/utils";
@@ -24,7 +22,7 @@ import { useRecentSearches } from "@/stores/recent-searches";
 import { useLinkSearchQuery, useWebSearchQuery } from "../queries";
 import type { SearchMode, WebSearchResult } from "../types";
 
-import { Clock, ExternalLink, Globe, Search } from "lucide-react-native";
+import { Clock, Globe, Search } from "lucide-react-native";
 
 type SearchDialogProps = {
   open: boolean;
@@ -99,7 +97,6 @@ function SearchDialog({
 
   const recents = useRecentSearches((state) => state.recents);
   const addRecent = useRecentSearches((state) => state.add);
-  const recordLinkView = useRecordLinkView();
 
   const [query, setQuery] = React.useState("");
   const [debouncedQuery, setDebouncedQuery] = React.useState("");
@@ -194,13 +191,6 @@ function SearchDialog({
     },
     [addRecent, debouncedQuery, onOpenChange],
   );
-
-  const handleOpenOriginal = (link: LinkListItem) => {
-    openExternalUrl(link.url);
-    recordLinkView(link.id);
-    addRecent(debouncedQuery);
-    onOpenChange(false);
-  };
 
   const handleSelectRecent = React.useCallback((term: string) => {
     setQuery(term);
@@ -402,58 +392,40 @@ function SearchDialog({
                                 testID="search-link-group-divider"
                               />
                             ) : null}
-                            <View className="flex-row items-center">
-                              <View className="min-w-0 flex-1">
-                                <ResultRow
-                                  active={`link-${link.id}` === activeKey}
-                                  onPress={() => handleSelectLink(link)}
-                                  testID="search-link-result"
+                            <ResultRow
+                              active={`link-${link.id}` === activeKey}
+                              onPress={() => handleSelectLink(link)}
+                              testID="search-link-result"
+                            >
+                              <Favicon
+                                size="sm"
+                                shape="circle"
+                                url={link.faviconUrl ?? undefined}
+                                fallback={domain.slice(0, 1).toUpperCase()}
+                              />
+                              <View className="flex-1 gap-0.5">
+                                <Text
+                                  numberOfLines={1}
+                                  className="text-sm text-foreground"
+                                  testID="search-link-title"
                                 >
-                                  <Favicon
-                                    size="sm"
-                                    shape="circle"
-                                    url={link.faviconUrl ?? undefined}
-                                    fallback={domain.slice(0, 1).toUpperCase()}
+                                  <Text className="text-muted-foreground">{domain} — </Text>
+                                  <HighlightedText
+                                    text={link.title}
+                                    query={debouncedQuery}
                                   />
-                                  <View className="flex-1 gap-0.5">
-                                    <Text
-                                      numberOfLines={1}
-                                      className="text-sm text-foreground"
-                                      testID="search-link-title"
-                                    >
-                                      <Text className="text-muted-foreground">{domain} — </Text>
-                                      <HighlightedText
-                                        text={link.title}
-                                        query={debouncedQuery}
-                                      />
-                                    </Text>
-                                    {snippet ? (
-                                      <SnippetText
-                                        text={snippet.text}
-                                        highlights={snippet.highlights}
-                                        numberOfLines={1}
-                                        className="text-xs text-muted-foreground"
-                                        testID="search-link-snippet"
-                                      />
-                                    ) : null}
-                                  </View>
-                                </ResultRow>
+                                </Text>
+                                {snippet ? (
+                                  <SnippetText
+                                    text={snippet.text}
+                                    highlights={snippet.highlights}
+                                    numberOfLines={1}
+                                    className="text-xs text-muted-foreground"
+                                    testID="search-link-snippet"
+                                  />
+                                ) : null}
                               </View>
-                              {process.env.EXPO_OS === "web" && isPreviewableUrl(link.url) ? (
-                                <Pressable
-                                  accessibilityLabel={`원본 열기, ${link.title}`}
-                                  accessibilityRole="link"
-                                  className="size-11 shrink-0 items-center justify-center rounded-xl web:hover:bg-accent web:focus-visible:ring-2 web:focus-visible:ring-inset web:focus-visible:ring-ring"
-                                  onPress={() => handleOpenOriginal(link)}
-                                >
-                                  <Icon
-                                    as={ExternalLink}
-                                    size={16}
-                                    className="text-muted-foreground"
-                                  />
-                                </Pressable>
-                              ) : null}
-                            </View>
+                            </ResultRow>
                           </React.Fragment>
                         );
                       })

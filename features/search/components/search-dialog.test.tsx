@@ -6,7 +6,6 @@ import { useLinkSearchQuery, useWebSearchQuery } from "../queries";
 import { SearchDialog } from "./search-dialog";
 
 jest.mock("../queries", () => ({ useLinkSearchQuery: jest.fn(), useWebSearchQuery: jest.fn() }));
-jest.mock("@/features/links/hooks/use-record-link-view", () => ({ useRecordLinkView: jest.fn() }));
 
 jest.mock("@/components/ui/input", () => ({ Input: jest.requireActual("react-native").TextInput }));
 
