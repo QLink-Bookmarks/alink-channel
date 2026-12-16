@@ -11,6 +11,14 @@ import { HomeScreen } from "./home-screen";
 
 jest.mock("../api", () => ({ getHomeSummary: jest.fn() }));
 jest.mock("@/features/links/api", () => ({ getLinks: jest.fn(), getLinkDetail: jest.fn() }));
+jest.mock("@/features/settings/hooks/use-settings-autosave", () => ({
+  useForgottenExclusionConfirmSkipped: () => false,
+  useSaveForgottenExclusionConfirmSkipped: () => ({}),
+}));
+jest.mock("@/features/links/components/link-delete-confirm", () => ({
+  LinkDeleteConfirm: () => null,
+}));
+jest.mock("./forgotten-exclusion-confirm", () => ({ ForgottenExclusionConfirm: () => null }));
 jest.mock("@/features/todos/api", () => ({
   getTodos: async () => ({
     success: true,
@@ -28,6 +36,7 @@ const getSummary = jest.mocked(getHomeSummary);
 const getLinkList = jest.mocked(getLinks);
 const counts = { linkCount: 1, favoriteCount: 1, dueTodoCount: 0, recentLinkCount: 1 };
 const frequentPreview = { isFrequent: true, orderKey: "recent_view_count", size: 3 };
+const forgottenPreview = { isForgotten: true, orderKey: "last_viewed_at", size: 3 };
 const favorite: LinkListItem = {
   id: 1,
   url: "https://example.com/article",
@@ -160,15 +169,29 @@ it.each([undefined, 0])("skips the frequent preview for summary count %s", async
   expect(getLinkList).not.toHaveBeenCalledWith(frequentPreview);
 });
 
-it("uses the preview cursor when the summary fails", async () => {
+it.each([undefined, 0])("skips the forgotten preview for summary count %s", async (count) => {
+  getSummary.mockResolvedValue({
+    success: true,
+    data: { ...counts, forgottenLinkCount: count },
+    error: null,
+  });
+  renderHome();
+  expect(await screen.findByTestId("home-content")).toBeTruthy();
+  expect(screen.queryByText("잊고 있던 링크")).toBeNull();
+  expect(getLinkList).not.toHaveBeenCalledWith(forgottenPreview);
+});
+
+it("uses the preview cursors when the summary fails", async () => {
   getSummary.mockRejectedValue(new Error("summary failed"));
   getLinkList.mockImplementation(async (params) =>
     params?.isFrequent
       ? linkPage([{ ...favorite, recentViewCount: 3 }], true)
-      : linkPage([favorite]),
+      : linkPage([favorite], params?.isForgotten),
   );
   renderHome();
   expect(await screen.findByRole("link", { name: "문서, 최근 2주 3번 열람" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "자주 찾는 링크 더보기" })).toBeTruthy();
   expect(getLinkList).toHaveBeenCalledWith(frequentPreview);
+  expect(await screen.findByRole("button", { name: "잊고 있던 링크 더보기" })).toBeTruthy();
+  expect(getLinkList).toHaveBeenCalledWith(forgottenPreview);
 });

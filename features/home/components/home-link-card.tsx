@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Pressable, View } from "react-native";
+import { AccessibilityInfo, Pressable, View } from "react-native";
 
 import { Favicon } from "@/components/ui/favicon";
 import { Text } from "@/components/ui/text";
@@ -20,9 +20,18 @@ type HomeLinkCardProps = {
   href: Href;
   isActive: boolean;
   actions?: React.ReactNode;
+  onFocusTarget?: (focus: (() => void) | null) => void;
 };
 
-function HomeLinkCard({ link, reason, summary, href, isActive, actions }: HomeLinkCardProps) {
+function HomeLinkCard({
+  link,
+  reason,
+  summary,
+  href,
+  isActive,
+  actions,
+  onFocusTarget,
+}: HomeLinkCardProps) {
   const router = useRouter();
   const [failedThumbnail, setFailedThumbnail] = React.useState<string | null>(null);
   const { url, title, thumbnailUrl, faviconUrl } = link;
@@ -35,12 +44,25 @@ function HomeLinkCard({ link, reason, summary, href, isActive, actions }: HomeLi
 
   const card = (
     <Pressable
+      ref={
+        !isIOS && onFocusTarget
+          ? (node) => {
+              onFocusTarget(
+                node &&
+                  (() => {
+                    if (isWeb) node.focus();
+                    else AccessibilityInfo.sendAccessibilityEvent(node, "focus");
+                  }),
+              );
+            }
+          : undefined
+      }
       accessible={!isIOS && isActive}
       accessibilityRole={isActive ? "link" : "none"}
       accessibilityLabel={isIOS ? undefined : accessibilityLabel}
       tabIndex={isWeb ? (isActive ? 0 : -1) : undefined}
       onPress={isWeb ? undefined : handleOpen}
-      className="min-w-0 flex-1 rounded-xl active:bg-muted web:hover:bg-muted web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-[-2px] web:focus-visible:outline-ring"
+      className="min-w-0 rounded-xl active:bg-muted web:flex-1 web:hover:bg-muted web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-[-2px] web:focus-visible:outline-ring"
     >
       <View
         aria-hidden
@@ -80,6 +102,17 @@ function HomeLinkCard({ link, reason, summary, href, isActive, actions }: HomeLi
           {reason}
         </Text>
         <Text
+          ref={
+            isIOS && onFocusTarget
+              ? (node) => {
+                  onFocusTarget(
+                    node &&
+                      (() =>
+                        AccessibilityInfo.sendAccessibilityEvent(node as unknown as View, "focus")),
+                  );
+                }
+              : undefined
+          }
           accessible={isIOS && isActive ? true : undefined}
           accessibilityRole={isIOS && isActive ? "link" : undefined}
           accessibilityLabel={isIOS && isActive ? accessibilityLabel : undefined}

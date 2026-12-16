@@ -20,13 +20,21 @@ type CardPage = {
   render: (isActive: boolean) => React.ReactNode;
 };
 
-type CardPagerProps = Pick<HomeSectionProps, "title" | "introduction" | "onMore"> & {
+type CardPagerProps = Pick<HomeSectionProps, "title" | "titleRef" | "introduction" | "onMore"> & {
   cards: CardPage[];
   isWide: boolean;
   isRefreshing: boolean;
 };
 
-function CardPager({ title, introduction, onMore, cards, isWide, isRefreshing }: CardPagerProps) {
+function CardPager({
+  title,
+  titleRef,
+  introduction,
+  onMore,
+  cards,
+  isWide,
+  isRefreshing,
+}: CardPagerProps) {
   const shown = cards.slice(0, PAGE_LIMIT);
   const moreMessage = `더보기를 눌러 ${title} 전체 목록을 확인해보세요`;
   const pages = isWide || !onMore ? shown : [...shown, { id: "more", title: moreMessage }];
@@ -124,16 +132,17 @@ function CardPager({ title, introduction, onMore, cards, isWide, isRefreshing }:
   return (
     <HomeSection
       title={title}
+      titleRef={titleRef}
       introduction={introduction}
       onMore={onMore}
       headerActions={controls}
     >
       {isWide ? (
-        <View className="flex-row gap-3">
+        <View className="native:items-start flex-row gap-3">
           {Array.from({ length: PAGE_LIMIT }, (_, column) => (
             <View
               key={shown[column]?.id ?? column}
-              className="min-w-0 flex-1"
+              className="native:flex-row native:items-start min-w-0 flex-1"
             >
               {shown[column]?.render(true)}
             </View>
@@ -171,7 +180,7 @@ function CardPager({ title, introduction, onMore, cards, isWide, isRefreshing }:
           {pages.map((page, pageIndex) => (
             <View
               key={page.id}
-              className="shrink-0 web:[scroll-snap-align:start] web:[scroll-snap-stop:always]"
+              className="native:flex-row shrink-0 web:[scroll-snap-align:start] web:[scroll-snap-stop:always]"
               style={{ width }}
               aria-hidden={pageIndex !== current}
               importantForAccessibility={pageIndex === current ? "auto" : "no-hide-descendants"}
