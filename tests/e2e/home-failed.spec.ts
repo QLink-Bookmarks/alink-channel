@@ -1,0 +1,338 @@
+import { type Page, type Route, expect, test } from "@playwright/test";
+
+import { isWideProject } from "./support/helpers";
+import {
+  BROKEN_IMAGE,
+  GOOD_FAVICON,
+  envelope,
+  makeDetail,
+  makeLink,
+  mockApi,
+} from "./support/mock-api";
+
+const heading = "리뷰가 필요한 AI 정리";
+const introduction = (count: number) => `AI 정리 실패한 링크가 ${count}개 있어요. 리뷰가 필요해요.`;
+const section = (page: Page) => page.getByRole("region", { name: heading });
+const rows = (page: Page) => section(page).getByRole("button", { name: /수정해서 다시 정리$/ });
+const more = (page: Page) => section(page).getByRole("button", { name: `${heading} 더보기` });
+const editor = (page: Page) => page.getByTestId("link-edit-fields");
+const previewRequest = (url: URL) =>
+  url.pathname === "/api/links" && url.searchParams.get("status") === "F";
+const provider = {
+  providerId: 1,
+  providerType: "OPENAI",
+  models: [{ id: 11, model: "gpt-5-mini", priority: 1, userProviderId: 101 }],
+};
+const models = {
+  "GET /api/ai/providers/models": (route: Route) => route.fulfill({ json: envelope([provider]) }),
+};
+
+const fixtureLink = (id: number) =>
+  makeLink({
+    id,
+    status: "F",
+    title: `AI 생성 실패 - 문서 ${id}`,
+    url: `https://www.example.org/notes/${id}`,
+    createdAt: new Date(Date.now() - id * 60_000).toISOString(),
+  });
+
+const dueTodo = () => ({
+  id: 90,
+  title: "오늘 할 일",
+  reminderAt: new Date(Date.now() - 60_000).toISOString(),
+  completedAt: null,
+  linkId: 1,
+  linkUrl: "https://example.org",
+  linkTitle: "문서",
+  linkThumbnailUrl: null,
+  linkFaviconUrl: null,
+});
+
+function fixtureLinks(count: number) {
+  const links = Array.from({ length: count }, (_, index) => fixtureLink(index + 1));
+  const details = Object.fromEntries(
+    links.map((link) => [
+      link.id,
+      makeDetail(link, {
+        aiFailure: { reason: "SOURCE_UNREADABLE", providerId: 1 },
+        summary: null,
+      }),
+    ]),
+  );
+  return { links, details };
+}
+
+function deferred() {
+  let release!: () => void;
+  const promise = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { promise, release };
+}
+
+test("pairs the visible sections on wide home, stacks at 1120 and moves below recent at 768", async ({
+  page,
+}) => {
+  await mockApi(page, { ...fixtureLinks(3), todos: [dueTodo()] });
+  await page.goto("/home");
+  const actions = page.getByRole("region", { name: "오늘의 액션" });
+  const recent = page.getByRole("region", { name: "최근에 저장한 링크" });
+  await expect(rows(page)).toHaveCount(3);
+  await expect(actions).toBeVisible();
+  if (isWideProject()) {
+    const actionBox = (await actions.boundingBox())!;
+    const failedBox = (await section(page).boundingBox())!;
+    expect(failedBox.y).toBe(actionBox.y);
+    expect(failedBox.width).toBeLessThan(actionBox.width);
+    expect(failedBox.x).toBeGreaterThan(actionBox.x + actionBox.width);
+    for (const width of [1120, 769]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect
+        .poll(async () => (await section(page).boundingBox())!.y)
+        .toBeGreaterThan((await actions.boundingBox())!.y);
+      expect((await section(page).boundingBox())!.y).toBeLessThan((await recent.boundingBox())!.y);
+    }
+    await page.setViewportSize({ width: 768, height: 800 });
+  }
+  await expect
+    .poll(async () => (await section(page).boundingBox())!.y)
+    .toBeGreaterThan((await recent.boundingBox())!.y);
+  await rows(page).last().scrollIntoViewIfNeeded();
+  await expect(rows(page).last()).toBeInViewport({ ratio: 1 });
+  expect((await rows(page).last().boundingBox())!.height).toBeGreaterThanOrEqual(44);
+});
+
+test("shows the first three owned failures in new-to-old order with the favicon or initial", async ({
+  page,
+}) => {
+  const { links, details } = fixtureLinks(4);
+  links[0].title = "한 줄에서 말줄임되는 긴 링크 제목 ".repeat(8).trim();
+  links[0].url = `https://www.example.org/${"very-long-path-".repeat(12)}`;
+  links[0].faviconUrl = GOOD_FAVICON;
+  links[1].faviconUrl = BROKEN_IMAGE;
+  await mockApi(page, {
+    links: [...links].reverse().concat({ ...fixtureLink(99), isOwner: false, folderId: 3 }),
+    details,
+  });
+  const request = page.waitForRequest((request) => previewRequest(new URL(request.url())));
+  await page.goto("/home");
+  expect(new URL((await request).url()).searchParams.get("isOwner")).toBe("true");
+  await expect(section(page).getByText(introduction(4))).toBeVisible();
+  await expect(section(page).getByText("4개", { exact: true })).toBeVisible();
+  await expect(rows(page)).toHaveCount(3);
+  for (const [index, link] of links.slice(0, 3).entries()) {
+    await expect(rows(page).nth(index)).toHaveAccessibleName(`${link.title}, 수정해서 다시 정리`);
+  }
+  await expect(rows(page).first().locator(`img[src="${GOOD_FAVICON}"]`)).toBeVisible();
+  await expect(rows(page).nth(1).getByText("E", { exact: true })).toBeVisible();
+  for (const text of [links[0].title, links[0].url.replace("https://www.", "")]) {
+    await expect(rows(page).first().getByText(text)).toHaveCSS("text-overflow", "ellipsis");
+  }
+  await expect(section(page).getByRole("button", { name: /다시 시도|AI 제공자/ })).toHaveCount(0);
+  await expect(more(page)).toBeVisible();
+  if (isWideProject()) {
+    const box = (await section(page).boundingBox())!;
+    const recentBox = (await page
+      .getByRole("region", { name: "최근에 저장한 링크" })
+      .boundingBox())!;
+    expect(box.width).toBe(recentBox.width);
+  }
+});
+
+test("pages through failed links, opens link detail, supports a direct URL and goes back to home", async ({
+  page,
+}) => {
+  const { links, details } = fixtureLinks(65);
+  await mockApi(page, {
+    links: [...links].reverse().concat({ ...fixtureLink(66), status: "A" }),
+    details,
+  });
+  await page.goto("/home");
+  await more(page).click();
+  await expect(page).toHaveURL(/\/home\/failed\/?$/);
+  await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+  await expect(
+    page.getByText("AI 정리에 실패한 링크를 확인하고 다시 정리할 수 있어요."),
+  ).toBeVisible();
+  const firstCard = page.getByRole("link", { name: /AI 생성 실패 - 문서 1(?:,|$)/ });
+  await expect(firstCard).toBeVisible();
+  const lastCard = page.getByRole("link", { name: /AI 생성 실패 - 문서 61(?:,|$)/ });
+  await expect(lastCard).toHaveCount(0);
+  const next = page.waitForRequest((request) => {
+    const url = new URL(request.url());
+    return previewRequest(url) && url.searchParams.has("cursor");
+  });
+  await firstCard.hover();
+  await page.mouse.wheel(0, 100_000);
+  await next;
+  await expect(page.getByRole("link", { name: /AI 생성 실패 - 문서 31(?:,|$)/ })).toBeVisible();
+  await firstCard.click();
+  await expect(page.getByTestId("link-detail-edit")).toBeVisible();
+  await page.goto("/home/failed");
+  await page.reload();
+  await expect(firstCard).toBeVisible();
+  await expect(page.getByRole("link", { name: /AI 생성 실패 - 문서 66(?:,|$)/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "뒤로", exact: true }).first().click();
+  await expect(page).toHaveURL(/\/home\/?$/);
+});
+
+test("loads the exact link on demand, shows the form skeleton and restores focus when closed", async ({
+  page,
+}) => {
+  const detail = deferred();
+  const list = deferred();
+  const { links, details } = fixtureLinks(1);
+  const api = await mockApi(page, { links, details });
+  await page.route(
+    (url) => previewRequest(url),
+    async (route) => {
+      await list.promise;
+      await route.fallback();
+    },
+  );
+  await page.route("**/api/links/1", async (route) => {
+    await detail.promise;
+    await route.fallback();
+  });
+  await page.route(
+    (url) => url.pathname === "/api/links" && url.searchParams.has("createdAt"),
+    (route) =>
+      route.fulfill({
+        json: envelope({ contents: [], isEmpty: true, hasNext: false, nextCursor: null }),
+      }),
+  );
+  await page.goto("/home");
+  await expect(section(page).getByTestId("failed-link-row-loading")).toHaveCount(1);
+  list.release();
+  await expect(rows(page)).toHaveCount(1);
+  await expect(more(page)).toHaveCount(0);
+  expect(api.requests.some(({ path }) => path === "/api/links/1")).toBe(false);
+  await rows(page).first().click();
+  await expect(page.getByTestId("failed-link-edit-loading")).toBeVisible();
+  await expect(page.getByRole("button", { name: "닫기", exact: true })).toHaveCount(0);
+  detail.release();
+  await expect(editor(page).getByRole("textbox", { name: "제목" })).toHaveValue(links[0].title);
+  await expect(editor(page).getByText(/원본 페이지를 열 수 없었어요/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(editor(page)).toHaveCount(0);
+  await expect(rows(page).first()).toBeFocused();
+});
+
+test("isolates a failed preview and uses the list cursor without a count when summary is unavailable", async ({
+  page,
+}) => {
+  const api = await mockApi(page, { ...fixtureLinks(4), todos: [dueTodo()] });
+  let failPreview = true;
+  let failSummary = false;
+  await page.route(
+    (url) => previewRequest(url),
+    (route) => (failPreview ? route.fulfill({ status: 500, json: {} }) : route.fallback()),
+  );
+  await page.route("**/api/users/me/home", (route) =>
+    failSummary ? route.fulfill({ status: 500, json: {} }) : route.fallback(),
+  );
+  await page.goto("/home");
+  await expect(section(page)).toContainText(
+    `${heading}를 불러오지 못했어요. 잠시 후 다시 시도해주세요.`,
+  );
+  await expect(section(page).getByRole("button")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "오늘의 액션" })).toBeVisible();
+  failPreview = false;
+  failSummary = true;
+  await page.reload();
+  await expect(rows(page)).toHaveCount(3);
+  await expect(section(page).getByText(/AI 정리 실패한 링크가|^4개$/)).toHaveCount(0);
+  await expect(more(page)).toBeVisible();
+  api.links = api.links.map((link) => ({ ...link, status: "A" }));
+  await page.reload();
+  await expect(page.getByRole("region", { name: "최근에 저장한 링크" })).toBeVisible();
+  await expect(section(page)).toHaveCount(0);
+});
+
+test("reports a detail error and removes a deleted link after refetching", async ({ page }) => {
+  const api = await mockApi(page, fixtureLinks(2));
+  let missing = false;
+  await page.route("**/api/links/1", (route) =>
+    route.fulfill({ status: missing ? 404 : 500, json: {} }),
+  );
+  await page.goto("/home");
+  await rows(page).first().click();
+  await expect(page.getByTestId("toast-card")).toContainText("링크 상세를 불러오지 못했어요");
+  await expect(page.getByTestId("toast-card")).toContainText("잠시 후 다시 시도해주세요.");
+  await expect(editor(page)).toHaveCount(0);
+  await expect(rows(page)).toHaveCount(2);
+  missing = true;
+  api.links = api.links.filter(({ id }) => id !== 1);
+  const refresh = page.waitForRequest((request) => previewRequest(new URL(request.url())));
+  await rows(page).first().click();
+  await refresh;
+  await expect(
+    page.getByTestId("toast-card").filter({ hasText: "찾으시는 링크가 없어요" }),
+  ).toBeVisible();
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page).first()).toContainText("문서 2");
+});
+
+test("keeps edits after a failed AI request, then removes and replenishes after an accepted request", async ({
+  page,
+}) => {
+  const api = await mockApi(page, { ...fixtureLinks(4), handlers: models });
+  let failAi = true;
+  await page.route("**/api/links/ai", (route) =>
+    failAi ? route.fulfill({ status: 500, json: {} }) : route.fallback(),
+  );
+  await page.goto("/home");
+  await rows(page).first().click();
+  await editor(page).getByRole("textbox", { name: "제목" }).fill("고친 링크 제목");
+  const organize = page
+    .getByTestId("link-edit-bottom-bar")
+    .getByRole("button", { name: /AI 정리$/ });
+  await organize.click();
+  await expect(page.getByTestId("toast-card")).toContainText("AI 정리를 요청하지 못했어요.");
+  await expect(rows(page).first()).toContainText("고친 링크 제목");
+  await expect(section(page).getByText(introduction(4))).toBeVisible();
+  failAi = false;
+  const refills = deferred();
+  api.requests.length = 0;
+  await page.route(
+    (url) => previewRequest(url),
+    async (route) => {
+      await refills.promise;
+      await route.fallback();
+    },
+  );
+  await page.route("**/api/users/me/home", async (route) => {
+    await refills.promise;
+    await route.fallback();
+  });
+  await rows(page).first().click();
+  await organize.click();
+  await expect(rows(page)).toHaveCount(2);
+  await expect(section(page).getByText(introduction(3))).toBeVisible();
+  await expect(more(page)).toHaveCount(0);
+  await expect(rows(page).first()).toBeFocused();
+  refills.release();
+  await expect(rows(page)).toHaveCount(3);
+  await expect(rows(page).last()).toContainText("문서 4");
+  await expect(section(page).getByText(/AI 생성 중|고친 링크 제목/)).toHaveCount(0);
+  expect(api.requests.some(({ path }) => path === "/api/users/me/home")).toBe(true);
+});
+
+test("hides the review section after its last link is queued and focuses the adjacent heading", async ({
+  page,
+}) => {
+  await mockApi(page, { ...fixtureLinks(1), todos: [dueTodo()], handlers: models });
+  await page.goto("/home");
+  await rows(page).first().click();
+  await page
+    .getByTestId("link-edit-bottom-bar")
+    .getByRole("button", { name: /AI 정리$/ })
+    .click();
+  await expect(section(page)).toHaveCount(0);
+  const recent = page.getByRole("region", { name: "최근에 저장한 링크" });
+  await expect(recent.getByRole("heading")).toBeFocused();
+  if (isWideProject()) {
+    const actions = page.getByRole("region", { name: "오늘의 액션" });
+    expect((await actions.boundingBox())!.width).toBe((await recent.boundingBox())!.width);
+  }
+});

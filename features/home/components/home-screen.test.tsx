@@ -18,6 +18,7 @@ jest.mock("@/features/settings/hooks/use-settings-autosave", () => ({
 jest.mock("@/features/links/components/link-delete-confirm", () => ({
   LinkDeleteConfirm: () => null,
 }));
+jest.mock("@/features/links/components/link-edit-form", () => ({ LinkEditForm: () => null }));
 jest.mock("./forgotten-exclusion-confirm", () => ({ ForgottenExclusionConfirm: () => null }));
 jest.mock("@/features/todos/api", () => ({
   getTodos: async () => ({
@@ -194,4 +195,34 @@ it("uses the preview cursors when the summary fails", async () => {
   expect(getLinkList).toHaveBeenCalledWith(frequentPreview);
   expect(await screen.findByRole("button", { name: "잊고 있던 링크 더보기" })).toBeTruthy();
   expect(getLinkList).toHaveBeenCalledWith(forgottenPreview);
+});
+
+it.each([undefined, 0])("skips the failed-link preview for summary count %s", async (count) => {
+  getSummary.mockResolvedValue({
+    success: true,
+    data: { ...counts, failedLinkCount: count },
+    error: null,
+  });
+  renderHome();
+  expect(await screen.findByTestId("home-content")).toBeTruthy();
+  expect(screen.queryByText("리뷰가 필요한 AI 정리")).toBeNull();
+  expect(getLinkList).not.toHaveBeenCalledWith(expect.objectContaining({ status: "F" }));
+});
+
+it("loads only the failed links owned by the user and exposes the row as one button", async () => {
+  getSummary.mockResolvedValue({
+    success: true,
+    data: { ...counts, failedLinkCount: 1 },
+    error: null,
+  });
+  renderHome();
+  expect(await screen.findByRole("button", { name: "문서, 수정해서 다시 정리" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "리뷰가 필요한 AI 정리 더보기" })).toBeNull();
+  expect(getLinkList).toHaveBeenCalledWith({
+    status: "F",
+    isOwner: true,
+    orderKey: "created_at",
+    order: "desc",
+    size: 3,
+  });
 });
