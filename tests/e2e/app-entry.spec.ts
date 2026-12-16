@@ -469,6 +469,8 @@ for (const { entry, expectedReturn } of [
   }) => {
     const resource = entry.split("?")[0];
     const opensOverlay = expectedReturn === destination;
+    const showsLinkScreen = isMobile && opensOverlay;
+    const guestPath = showsLinkScreen ? `/links/${link.id}` : entry;
     const state = await setUp(page, { guest: true });
     const folderRead = { id: folder.id, name: folder.name, emoji: folder.emoji, myLinkCounts: 0 };
     const linkRead = {
@@ -516,9 +518,15 @@ for (const { entry, expectedReturn } of [
 
     await page.goto(entry);
     const heading = page.getByRole("heading", {
-      name: new RegExp(resource.startsWith("/links") ? link.title : folder.name),
+      name: new RegExp(showsLinkScreen || resource.startsWith("/links") ? link.title : folder.name),
     });
     await expect(heading).toBeVisible();
+    if (showsLinkScreen) {
+      await expect(page.getByRole("link", { name: new RegExp(folder.name) })).toHaveAttribute(
+        "href",
+        resource,
+      );
+    }
     const sidebar = isMobile
       ? page.getByRole("dialog", { name: "사이드바" })
       : page.getByRole("navigation", { name: "사이드바" });
@@ -562,7 +570,7 @@ for (const { entry, expectedReturn } of [
         );
       })
       .toBeLessThanOrEqual(2);
-    await expect(page).toHaveURL(entry);
+    await expect(page).toHaveURL(guestPath);
     const getReturnDestination = () =>
       page.evaluate(() => sessionStorage.getItem("qlink-return-destination"));
     expect(await getReturnDestination()).toBeNull();
@@ -575,7 +583,7 @@ for (const { entry, expectedReturn } of [
     else await page.keyboard.press("Enter");
     await expect(page).toHaveURL("/login");
     await expect(page.getByText(login, { exact: true })).toBeVisible();
-    expect(await getReturnDestination()).toBe(expectedReturn);
+    expect(await getReturnDestination()).toBe(showsLinkScreen ? guestPath : expectedReturn);
     await page.reload();
     await page.getByText("네이버로 계속하기", { exact: true }).click();
     const callback = page.getByRole("link", { name: "인증 완료" });

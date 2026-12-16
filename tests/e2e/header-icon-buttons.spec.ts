@@ -328,7 +328,8 @@ test.describe("header icon buttons press on a 44×44 area", () => {
     const link = makeLink({ id: 1 });
     await mockApi(page, { links: [link], details: { 1: makeDetail(link) } });
     await page.goto("/home");
-    await page.goto("/notifications");
+    await page.getByRole("button", { name: "알림", exact: true }).click();
+    await expect(page).toHaveURL(/\/notifications$/);
     const back = page.getByRole("button", { name: "뒤로" });
     const reference = await tokenColor(page, "--foreground");
     await expectReferenceLook(back, "뒤로", reference);
