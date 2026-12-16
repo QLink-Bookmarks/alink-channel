@@ -1,5 +1,11 @@
 import * as React from "react";
-import { type GestureResponderEvent, RefreshControl, ScrollView, View } from "react-native";
+import {
+  AccessibilityInfo,
+  type GestureResponderEvent,
+  RefreshControl,
+  ScrollView,
+  View,
+} from "react-native";
 
 import { Text } from "@/components/ui/text";
 import { HomeEmptyState } from "@/features/imports/components/flow/home-empty-state";
@@ -150,14 +156,16 @@ function HomeScreen({ isWide }: { isWide: boolean }) {
     }
   }
   const isMobileWeb = process.env.EXPO_OS === "web" && !isWide;
-  const recentSectionRef = React.useRef<View>(null);
+  const recentTitleRef = React.useRef<React.ComponentRef<typeof Text>>(null);
   const handleFocusRecentSection = React.useCallback(() => {
-    if (process.env.EXPO_OS !== "web") return;
-    const section = recentSectionRef.current as unknown as HTMLElement | null;
-    const heading = section?.querySelector<HTMLElement>("[role=heading], h2");
-    if (heading) {
+    const title = recentTitleRef.current;
+    if (!title) return;
+    if (process.env.EXPO_OS === "web") {
+      const heading = title as unknown as HTMLElement;
       heading.tabIndex = -1;
       heading.focus();
+    } else {
+      AccessibilityInfo.sendAccessibilityEvent(title as unknown as View, "focus");
     }
   }, []);
 
@@ -252,16 +260,12 @@ function HomeScreen({ isWide }: { isWide: boolean }) {
             isRefreshing={isRefreshing}
             onFocusNextSection={handleFocusRecentSection}
           />
-          <View
-            className="min-w-0"
-            ref={recentSectionRef}
-          >
-            <RecentLinksSection
-              count={summary?.recentLinkCount}
-              isWide={isWide}
-              isRefreshing={isRefreshing}
-            />
-          </View>
+          <RecentLinksSection
+            count={summary?.recentLinkCount}
+            titleRef={recentTitleRef}
+            isWide={isWide}
+            isRefreshing={isRefreshing}
+          />
         </View>
       )}
     </ScrollView>

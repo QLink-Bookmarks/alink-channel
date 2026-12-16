@@ -9,6 +9,7 @@ import { sectionErrorLine } from "../lib/section-error-line";
 
 type HomeSectionProps = {
   title: string;
+  titleRef?: React.Ref<React.ComponentRef<typeof Text>>;
   count?: number;
   introduction?: React.ReactNode;
   moreLabel?: string;
@@ -21,6 +22,7 @@ type HomeSectionProps = {
 
 function HomeSection({
   title,
+  titleRef,
   count,
   introduction,
   moreLabel = "더보기",
@@ -43,6 +45,7 @@ function HomeSection({
       <View className="min-w-0 flex-row flex-wrap items-center gap-x-2 gap-y-1.5 web:min-[1121px]:w-[21%] web:min-[1121px]:shrink-0 web:min-[1121px]:flex-col web:min-[1121px]:items-start">
         <View className="min-w-0 flex-row flex-wrap items-center gap-x-2">
           <Text
+            ref={titleRef}
             nativeID={titleId}
             variant="h2"
             accessibilityRole="header"

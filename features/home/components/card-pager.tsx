@@ -20,13 +20,21 @@ type CardPage = {
   render: (isActive: boolean) => React.ReactNode;
 };
 
-type CardPagerProps = Pick<HomeSectionProps, "title" | "introduction" | "onMore"> & {
+type CardPagerProps = Pick<HomeSectionProps, "title" | "titleRef" | "introduction" | "onMore"> & {
   cards: CardPage[];
   isWide: boolean;
   isRefreshing: boolean;
 };
 
-function CardPager({ title, introduction, onMore, cards, isWide, isRefreshing }: CardPagerProps) {
+function CardPager({
+  title,
+  titleRef,
+  introduction,
+  onMore,
+  cards,
+  isWide,
+  isRefreshing,
+}: CardPagerProps) {
   const shown = cards.slice(0, PAGE_LIMIT);
   const moreMessage = `더보기를 눌러 ${title} 전체 목록을 확인해보세요`;
   const pages = isWide || !onMore ? shown : [...shown, { id: "more", title: moreMessage }];
@@ -124,6 +132,7 @@ function CardPager({ title, introduction, onMore, cards, isWide, isRefreshing }:
   return (
     <HomeSection
       title={title}
+      titleRef={titleRef}
       introduction={introduction}
       onMore={onMore}
       headerActions={controls}

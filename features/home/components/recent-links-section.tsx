@@ -10,7 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { savedAgo } from "../lib/saved-ago";
 import { CardPager, PAGE_LIMIT } from "./card-pager";
 import { HomeLinkCard } from "./home-link-card";
-import { HomeSection } from "./home-section";
+import { HomeSection, type HomeSectionProps } from "./home-section";
 
 import { useRouter } from "expo-router";
 
@@ -42,10 +42,12 @@ async function getRecentPreview() {
 
 function RecentLinksSection({
   count,
+  titleRef,
   isWide,
   isRefreshing,
 }: {
   count?: number;
+  titleRef?: HomeSectionProps["titleRef"];
   isWide: boolean;
   isRefreshing: boolean;
 }) {
@@ -74,6 +76,7 @@ function RecentLinksSection({
     return (
       <HomeSection
         title={RECENT_LINKS_TITLE}
+        titleRef={titleRef}
         isError={showError}
       >
         {enabled && isPending ? (
@@ -98,6 +101,7 @@ function RecentLinksSection({
   return (
     <CardPager
       title={RECENT_LINKS_TITLE}
+      titleRef={titleRef}
       onMore={hasMore ? () => router.push("/home/recent") : undefined}
       isWide={isWide}
       isRefreshing={isRefreshing}
