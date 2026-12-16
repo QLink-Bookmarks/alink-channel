@@ -36,7 +36,7 @@ import { Save } from "lucide-react-native/icons";
 const EDIT_TITLE = "링크 수정";
 const SUMMARY_PLACEHOLDER = "AI 정리하면 AI가 정리해준 요약이 들어가요";
 const TEXTAREA_MIN_HEIGHT = 64;
-const TEXTAREA_VERTICAL_BORDER = 2;
+const TEXTAREA_VERTICAL_PADDING_AND_BORDER = 18;
 const isWeb = process.env.EXPO_OS === "web";
 
 type LinkEditFormProps = {
@@ -68,7 +68,7 @@ function LinkEditTextarea({
               setNativeHeight(
                 Math.max(
                   TEXTAREA_MIN_HEIGHT,
-                  Math.ceil(nativeEvent.contentSize.height) + TEXTAREA_VERTICAL_BORDER,
+                  Math.ceil(nativeEvent.contentSize.height) + TEXTAREA_VERTICAL_PADDING_AND_BORDER,
                 ),
               );
             }
