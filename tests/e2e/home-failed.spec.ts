@@ -111,7 +111,7 @@ test("shows the first three owned failures in new-to-old order with the favicon 
   links[0].faviconUrl = GOOD_FAVICON;
   links[1].faviconUrl = BROKEN_IMAGE;
   await mockApi(page, {
-    links: [...links].reverse().concat({ ...fixtureLink(99), isOwner: false, folderId: 3 }),
+    links: [...links].reverse().concat({ ...fixtureLink(99), ownerId: 2, folderId: 3 }),
     details,
   });
   const request = page.waitForRequest((request) => previewRequest(new URL(request.url())));
@@ -154,26 +154,27 @@ test("pages through failed links, opens link detail, supports a direct URL and g
   await expect(
     page.getByText("AI 정리에 실패한 링크를 확인하고 다시 정리할 수 있어요."),
   ).toBeVisible();
-  const firstCard = page.getByRole("link", { name: /AI 생성 실패 - 문서 1(?:,|$)/ });
-  await expect(firstCard).toBeVisible();
-  const lastCard = page.getByRole("link", { name: /AI 생성 실패 - 문서 61(?:,|$)/ });
-  await expect(lastCard).toHaveCount(0);
+  const titles = page.getByTestId("link-card-title");
+  await expect(titles.first()).toHaveText(links[0].title);
+  const firstPageSize = isWideProject() ? 60 : 30;
+  await expect(titles.nth(firstPageSize)).toHaveCount(0);
   const next = page.waitForRequest((request) => {
     const url = new URL(request.url());
     return previewRequest(url) && url.searchParams.has("cursor");
   });
-  await firstCard.hover();
-  await page.mouse.wheel(0, 100_000);
+  await titles.last().scrollIntoViewIfNeeded();
   await next;
-  await expect(page.getByRole("link", { name: /AI 생성 실패 - 문서 31(?:,|$)/ })).toBeVisible();
-  await firstCard.click();
+  await expect(titles.nth(firstPageSize)).toHaveText(links[firstPageSize].title);
+  await titles.first().click();
   await expect(page.getByTestId("link-detail-edit")).toBeVisible();
-  await page.goto("/home/failed");
-  await page.reload();
-  await expect(firstCard).toBeVisible();
-  await expect(page.getByRole("link", { name: /AI 생성 실패 - 문서 66(?:,|$)/ })).toHaveCount(0);
+  if (isWideProject()) await page.getByTestId("link-detail-close").click();
+  else await page.goBack();
   await page.getByRole("button", { name: "뒤로", exact: true }).first().click();
   await expect(page).toHaveURL(/\/home\/?$/);
+  await page.goto("/home/failed");
+  await page.reload();
+  await expect(titles.first()).toHaveText(links[0].title);
+  await expect(titles.getByText("AI 생성 실패 - 문서 66", { exact: true })).toHaveCount(0);
 });
 
 test("loads the exact link on demand, shows the form skeleton and restores focus when closed", async ({
@@ -343,7 +344,8 @@ test("updates the list and home when a link is queued from the failed list's det
   const api = await mockApi(page, { ...fixtureLinks(4), handlers: models });
   await page.goto("/home");
   await more(page).click();
-  const card = page.getByRole("link", { name: /AI 생성 실패 - 문서 1(?:,|$)/ });
+  const titles = page.getByTestId("link-card-title");
+  const card = titles.filter({ hasText: /^AI 생성 실패 - 문서 1$/ });
   await card.click();
   await page.getByTestId("link-detail-edit").click();
   await page
@@ -353,7 +355,7 @@ test("updates the list and home when a link is queued from the failed list's det
   await expect(page.getByText(/AI 생성 중/).first()).toBeVisible();
   expect(api.details[1].status).toBe("G");
   await page.goto("/home/failed");
-  await expect(page.getByRole("link", { name: /AI 생성 실패 - 문서 2(?:,|$)/ })).toBeVisible();
+  await expect(titles.first()).toHaveText("AI 생성 실패 - 문서 2");
   await expect(card).toHaveCount(0);
   await page.goto("/home");
   await expect(section(page).getByText(introduction(3))).toBeVisible();
