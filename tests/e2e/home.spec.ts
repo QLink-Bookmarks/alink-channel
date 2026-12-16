@@ -282,7 +282,8 @@ for (const summaryFails of [false, true]) {
           ({ path, search }) =>
             path === "/api/links" &&
             !search.includes("size=100") &&
-            !search.includes("isRecent=true"),
+            !search.includes("isRecent=true") &&
+            !search.includes("isFrequent=true"),
         )
         .map(({ search }) => new URLSearchParams(search).get("size"))
         .sort(),
