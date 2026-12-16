@@ -2,12 +2,17 @@ import * as React from "react";
 import { AccessibilityInfo, ScrollView, View } from "react-native";
 
 import { Sheet, SheetFooter, SheetHeader } from "@/components/layout/sheet";
-import { ActivityIndicator } from "@/components/ui/activity-indicator";
-import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  AiProviderPickerList,
+  type AiProviderSelection,
+  getProviderSelection,
+} from "@/features/ai/components/ai-provider-picker-list";
+import { resolveProviderRequest } from "@/features/ai/lib/resolve-provider-request";
+import { useAiProviderCatalogQuery, useMyAiProvidersQuery } from "@/features/ai/queries";
 import {
   FolderPickerList,
   type FolderPickerSelection,
@@ -18,9 +23,10 @@ import { cn } from "@/lib/utils";
 import { useDisplaySettings } from "@/stores/display-settings";
 import { useToastStore } from "@/stores/toast-store";
 
-import { useLinkEdit } from "../hooks/use-link-edit";
-import { getSaveLabelClassName } from "../lib/save-label-class-name";
+import { type LinkEditRequest, useLinkEdit } from "../hooks/use-link-edit";
+import { getAiFailureReasonCopy } from "../lib/ai-failure-reason";
 import type { LinkDetail } from "../types";
+import { type LinkCreateProviderState, LinkFormBottomBar } from "./link-create-bottom-bar";
 import {
   LinkFolderField,
   LinkFormField,
@@ -31,12 +37,14 @@ import {
 } from "./link-form-fields";
 import { UnsavedChangesDialog } from "./unsaved-changes-dialog";
 
-import { Save } from "lucide-react-native/icons";
+import { CircleAlert } from "lucide-react-native/icons";
 
 const EDIT_TITLE = "링크 수정";
 const SUMMARY_PLACEHOLDER = "AI 정리하면 AI가 정리해준 요약이 들어가요";
 const TEXTAREA_MIN_HEIGHT = 64;
 const TEXTAREA_VERTICAL_PADDING_AND_BORDER = 18;
+const FAILED_PROVIDER_NOTICE = "최근 정리 실패했던 모델이 선택됐어요";
+const FAILED_PROVIDER_NOTICE_CLEARED = "최근 정리 실패했던 모델 안내가 사라졌어요.";
 const isWeb = process.env.EXPO_OS === "web";
 
 type LinkEditFormProps = {
@@ -78,6 +86,20 @@ function LinkEditTextarea({
   );
 }
 
+function LinkAiFailureNotice({ children, className }: { children: string; className?: string }) {
+  return (
+    <View className={cn("flex-row items-start gap-2", className)}>
+      <Icon
+        aria-hidden
+        as={CircleAlert}
+        className="mt-0.5 size-4 shrink-0 text-destructive"
+        importantForAccessibility="no"
+      />
+      <Text className="shrink text-sm leading-5 text-destructive">{children}</Text>
+    </View>
+  );
+}
+
 function LinkEditForm({ detail, mode, onClose, triggerRef }: LinkEditFormProps) {
   const isMobile = mode === "mobile";
   const [url, setUrl] = React.useState(detail.url);
@@ -90,14 +112,46 @@ function LinkEditForm({ detail, mode, onClose, triggerRef }: LinkEditFormProps) 
     label: detail.folderName ?? "없음",
   });
   const [privacy, setPrivacy] = React.useState<boolean>();
-  const [isFolderPickerOpen, setIsFolderPickerOpen] = React.useState(false);
+  const [picker, setPicker] = React.useState<"folder" | "provider" | null>(null);
   const [isCloseConfirmOpen, setIsCloseConfirmOpen] = React.useState(false);
   const [urlError, setUrlError] = React.useState<string>();
+  const [providerSelection, setProviderSelection] = React.useState<AiProviderSelection>();
+  const [generateTodo, setGenerateTodo] = React.useState(false);
+  const [providerAnnouncement, setProviderAnnouncement] = React.useState("");
   const foldersQuery = useFoldersQuery({ size: 15 });
   const showToast = useToastStore((state) => state.showToast);
-  const accent = useDisplaySettings((state) => state.display.accent);
-  const theme = useDisplaySettings((state) => state.display.theme);
-  const { isSaving, savedFields, save } = useLinkEdit(detail);
+  const defaultProvider = useDisplaySettings((state) => state.ai.defaultProvider);
+  const { data: catalog, isLoading: isCatalogLoading } = useAiProviderCatalogQuery();
+  const { data: myProviders } = useMyAiProvidersQuery();
+  const { pendingRequest, savedFields, submit } = useLinkEdit(detail);
+  const isSaving = pendingRequest != null;
+
+  const defaultCatalogProvider =
+    catalog?.find((option) => option.providerId === defaultProvider.id) ?? catalog?.[0];
+  const defaultProviderId = defaultCatalogProvider?.providerId ?? null;
+  const selectedProvider =
+    providerSelection ??
+    (defaultCatalogProvider ? getProviderSelection(defaultCatalogProvider) : null);
+  const provider: LinkCreateProviderState = isCatalogLoading
+    ? { status: "loading" }
+    : selectedProvider
+      ? {
+          status: "ready",
+          selection: selectedProvider,
+          isDefault: selectedProvider.providerId === defaultProviderId,
+        }
+      : { status: "empty" };
+  const failedProviderId = detail.status === "F" ? detail.aiFailure?.providerId : null;
+  const showFailedProvider =
+    failedProviderId != null &&
+    provider.status === "ready" &&
+    provider.selection.providerId === failedProviderId;
+
+  React.useEffect(() => {
+    if (process.env.EXPO_OS === "ios" && providerAnnouncement) {
+      AccessibilityInfo.announceForAccessibilityWithOptions(providerAnnouncement, { queue: true });
+    }
+  }, [providerAnnouncement]);
 
   const currentFolder = foldersQuery.data?.contents.find((item) => item.id === folder.id);
   const folderIsPublic = currentFolder?.isPublic ?? folder.isPublic;
@@ -150,10 +204,22 @@ function LinkEditForm({ detail, mode, onClose, triggerRef }: LinkEditFormProps) 
   const handleFolderSelect = (selection: FolderPickerSelection) => {
     setFolder(selection);
     if (!selection.isPublic) setPrivacy(undefined);
-    setIsFolderPickerOpen(false);
+    setPicker(null);
   };
 
-  const handleSave = async () => {
+  const handleProviderSelect = (selection: AiProviderSelection) => {
+    const matchesFailedProvider = selection.providerId === failedProviderId;
+    if (matchesFailedProvider !== showFailedProvider) {
+      setProviderAnnouncement(
+        matchesFailedProvider ? FAILED_PROVIDER_NOTICE : FAILED_PROVIDER_NOTICE_CLEARED,
+      );
+    }
+    setProviderSelection(selection);
+    setPicker(null);
+  };
+
+  const handleSubmit = async (request: LinkEditRequest) => {
+    if (isSaving || (request === "ai" && detail.status === "G")) return;
     setIsCloseConfirmOpen(false);
     const trimmedTitle = titleRef.current.trim();
     if (!trimmedTitle || trimmedTitle.length > TITLE_MAX_LENGTH) {
@@ -171,7 +237,26 @@ function LinkEditForm({ detail, mode, onClose, triggerRef }: LinkEditFormProps) 
       return;
     }
 
-    const saved = await save(
+    let aiOptions;
+    if (request === "ai") {
+      const providerId = provider.status === "ready" ? provider.selection.providerId : null;
+      const target = resolveProviderRequest(
+        myProviders?.filter((item) => item.providerId === providerId),
+        providerId,
+      );
+      if (!target) {
+        showToast({
+          description: "사용할 AI 제공자를 먼저 선택해주세요.",
+          sourceKey: "link-create-ai-model",
+          title: "AI 제공자가 필요해요",
+          variant: "info",
+        });
+        return;
+      }
+      aiOptions = { ...target, generateTodo };
+    }
+
+    const shouldClose = await submit(
       {
         url: url.trim(),
         title: trimmedTitle,
@@ -180,18 +265,27 @@ function LinkEditForm({ detail, mode, onClose, triggerRef }: LinkEditFormProps) 
       },
       folder,
       folderIsPublic ? privacy : undefined,
+      aiOptions,
     );
-    if (saved) {
+    if (shouldClose) {
       handleClose();
-      showToast({ title: "수정했어요.", variant: "success", sourceKey: "link-detail-edit" });
+      if (request === "save") {
+        showToast({ title: "수정했어요.", variant: "success", sourceKey: "link-detail-edit" });
+      }
     }
   };
+  const handleSave = () => handleSubmit("save");
 
   const fields = (
     <View
       className="gap-3.5"
       testID="link-edit-fields"
     >
+      {detail.status === "F" ? (
+        <LinkAiFailureNotice>
+          {`AI 정리에 실패했어요. ${getAiFailureReasonCopy(detail.aiFailure?.reason ?? "LEGACY")}`}
+        </LinkAiFailureNotice>
+      ) : null}
       <LinkFormField
         error={urlError}
         label="URL"
@@ -240,7 +334,7 @@ function LinkEditForm({ detail, mode, onClose, triggerRef }: LinkEditFormProps) 
         isMobile={isMobile}
         label={folder.emoji ? `${folder.emoji} ${folder.label}` : folder.label}
         selectedFolderId={folder.id}
-        onOpenPicker={() => setIsFolderPickerOpen(true)}
+        onOpenPicker={() => setPicker("folder")}
         onSelect={handleFolderSelect}
       />
       {detail.isOwner ? (
@@ -258,31 +352,38 @@ function LinkEditForm({ detail, mode, onClose, triggerRef }: LinkEditFormProps) 
     </View>
   );
 
-  const saveLabelClassName = getSaveLabelClassName(accent, theme);
-  const saveButton = (
-    <Button
-      className={cn(
-        "flex-row gap-2 rounded-xl bg-primary/15 shadow-none active:bg-primary/20 web:hover:bg-primary/20",
-        isMobile ? "h-12 sm:h-12" : "h-10 min-w-[104px] self-end px-[18px] sm:h-10",
-      )}
-      disabled={isSaving}
-      variant="secondary"
-      onPress={handleSave}
-    >
-      {isSaving ? (
-        <ActivityIndicator accessibilityLabel="저장 중" />
-      ) : (
-        <Icon
-          as={Save}
-          className={saveLabelClassName}
-          size={isMobile ? 18 : 16}
-        />
-      )}
-      <Text className={cn("font-semibold", isMobile ? "text-base" : "text-sm", saveLabelClassName)}>
-        저장
-      </Text>
-    </Button>
+  const bottomBar = (
+    <LinkFormBottomBar
+      afterButtons={
+        showFailedProvider ? (
+          <LinkAiFailureNotice className={isMobile ? "self-center" : "self-end"}>
+            {FAILED_PROVIDER_NOTICE}
+          </LinkAiFailureNotice>
+        ) : null
+      }
+      aiDisabled={detail.status === "G"}
+      defaultProviderId={defaultProviderId}
+      form="edit"
+      generateTodo={generateTodo}
+      mode={mode}
+      pendingRequest={pendingRequest}
+      provider={provider}
+      onAiOrganize={() => handleSubmit("ai")}
+      onGenerateTodoChange={setGenerateTodo}
+      onOpenProviderStep={() => setPicker("provider")}
+      onProviderSelect={handleProviderSelect}
+      onSave={handleSave}
+    />
   );
+  const liveAnnouncement = isWeb ? (
+    <Text
+      aria-live="polite"
+      className="sr-only"
+      role="status"
+    >
+      {providerAnnouncement}
+    </Text>
+  ) : null;
 
   return (
     <>
@@ -290,27 +391,40 @@ function LinkEditForm({ detail, mode, onClose, triggerRef }: LinkEditFormProps) 
         <Sheet
           fixedHeader
           fullHeight
-          hideCloseButton={isFolderPickerOpen}
+          hideCloseButton={picker != null}
           keyboardShouldPersistTaps="handled"
           open
           onCloseRequest={requestClose}
           onOpenChange={handleOpenChange}
         >
           <SheetHeader
-            title={isFolderPickerOpen ? "폴더 선택" : EDIT_TITLE}
-            onBack={isFolderPickerOpen ? () => setIsFolderPickerOpen(false) : undefined}
+            title={
+              picker === "folder"
+                ? "폴더 선택"
+                : picker === "provider"
+                  ? "AI 제공자 선택"
+                  : EDIT_TITLE
+            }
+            onBack={picker ? () => setPicker(null) : undefined}
           />
-          {isFolderPickerOpen ? (
+          {picker === "folder" ? (
             <FolderPickerList
               selectedFolderId={folder.id}
               onSelect={handleFolderSelect}
             />
+          ) : picker === "provider" ? (
+            <AiProviderPickerList
+              defaultProviderId={defaultProviderId}
+              selectedProviderId={selectedProvider?.providerId ?? null}
+              onSelect={handleProviderSelect}
+            />
           ) : (
             <>
               {fields}
-              <SheetFooter>{saveButton}</SheetFooter>
+              <SheetFooter>{bottomBar}</SheetFooter>
             </>
           )}
+          {liveAnnouncement}
         </Sheet>
       ) : (
         <Dialog
@@ -333,7 +447,8 @@ function LinkEditForm({ detail, mode, onClose, triggerRef }: LinkEditFormProps) 
             >
               {fields}
             </ScrollView>
-            <View className="border-t border-border-soft px-8 pb-5 pt-4">{saveButton}</View>
+            <View className="border-t border-border-soft px-8 pb-5 pt-4">{bottomBar}</View>
+            {liveAnnouncement}
           </DialogContent>
         </Dialog>
       )}
