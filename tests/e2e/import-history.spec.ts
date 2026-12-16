@@ -582,7 +582,9 @@ test.describe("the import that just finished", () => {
     await page.goto("/settings/imports");
     await resultCard(page, 12).getByRole("button", { name: "가져온 링크 보기" }).click();
     await expect(page).toHaveURL(/\/folders\/7012$/);
-    await expect(page.getByText("폴더를 찾을 수 없어요")).toBeVisible();
+    await expect(
+      page.getByTestId("toast-card").getByText("폴더를 찾을 수 없어요", { exact: true }),
+    ).toBeVisible();
   });
 });
 
@@ -803,11 +805,12 @@ test.describe("record detail", () => {
     const copy = detail.getByRole("button", { name: "회사 VPN 포털 주소 복사" });
     await expect(copy).toHaveText("");
     await copy.click();
-    await expect(page.getByText("주소를 복사했어요.")).toBeVisible();
+    const notice = page.getByTestId(isWideProject() ? "toast-card" : "import-copy-notice");
+    await expect(notice.getByText("주소를 복사했어요.", { exact: true })).toBeVisible();
     if (!isWideProject()) {
-      const notice = await boxOf(page.getByTestId("import-copy-notice"));
+      const noticeBox = await boxOf(notice);
       const footerButton = await boxOf(page.getByRole("button", { name: "가져온 링크 보기" }));
-      expect(notice.y + notice.height).toBeLessThanOrEqual(footerButton.y + 1);
+      expect(noticeBox.y + noticeBox.height).toBeLessThanOrEqual(footerButton.y + 1);
     }
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
       "https://vpn.example-corp.internal/login",
@@ -835,7 +838,8 @@ test.describe("record detail", () => {
     await setup(page, [PARTIAL]);
     await page.goto("/settings/imports/3");
     await page.getByRole("button", { name: "회사 VPN 포털 주소 복사" }).click();
-    await expect(page.getByText("주소를 복사하지 못했어요.")).toBeVisible();
+    const notice = page.getByTestId(isWideProject() ? "toast-card" : "import-copy-notice");
+    await expect(notice.getByText("주소를 복사하지 못했어요.", { exact: true })).toBeVisible();
   });
 
   test("puts 되돌리기 and 가져온 링크 보기 in the platform order", async ({ page }) => {

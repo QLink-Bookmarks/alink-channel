@@ -413,7 +413,9 @@ test.describe("personal folder delete", () => {
     await cta(page).click();
 
     await expectFinishedAt(page);
-    await expect(page.getByText(DELETE_TOAST)).toBeVisible();
+    await expect(
+      page.getByTestId("toast-card").getByText(DELETE_TOAST, { exact: true }),
+    ).toBeVisible();
     expect(deleteRequests(state, TRIP.id).map((request) => request.search)).toEqual([""]);
     expect(
       state.links.filter((link) => [101, 102, 103].includes(link.id)).map((l) => l.folderId),
@@ -551,7 +553,9 @@ test.describe("personal folder delete", () => {
 
     await cta(page).click();
     await expectFinishedAt(page);
-    await expect(page.getByText(DELETE_TOAST)).toBeVisible();
+    await expect(
+      page.getByTestId("toast-card").getByText(DELETE_TOAST, { exact: true }),
+    ).toBeVisible();
     expect(deleteRequests(state, TRIP.id).map((request) => request.search)).toEqual([
       "?onDelete=cascade",
     ]);
@@ -766,7 +770,9 @@ test.describe("personal folder delete", () => {
 
     release();
     await expectFinishedAt(page);
-    await expect(page.getByText(DELETE_TOAST)).toHaveCount(1);
+    const toast = page.getByTestId("toast-card").filter({ hasText: DELETE_TOAST });
+    await expect(toast).toHaveCount(1);
+    await expect(toast.getByText(DELETE_TOAST, { exact: true })).toBeVisible();
     expect(deleteRequests(state, TRIP.id)).toHaveLength(1);
   });
 
@@ -799,7 +805,9 @@ test.describe("personal folder delete", () => {
     mode = "pass";
     await cta(page).click();
     await expectFinishedAt(page);
-    await expect(page.getByText(DELETE_TOAST)).toBeVisible();
+    await expect(
+      page.getByTestId("toast-card").getByText(DELETE_TOAST, { exact: true }),
+    ).toBeVisible();
     expect(deleteRequests(state, TRIP.id)).toHaveLength(3);
   });
 
@@ -920,7 +928,9 @@ test.describe("personal folder delete", () => {
 
     await cta(page).click();
     await expectFinishedAt(page);
-    await expect(page.getByText(DELETE_TOAST)).toBeVisible();
+    await expect(
+      page.getByTestId("toast-card").getByText(DELETE_TOAST, { exact: true }),
+    ).toBeVisible();
     expect(await sawNotFound(page)).toBe(false);
   });
 
@@ -934,7 +944,9 @@ test.describe("personal folder delete", () => {
     await cta(page).click();
     await expectFinishedAt(page);
     await page.waitForTimeout(300);
-    await expect(page.getByText(DELETE_TOAST)).toHaveCount(0);
+    await expect(
+      page.getByTestId("toast-card").getByText(DELETE_TOAST, { exact: true }),
+    ).toHaveCount(0);
   });
 
   test("a permission change with the folder still listed stays and updates the header", async ({
@@ -1050,7 +1062,9 @@ test.describe("shared folder delete", () => {
     await cta(page).click();
 
     await expectFinishedAt(page);
-    await expect(page.getByText(DELETE_TOAST)).toBeVisible();
+    await expect(
+      page.getByTestId("toast-card").getByText(DELETE_TOAST, { exact: true }),
+    ).toBeVisible();
     expect(deleteRequests(state, TEAM.id).map((request) => request.search)).toEqual([""]);
     expect(await sawNotFound(page)).toBe(false);
   });
