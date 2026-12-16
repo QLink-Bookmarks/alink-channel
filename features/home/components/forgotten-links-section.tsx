@@ -70,19 +70,23 @@ function ForgottenLinksSkeleton({ isWide }: { isWide: boolean }) {
 function ForgottenLinkActions({
   title,
   isActive,
+  isWide,
   isExcluding,
   onAction,
 }: {
   title: string;
   isActive: boolean;
+  isWide: boolean;
   isExcluding: boolean;
   onAction: (kind: "exclude" | "delete", trigger: View | null) => void;
 }) {
   const excludeRef = React.useRef<View>(null);
   const deleteRef = React.useRef<View>(null);
+  const isNativeWide = !isWeb && isWide;
   const actionClass = cn(
-    buttonVariants({ variant: "ghost" }),
+    buttonVariants({ variant: "ghost", size: isNativeWide ? null : undefined }),
     ACTION_CLASS_NAME,
+    isNativeWide && "shrink",
     isExcluding && "opacity-50",
   );
 
@@ -267,6 +271,7 @@ function ForgottenLinksSection({
           <ForgottenLinkActions
             title={link.title}
             isActive={isActive}
+            isWide={isWide}
             isExcluding={isExcluding && action?.id === link.id}
             onAction={(kind, trigger) => handleAction(kind, link.id, index, trigger)}
           />
