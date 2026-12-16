@@ -37,7 +37,7 @@ function focusRow(node: View | null | undefined) {
   else AccessibilityInfo.sendAccessibilityEvent(node, "focus");
 }
 
-function EditLoading({ isWide }: { isWide: boolean }) {
+function EditLoading({ isWide, open }: { isWide: boolean; open: boolean }) {
   const fields = (
     <View
       testID="failed-link-edit-loading"
@@ -52,7 +52,7 @@ function EditLoading({ isWide }: { isWide: boolean }) {
   );
 
   return isWide ? (
-    <Dialog open>
+    <Dialog open={open}>
       <DialogContent
         hideCloseButton
         aria-describedby={undefined}
@@ -64,7 +64,7 @@ function EditLoading({ isWide }: { isWide: boolean }) {
     </Dialog>
   ) : (
     <Sheet
-      open
+      open={open}
       fixedHeader
       fullHeight
       dismissible={false}
@@ -243,16 +243,22 @@ function useFailedLinksSection({
     </View>
   ) : null;
 
-  const editor = edit?.detail ? (
-    <LinkEditForm
-      detail={edit.detail}
-      mode={isWide ? "wide" : "mobile"}
-      triggerRef={triggerRef}
-      onClose={handleClose}
-    />
-  ) : edit ? (
-    <EditLoading isWide={isWide} />
-  ) : null;
+  const editor = (
+    <>
+      <EditLoading
+        isWide={isWide}
+        open={edit != null && !edit.detail}
+      />
+      {edit?.detail ? (
+        <LinkEditForm
+          detail={edit.detail}
+          mode={isWide ? "wide" : "mobile"}
+          triggerRef={triggerRef}
+          onClose={handleClose}
+        />
+      ) : null}
+    </>
+  );
 
   return { section, editor, enabled, refetch: preview.refetch };
 }
