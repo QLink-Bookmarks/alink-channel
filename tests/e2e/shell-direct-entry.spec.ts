@@ -221,13 +221,24 @@ test.describe("signed in direct entry", () => {
     await expect(page).toHaveURL(/\/links$/);
   });
 
-  test("mobile missing link shows not found instead of home", async ({ page }) => {
+  test("mobile missing link replaces the address with home and one toast", async ({ page }) => {
     test.setTimeout(60_000);
     await page.setViewportSize(MOBILE);
+    await page.goto("/privacy");
+    const missingLink = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === "/api/links/999" && response.status() === 404,
+    );
     await page.goto("/todos?linkId=999");
-    await expect(page).toHaveURL(/\/links\/999$/);
-    await expect(notFound(page)).toBeVisible({ timeout: 30_000 });
-    await expectNoDetour(page, "todos");
+    await missingLink;
+    await expect(page).toHaveURL("/home");
+    const toast = page.getByTestId("toast-card").filter({ has: notFound(page) });
+    await expect(toast).toHaveCount(1);
+    await expect(toast.getByText("찾으시는 링크가 없어요", { exact: true })).toBeVisible();
+    expect(await seenScreens(page)).not.toContain("todos");
+
+    await page.goBack();
+    await expect(page).toHaveURL("/privacy");
   });
 
   test("wide missing link shows not found in the overlay instead of home", async ({ page }) => {
