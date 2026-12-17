@@ -89,7 +89,14 @@ test("uses the list to decide whether the account is empty when the summary fail
     if (!isWideProject()) expect((await action.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   }
   expect(
-    state.requests.some(({ path, search }) => path === "/api/links" && search === "?size=1"),
+    state.requests.some(({ path, search }) => {
+      const params = new URLSearchParams(search);
+      return (
+        path === "/api/links" &&
+        params.get("size") === "1" &&
+        params.get("includeTodos") === "false"
+      );
+    }),
   ).toBe(true);
   state.links = [makeLink({ id: 1 })];
   await page.reload();

@@ -28,7 +28,7 @@ const FAILED_LINKS_PARAMS = {
   order: "desc",
 } as const;
 const PREVIEW_SIZE = 3;
-const PREVIEW_PARAMS = { ...FAILED_LINKS_PARAMS, size: PREVIEW_SIZE };
+const PREVIEW_PARAMS = { ...FAILED_LINKS_PARAMS, size: PREVIEW_SIZE, includeTodos: false };
 const previewKey = getLinksQueryKey(PREVIEW_PARAMS);
 
 function focusRow(node: View | null | undefined) {

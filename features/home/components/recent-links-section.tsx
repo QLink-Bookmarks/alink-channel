@@ -16,7 +16,7 @@ import { useRouter } from "expo-router";
 
 const RECENT_LINKS_TITLE = "최근에 저장한 링크";
 const RECENT_LINKS_PARAMS = { isRecent: true, orderKey: "created_at", order: "desc" } as const;
-const PREVIEW_PARAMS = { ...RECENT_LINKS_PARAMS, size: PAGE_LIMIT };
+const PREVIEW_PARAMS = { ...RECENT_LINKS_PARAMS, size: PAGE_LIMIT, includeTodos: false };
 
 async function getRecentPreview() {
   const { success, data } = await getLinks(PREVIEW_PARAMS);

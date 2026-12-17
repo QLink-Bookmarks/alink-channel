@@ -13,7 +13,11 @@ import { useRouter } from "expo-router";
 const FREQUENT_LINKS_TITLE = "자주 찾는 링크";
 const FREQUENT_LINKS_INTRODUCTION = "최근 2주 이내에 자주 찾았던 링크에요";
 const FREQUENT_LINKS_PARAMS = { isFrequent: true, orderKey: "recent_view_count" } as const;
-const FREQUENT_LINKS_PREVIEW_PARAMS = { ...FREQUENT_LINKS_PARAMS, size: PAGE_LIMIT };
+const FREQUENT_LINKS_PREVIEW_PARAMS = {
+  ...FREQUENT_LINKS_PARAMS,
+  size: PAGE_LIMIT,
+  includeTodos: false,
+};
 
 function FrequentLinksSkeleton({ isWide }: { isWide: boolean }) {
   return (
