@@ -31,7 +31,11 @@ import { useRouter } from "expo-router";
 const FORGOTTEN_LINKS_TITLE = "잊고 있던 링크";
 const FORGOTTEN_LINKS_INTRODUCTION = "잊고 계셨던 링크들이에요! 오랜만에 열어볼까요?";
 const FORGOTTEN_LINKS_PARAMS = { isForgotten: true, orderKey: "last_viewed_at" } as const;
-const FORGOTTEN_LINKS_PREVIEW_PARAMS = { ...FORGOTTEN_LINKS_PARAMS, size: PAGE_LIMIT };
+const FORGOTTEN_LINKS_PREVIEW_PARAMS = {
+  ...FORGOTTEN_LINKS_PARAMS,
+  size: PAGE_LIMIT,
+  includeTodos: false,
+};
 const ACTION_CLASS_NAME = "!h-11 min-w-0 flex-1 rounded-[10px] bg-accent px-1 shadow-none";
 const isWeb = process.env.EXPO_OS === "web";
 

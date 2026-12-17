@@ -15,10 +15,11 @@ import type { GetLinksParams } from "@/features/links/types";
 import { useShellActions } from "@/features/navigation/hooks/use-shell-actions";
 import { usePullToRefresh } from "@/lib/hooks/use-pull-to-refresh";
 import { getListFilterKey, getListMemoryKey } from "@/lib/list-scroll-memory-rules";
+import { QUERY_STALE_TIME_MS } from "@/lib/query-config";
 import { useListMemoryStore } from "@/stores/list-memory";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { useHomeSummaryQuery } from "../queries";
+import { getHomePreviewStaleTime, isHomeQuery, useHomeSummaryQuery } from "../queries";
 import { PAGE_LIMIT } from "./card-pager";
 import { useFailedLinksSection } from "./failed-links-section";
 import { FAVORITES_LIMIT, FavoritesSection, type FavoritesSectionProps } from "./favorites-section";
@@ -38,11 +39,13 @@ import { TodayActionsSection } from "./today-actions-section";
 
 import { useFocusEffect, useRouter } from "expo-router";
 
-const ACCOUNT_LINKS = { size: 1 };
-const FAVORITE_LINKS = { isFavorite: true, size: FAVORITES_LIMIT };
+const ACCOUNT_LINKS = { size: 1, includeTodos: false };
+const FAVORITE_LINKS = { isFavorite: true, size: FAVORITES_LIMIT, includeTodos: false };
 const WEB_PULL_DISTANCE = 64;
 
 function useHomeLinksQuery(params: GetLinksParams, enabled: boolean, isWide: boolean) {
+  const isWeb = process.env.EXPO_OS === "web";
+  const staleTime = getHomePreviewStaleTime(isWide);
   return useQuery({
     enabled,
     queryKey: getLinksQueryKey(params),
@@ -53,11 +56,11 @@ function useHomeLinksQuery(params: GetLinksParams, enabled: boolean, isWide: boo
       }
       return response.data;
     },
-    refetchOnMount: isWide ? "always" : true,
+    refetchOnMount: isWide && !isWeb ? "always" : true,
     refetchOnReconnect: false,
     refetchOnWindowFocus: false,
     retry: false,
-    ...(params === ACCOUNT_LINKS ? {} : { staleTime: 0 }),
+    ...(params === ACCOUNT_LINKS && staleTime === 0 ? {} : { staleTime }),
   });
 }
 
@@ -70,7 +73,9 @@ function openWideNewLink() {
 function HomeScreen({ isWide }: { isWide: boolean }) {
   const router = useRouter();
   const shellActions = useShellActions();
-  const summaryQuery = useHomeSummaryQuery();
+  const queryClient = useQueryClient();
+  const isWideWeb = process.env.EXPO_OS === "web" && isWide;
+  const summaryQuery = useHomeSummaryQuery(isWideWeb);
   const summary = summaryQuery.isError ? undefined : summaryQuery.data;
   const useLists = summaryQuery.isFetched && summary === undefined;
   const accountLinks = useHomeLinksQuery(ACCOUNT_LINKS, useLists, isWide);
@@ -132,10 +137,22 @@ function HomeScreen({ isWide }: { isWide: boolean }) {
   useFocusEffect(
     React.useCallback(() => {
       if (isWide && hasFocused.current) {
-        handleRefresh();
+        if (isWideWeb) {
+          void queryClient.refetchQueries(
+            {
+              type: "active",
+              predicate: (query) =>
+                isHomeQuery(query) &&
+                (query.state.status === "error" || query.isStaleByTime(QUERY_STALE_TIME_MS)),
+            },
+            { cancelRefetch: false },
+          );
+        } else {
+          handleRefresh();
+        }
       }
       hasFocused.current = true;
-    }, [handleRefresh, isWide]),
+    }, [handleRefresh, isWide, isWideWeb, queryClient]),
   );
 
   function handleMoreFavorites() {

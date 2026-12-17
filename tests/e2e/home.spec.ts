@@ -89,7 +89,14 @@ test("uses the list to decide whether the account is empty when the summary fail
     if (!isWideProject()) expect((await action.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   }
   expect(
-    state.requests.some(({ path, search }) => path === "/api/links" && search === "?size=1"),
+    state.requests.some(({ path, search }) => {
+      const params = new URLSearchParams(search);
+      return (
+        path === "/api/links" &&
+        params.get("size") === "1" &&
+        params.get("includeTodos") === "false"
+      );
+    }),
   ).toBe(true);
   state.links = [makeLink({ id: 1 })];
   await page.reload();
@@ -159,6 +166,148 @@ const favorite = makeLink({ id: 1, title: "첫 번째 즐겨찾기", isFavorite:
 const errorLine = "즐겨찾기를 불러오지 못했어요. 잠시 후 다시 시도해주세요.";
 const favorites = (page: Page) => page.getByRole("region", { name: "즐겨찾기" });
 const tiles = (page: Page) => favorites(page).getByRole("link");
+
+test("omits action counts from home previews and keeps them on the full list", async ({ page }) => {
+  const now = Date.now();
+  const recent = Array.from({ length: 4 }, (_, index) =>
+    makeLink({
+      id: index + 1,
+      status: index === 3 ? "F" : "A",
+      isFavorite: index === 0,
+      createdAt: new Date(now - index * 60_000).toISOString(),
+      todoCounts: { open: 2, dueSoon: 0, overdue: 0, completed: 0 },
+    }),
+  );
+  const old = makeLink({
+    id: 5,
+    createdAt: new Date(now - 180 * 86_400_000).toISOString(),
+  });
+  const state = await mockApi(page, {
+    links: [...recent, old],
+    linkViews: { 1: [1, 2, 3].map((days) => new Date(now - days * 86_400_000).toISOString()) },
+  });
+
+  await page.goto("/home");
+  const filters = ["isFavorite", "isFrequent", "isForgotten", "isRecent", "status"];
+  await expect
+    .poll(() =>
+      state.requests
+        .filter(({ path }) => path === "/api/links")
+        .map(({ search }) => new URLSearchParams(search))
+        .filter((params) => params.get("includeTodos") === "false")
+        .flatMap((params) => filters.filter((filter) => params.has(filter)))
+        .sort(),
+    )
+    .toEqual(filters.sort());
+  await expect(homeContent(page).getByTestId("todo-count-badge")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "최근에 저장한 링크 더보기" }).click();
+  await expect(page).toHaveURL(/\/home\/recent$/);
+  await expect(page.getByTestId("todo-count-badge")).toHaveCount(4);
+  expect(
+    state.requests.some(({ path, search }) => {
+      const params = new URLSearchParams(search);
+      return path === "/api/links" && params.has("isRecent") && !params.has("includeTodos");
+    }),
+  ).toBe(true);
+});
+
+test("reuses wide home results for 30 seconds on return and refreshes on every sidebar Home click", async ({
+  page,
+}) => {
+  test.skip(!isWideProject());
+  const now = Date.now();
+  const links = Array.from({ length: 4 }, (_, index) =>
+    makeLink({
+      id: index + 1,
+      title: index === 0 ? favorite.title : `문서 ${index + 1}`,
+      isFavorite: index === 0,
+      createdAt: new Date(now - index * 60_000).toISOString(),
+    }),
+  );
+  const state = await mockApi(page, {
+    links,
+    todos: [
+      {
+        id: 1,
+        title: "오늘 할 일",
+        reminderAt: new Date(now - 60_000).toISOString(),
+        completedAt: null,
+        linkId: links[0].id,
+        linkUrl: links[0].url,
+        linkTitle: links[0].title,
+        linkThumbnailUrl: null,
+        linkFaviconUrl: null,
+      },
+    ],
+  });
+  const homeRequests = () =>
+    state.requests
+      .filter(
+        ({ path, search }) =>
+          path === summaryPath ||
+          (path === "/api/todos" && new URLSearchParams(search).get("reminderAt") === "due") ||
+          (path === "/api/links" && new URLSearchParams(search).get("includeTodos") === "false"),
+      )
+      .map(({ path, search }) => path + search);
+  const more = page.getByRole("button", { name: "최근에 저장한 링크 더보기" });
+  const goToMore = async () => {
+    await more.click();
+    await expect(page).toHaveURL(/\/home\/recent$/);
+    await expect(page.getByTestId("link-card-title")).toHaveCount(4);
+  };
+  const returnHome = async () => {
+    await page.getByRole("button", { name: "뒤로", exact: true }).first().click();
+    await expect(page).toHaveURL(/\/home$/);
+  };
+
+  await page.clock.setFixedTime(now);
+  await page.goto("/home");
+  await expect(tiles(page).first()).toContainText(favorite.title);
+  await expect(page.getByText("오늘 할 일", { exact: true })).toBeVisible();
+  await expect(more).toBeVisible();
+  await expect.poll(() => homeRequests().length).toBe(4);
+  const initialRequests = homeRequests().sort();
+  await goToMore();
+  state.links[0] = { ...links[0], title: "새로 받은 즐겨찾기" };
+
+  await page.clock.setFixedTime(now + 29_999);
+  await returnHome();
+  await expect(tiles(page).first()).toContainText(favorite.title);
+  await goToMore();
+  expect(homeRequests().sort()).toEqual(initialRequests);
+
+  await page.clock.setFixedTime(now + 30_000);
+  await returnHome();
+  await expect(tiles(page).first()).toContainText("새로 받은 즐겨찾기");
+  await expect
+    .poll(() => homeRequests().sort())
+    .toEqual([...initialRequests, ...initialRequests].sort());
+
+  state.links[0] = { ...links[0], title: "홈에서 다시 받은 즐겨찾기" };
+  await sidebarHome(page).click();
+  await expect(tiles(page).first()).toContainText("홈에서 다시 받은 즐겨찾기");
+  await expect
+    .poll(() => homeRequests().sort())
+    .toEqual(
+      Array.from({ length: 3 }, () => initialRequests)
+        .flat()
+        .sort(),
+    );
+
+  await goToMore();
+  state.links[0] = { ...links[0], title: "다른 화면에서 홈을 눌러 받은 즐겨찾기" };
+  await sidebarHome(page).click();
+  await expect(page).toHaveURL(/\/home$/);
+  await expect(tiles(page).first()).toContainText("다른 화면에서 홈을 눌러 받은 즐겨찾기");
+  await expect
+    .poll(() => homeRequests().sort())
+    .toEqual(
+      Array.from({ length: 4 }, () => initialRequests)
+        .flat()
+        .sort(),
+    );
+});
 
 test("lays out eight favorites with one line each for name and domain", async ({ page }) => {
   const links = Array.from({ length: 8 }, (_, index) =>

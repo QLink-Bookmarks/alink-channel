@@ -8,6 +8,7 @@ import { getLinksQueryKey } from "@/features/links/queries";
 import { useQuery } from "@tanstack/react-query";
 
 import { savedAgo } from "../lib/saved-ago";
+import { getHomePreviewStaleTime } from "../queries";
 import { CardPager, PAGE_LIMIT } from "./card-pager";
 import { HomeLinkCard } from "./home-link-card";
 import { HomeSection, type HomeSectionProps } from "./home-section";
@@ -16,7 +17,7 @@ import { useRouter } from "expo-router";
 
 const RECENT_LINKS_TITLE = "최근에 저장한 링크";
 const RECENT_LINKS_PARAMS = { isRecent: true, orderKey: "created_at", order: "desc" } as const;
-const PREVIEW_PARAMS = { ...RECENT_LINKS_PARAMS, size: PAGE_LIMIT };
+const PREVIEW_PARAMS = { ...RECENT_LINKS_PARAMS, size: PAGE_LIMIT, includeTodos: false };
 
 async function getRecentPreview() {
   const { success, data } = await getLinks(PREVIEW_PARAMS);
@@ -58,7 +59,7 @@ function RecentLinksSection({
     queryKey: [...getLinksQueryKey(PREVIEW_PARAMS), "home-preview"],
     queryFn: getRecentPreview,
     retry: false,
-    staleTime: 0,
+    staleTime: getHomePreviewStaleTime(isWide),
     refetchOnReconnect: false,
     refetchOnWindowFocus: false,
   });

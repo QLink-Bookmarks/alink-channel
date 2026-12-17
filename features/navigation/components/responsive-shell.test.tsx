@@ -1,6 +1,7 @@
 import * as React from "react";
 import { View } from "react-native";
 
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 
 import { ResponsiveShell } from "./responsive-shell";
@@ -169,10 +170,13 @@ jest.mock("@/stores/folder-navigation", () => ({
 }));
 
 function Shell() {
+  const [client] = React.useState(() => new QueryClient());
   return (
-    <ResponsiveShell>
-      <View />
-    </ResponsiveShell>
+    <QueryClientProvider client={client}>
+      <ResponsiveShell>
+        <View />
+      </ResponsiveShell>
+    </QueryClientProvider>
   );
 }
 
