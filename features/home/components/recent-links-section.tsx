@@ -8,6 +8,7 @@ import { getLinksQueryKey } from "@/features/links/queries";
 import { useQuery } from "@tanstack/react-query";
 
 import { savedAgo } from "../lib/saved-ago";
+import { getHomePreviewStaleTime } from "../queries";
 import { CardPager, PAGE_LIMIT } from "./card-pager";
 import { HomeLinkCard } from "./home-link-card";
 import { HomeSection, type HomeSectionProps } from "./home-section";
@@ -58,7 +59,7 @@ function RecentLinksSection({
     queryKey: [...getLinksQueryKey(PREVIEW_PARAMS), "home-preview"],
     queryFn: getRecentPreview,
     retry: false,
-    staleTime: 0,
+    staleTime: getHomePreviewStaleTime(isWide),
     refetchOnReconnect: false,
     refetchOnWindowFocus: false,
   });

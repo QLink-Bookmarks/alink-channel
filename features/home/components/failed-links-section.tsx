@@ -14,7 +14,7 @@ import { useToastStore } from "@/stores/toast-store";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type { getHomeSummary } from "../api";
-import { homeQueryKeys } from "../queries";
+import { getHomePreviewStaleTime, homeQueryKeys } from "../queries";
 import { FailedLinkRow } from "./failed-link-row";
 import { HomeSection } from "./home-section";
 
@@ -104,7 +104,7 @@ function useFailedLinksSection({
       return data;
     },
     retry: false,
-    staleTime: 0,
+    staleTime: getHomePreviewStaleTime(isWide),
     refetchOnReconnect: false,
     refetchOnWindowFocus: false,
   });

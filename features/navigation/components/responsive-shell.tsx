@@ -28,6 +28,7 @@ import {
   type CreatedFolder,
 } from "@/features/folders/components/create-folder-dialog";
 import { FOLDER_SECTIONS_SHEET_TIMING } from "@/features/folders/hooks/use-section-accordion";
+import { isHomeQuery } from "@/features/home/queries";
 import { DetailPanel } from "@/features/links/components/detail-panel/detail-panel";
 import {
   LinkCreateForm,
@@ -45,6 +46,7 @@ import { useLinksSearchFocus } from "@/stores/home-search-focus";
 import { requestLeave } from "@/stores/leave-guard";
 import { useListSearch } from "@/stores/list-search";
 import { useSearchDialog } from "@/stores/search-dialog";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { useAddLinkSheet } from "../hooks/use-add-link-sheet";
 import { useDocumentTitle } from "../hooks/use-document-title";
@@ -92,6 +94,7 @@ function AddLinkHeaderButton({ onPress }: { onPress: () => void }) {
 
 function ResponsiveShell({ children }: { children: React.ReactNode }) {
   const routeState = useShellRouteState();
+  const queryClient = useQueryClient();
   const {
     folderQuery,
     setFolderQuery,
@@ -378,9 +381,12 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
 
   const handleWideNavigate = React.useCallback(
     (href: string) => {
+      if (process.env.EXPO_OS === "web" && href === "/home") {
+        void queryClient.invalidateQueries({ predicate: isHomeQuery }, { cancelRefetch: false });
+      }
       router.replace(href as Href);
     },
-    [router],
+    [queryClient, router],
   );
 
   const handleWideAddFolderPress = React.useCallback((section: FolderSection) => {
