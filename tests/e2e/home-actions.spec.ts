@@ -1,6 +1,6 @@
 import { type Page, expect, test } from "@playwright/test";
 
-import { isWideProject } from "./support/helpers";
+import { boxOf, isWideProject } from "./support/helpers";
 import {
   GOOD_IMAGE,
   HOUR_MS,
@@ -177,6 +177,24 @@ test("shows one row, hides more at the limit, and opens actions above the limit"
   await expect(more(page)).toHaveText("액션 전체");
   await expect(more(page).locator('svg[aria-hidden="true"]')).toBeVisible();
   await expect(titles(page)).toHaveCount(size());
+  const heading = section(page).getByRole("heading", { name: "오늘의 액션" });
+  const introduction = section(page).getByText(/오늘 확인해야할 액션이/);
+  const headingBox = await boxOf(heading);
+  const introBox = await boxOf(introduction);
+  const moreBox = await boxOf(more(page));
+  const rowBox = await boxOf(rows(page).first());
+  if (isWideProject()) {
+    expect(rowBox.x).toBeGreaterThan(introBox.x + introBox.width);
+    expect(rowBox.y).toBeLessThan(introBox.y);
+    expect(moreBox.y).toBeGreaterThan(introBox.y + introBox.height);
+    await page.setViewportSize({ width: 1120, height: 800 });
+    expect((await boxOf(rows(page).first())).y).toBeGreaterThan((await boxOf(heading)).y);
+  } else {
+    expect(headingBox.y).toBeGreaterThanOrEqual(moreBox.y);
+    expect(headingBox.y + headingBox.height).toBeLessThanOrEqual(moreBox.y + moreBox.height);
+    expect(moreBox.x + moreBox.width).toBeCloseTo(rowBox.x + rowBox.width, 0);
+    expect(introBox.y).toBeGreaterThan(moreBox.y + moreBox.height);
+  }
   await more(page).click();
   await expect(page).toHaveURL(/\/todos$/);
 });

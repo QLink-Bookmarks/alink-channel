@@ -78,7 +78,7 @@ function HomeSection({
                 as={ChevronRight}
                 aria-hidden
                 importantForAccessibility="no"
-                className="size-3 text-muted-foreground web:group-hover:text-foreground"
+                className="size-3.5 text-muted-foreground web:group-hover:text-foreground"
               />
             </View>
           </Button>

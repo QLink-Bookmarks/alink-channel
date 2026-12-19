@@ -439,7 +439,24 @@ for (const summaryFails of [false, true]) {
         .map(({ search }) => new URLSearchParams(search).get("size"))
         .sort(),
     ).toEqual(summaryFails ? ["1", "8"] : ["8"]);
-    await favorites(page).getByRole("button", { name: "즐겨찾기 더보기" }).click();
+    const more = favorites(page).getByRole("button", { name: "즐겨찾기 더보기" });
+    if (!summaryFails) {
+      const heading = (await favorites(page).getByRole("heading").boundingBox())!;
+      const button = (await more.boundingBox())!;
+      const first = (await tiles(page).first().boundingBox())!;
+      if (isWideProject()) {
+        expect(button.y).toBeGreaterThan(heading.y + heading.height);
+        expect(button.x + button.width).toBeLessThan(first.x);
+      } else {
+        expect(heading.y).toBeGreaterThanOrEqual(button.y);
+        expect(heading.y + heading.height).toBeLessThanOrEqual(button.y + button.height);
+        expect(button.x + button.width).toBeCloseTo(
+          (await favorites(page).boundingBox())!.width + first.x,
+          0,
+        );
+      }
+    }
+    await more.click();
     await expect(page).toHaveURL(/\/links$/);
     await expect(page.getByTestId("link-card")).toHaveCount(9);
     await page.getByTestId("link-filter-row-button").click();
