@@ -901,7 +901,7 @@ test.describe("zoomed web mobile", () => {
     await expect(page.getByText("9+", { exact: true }).first()).toBeVisible({ timeout: 30_000 });
     await settle(page);
 
-    for (const label of ["홈", "폴더", "액션", "설정"]) {
+    for (const label of ["홈", "링크", "폴더", "액션", "설정"]) {
       const tab = page.getByText(label, { exact: true }).last();
       const fits = await tab.evaluate((node) => {
         const lineHeight = parseFloat(getComputedStyle(node).lineHeight) || 16;

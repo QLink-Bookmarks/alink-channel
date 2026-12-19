@@ -209,11 +209,11 @@ test.describe("signed in direct entry", () => {
     await expect(wideTopbarSearch(page)).toBeVisible();
   });
 
-  test("mobile /links still goes to home", async ({ page }) => {
+  test("mobile /links stays on the links tab", async ({ page }) => {
     await page.setViewportSize(MOBILE);
     await page.goto("/links");
-    await expect(page).toHaveURL(/\/home$/);
     await expect(mobileFab(page)).toBeVisible();
+    await expect(page).toHaveURL(/\/links$/);
   });
 
   test("mobile missing link shows not found instead of home", async ({ page }) => {

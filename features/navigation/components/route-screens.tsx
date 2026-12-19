@@ -6,10 +6,10 @@ import { isAdminRole } from "@/features/account/lib/roles";
 import { useMyProfileQuery } from "@/features/account/queries";
 import { MobileFoldersScreen } from "@/features/folders/components/mobile-folders-screen";
 import { LinkListView } from "@/features/home/components/link-list-view";
-import { MobileHomeScreen } from "@/features/home/components/mobile-home-screen";
 import { WideHomeScreen } from "@/features/home/components/wide-home-screen";
 import { ImportDetailScreen } from "@/features/imports/components/history/import-detail-screen";
 import { ImportHistoryScreen } from "@/features/imports/components/history/import-history-screen";
+import { LinksScreen } from "@/features/links/components/links-screen/links-screen";
 import { NotificationInboxScreen } from "@/features/notifications/components/notification-inbox-screen";
 import { PostDetailScreen } from "@/features/posts/components/post-detail-screen";
 import { PostListScreen } from "@/features/posts/components/post-list-screen";
@@ -29,7 +29,7 @@ function HomeRouteScreen() {
     return <WideHomeScreen />;
   }
 
-  return <MobileHomeScreen />;
+  return <LinksScreen />;
 }
 
 function FoldersRouteScreen() {
@@ -58,9 +58,8 @@ function LinksRouteScreen() {
   const params = useLocalSearchParams<{ linkId?: string | string[] }>();
   const linkIdParam = readParamValue(params.linkId);
 
-  // Mobile has no full-links page — the shell redirects /links to /home.
   if (!isWideView) {
-    return <Redirect href={"/home" as Href} />;
+    return <LinksScreen focusSearch />;
   }
 
   return (

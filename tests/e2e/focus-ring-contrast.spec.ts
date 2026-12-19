@@ -130,9 +130,9 @@ async function expectRingNotClipped(target: Locator, name: string) {
 }
 
 test("changing the selected chip still changes the selection", async ({ page }) => {
-  test.skip(isWideProject(), "the folder chips sit on the mobile home");
+  test.skip(isWideProject(), "the folder chips sit on the mobile links tab");
   await setup(page, "light", "blue");
-  await page.goto("/home");
+  await page.goto("/links");
   await expectTheme(page, "light", "blue");
 
   const all = page.getByText("전체", { exact: true }).first();
@@ -171,11 +171,12 @@ test.describe("keyboard focus ring", () => {
       page,
     }) => {
       await setup(page, theme, accent);
-      await page.goto("/home");
+      const wide = isWideProject();
+      await page.goto(wide ? "/home" : "/links");
       await expectTheme(page, theme, accent);
-      const chip = isWideProject() ? "🔀 통합" : "📚 공부";
+      const chip = wide ? "🔀 통합" : "📚 공부";
       await expectRingContrast(page, focusableWith(page, chip), `${chip} chip`);
-      if (!isWideProject()) {
+      if (!wide) {
         // The folder chips sit in a horizontal scroll row that clips overflow.
         const folderChip = focusableWith(page, "전체");
         await expectRingContrast(page, folderChip, "전체 chip");

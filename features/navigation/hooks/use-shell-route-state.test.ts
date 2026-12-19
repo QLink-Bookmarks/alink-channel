@@ -29,7 +29,7 @@ function renderRouteState(
 }
 
 describe("useShellRouteState back button on mobile", () => {
-  it.each(["/home", "/folders", "/todos", "/settings", "/folders/"])(
+  it.each(["/home", "/links", "/folders", "/todos", "/settings", "/folders/"])(
     "hides the back button on the tab root %s",
     (pathname) => {
       expect(renderRouteState(pathname).showBackButton).toBe(false);
@@ -75,7 +75,7 @@ describe("useShellRouteState redirects", () => {
   });
 
   it("applies the mobile rules once resolved as mobile", () => {
-    expect(renderRouteState("/links").redirectHref).toBe("/home");
+    expect(renderRouteState("/links").redirectHref).toBeUndefined();
     expect(renderRouteState("/home", { linkId: "5" }).redirectHref).toBe("/links/5");
   });
 });

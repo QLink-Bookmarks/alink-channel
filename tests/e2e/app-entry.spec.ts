@@ -636,7 +636,7 @@ for (const { label, href, fromLink } of [
       page.getByRole("heading", { name: new RegExp(fromLink ? link.title : folder.name) }),
     ).toBeVisible();
     const tabs = page.getByRole("navigation", { name: "하단 내비게이션" });
-    await expect(tabs.getByRole("button")).toHaveText(["홈", "폴더", "액션", "설정"]);
+    await expect(tabs.getByRole("button")).toHaveText(["홈", "링크", "폴더", "액션", "설정"]);
     await expect(tabs.getByRole("button", { name: "폴더" })).toHaveAttribute(
       "aria-current",
       "page",

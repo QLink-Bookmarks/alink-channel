@@ -8,6 +8,7 @@ import { Icon } from "@/components/ui/icon";
 import { LoadErrorState } from "@/components/ui/load-error-state";
 import { PaginationFooter } from "@/components/ui/pagination-footer";
 import { useFoldersQuery } from "@/features/folders/queries";
+import { LinkFilterRow } from "@/features/home/components/link-filter-row";
 import { HomeEmptyState } from "@/features/imports/components/flow/home-empty-state";
 import { LinkCardGrid } from "@/features/links/components/link-card-grid/link-card-grid";
 import { useLinkCardSize } from "@/features/links/hooks/use-link-card-size";
@@ -22,17 +23,15 @@ import {
   useRememberedState,
 } from "@/lib/hooks/use-list-scroll-memory";
 import { usePullToRefresh } from "@/lib/hooks/use-pull-to-refresh";
-import { useHomeSearchFocus } from "@/stores/home-search-focus";
+import { useLinksSearchFocus } from "@/stores/home-search-focus";
 
-import { LinkFilterRow } from "./link-filter-row";
-
-import { type Href, useRouter } from "expo-router";
+import { type Href, useFocusEffect, useRouter } from "expo-router";
 import { Search } from "lucide-react-native";
 
 const ALL_VALUE = "all";
 const UNCATEGORIZED_FOLDER_VALUE = "0";
 
-function MobileHomeScreen() {
+function LinksScreen({ focusSearch = false }: { focusSearch?: boolean }) {
   const router = useRouter();
   const { isWideView, linkCardSize } = useLinkCardSize();
   const foldersQuery = useFoldersQuery({ size: 15 });
@@ -49,14 +48,16 @@ function MobileHomeScreen() {
   const trimmedSearchQuery = searchQuery.trim();
   const [debouncedSearchQuery, setDebouncedSearchQuery] = React.useState(trimmedSearchQuery);
   const searchInputRef = React.useRef<TextInput>(null);
-  // Bridge from AppHeader's search icon — bump the nonce in the shell, we focus our field here.
-  const focusNonce = useHomeSearchFocus((state) => state.nonce);
-  React.useEffect(() => {
-    if (focusNonce === 0) {
-      return;
-    }
-    searchInputRef.current?.focus();
-  }, [focusNonce]);
+  const isFocusRequested = useLinksSearchFocus((state) => state.isFocusRequested);
+  const clearFocusRequest = useLinksSearchFocus((state) => state.clearFocusRequest);
+  useFocusEffect(
+    React.useCallback(() => {
+      if (focusSearch && isFocusRequested) {
+        clearFocusRequest();
+        searchInputRef.current?.focus();
+      }
+    }, [clearFocusRequest, focusSearch, isFocusRequested]),
+  );
 
   React.useEffect(() => {
     const timeout = setTimeout(() => {
@@ -238,4 +239,4 @@ function MobileHomeScreen() {
   );
 }
 
-export { MobileHomeScreen };
+export { LinksScreen };

@@ -394,7 +394,7 @@ test.describe("silent re-check", () => {
     if (isWideProject()) {
       await openDetail(page, 3);
     } else {
-      await page.goto("/home");
+      await page.goto("/links");
       await card(page, "방금 저장한 글").getByTestId("link-card-title").click();
       await expect(page.getByTestId("link-detail-title")).toHaveText("방금 저장한 글");
     }
@@ -462,7 +462,7 @@ test.describe("silent re-check", () => {
       await expect.poll(() => detailGets(state, 3)).toBeGreaterThan(0);
       await page.getByTestId("link-detail-close").click();
     } else {
-      await page.goto("/home");
+      await page.goto("/links");
       await card(page, "방금 저장한 글").getByTestId("link-card-title").click();
       await expect(page.getByTestId("link-detail-title")).toHaveText("방금 저장한 글");
       await expect.poll(() => detailGets(state, 3)).toBeGreaterThan(0);
@@ -534,7 +534,7 @@ test.describe("excerpt stays through edits", () => {
       await expect(page.getByTestId("link-detail")).toHaveCount(0);
       await card(page, "제주 2박 3일").getByTestId("link-card-title").click();
     } else {
-      await page.goto("/home");
+      await page.goto("/links");
       await card(page, "제주 2박 3일").getByTestId("link-card-title").click();
       await expect(page.getByTestId("link-detail-excerpt")).toHaveCount(1);
       await page.goBack();
@@ -578,7 +578,7 @@ test.describe("excerpt stays through edits", () => {
 test.describe("card excerpt line", () => {
   test.beforeEach(async ({ page }) => {
     await mockApi(page, buildFixtures());
-    await page.goto(isWideProject() ? "/links" : "/home");
+    await page.goto("/links");
     await expect(page.getByTestId("link-card")).toHaveCount(8);
   });
 
@@ -620,7 +620,7 @@ test.describe("card excerpt line", () => {
 });
 
 test.describe("mobile search cards", () => {
-  test.skip(() => isWideProject(), "the mobile home search field");
+  test.skip(() => isWideProject(), "the mobile links tab search field");
 
   test("a body-only match shows the context in place of the excerpt, a title match keeps the excerpt with the title highlighted", async ({
     page,
@@ -628,7 +628,7 @@ test.describe("mobile search cards", () => {
     let state: MockState | null = null;
     state = await mockApi(page, buildFixtures());
     await routeSearch(page, () => state!);
-    await page.goto("/home");
+    await page.goto("/links");
     await expect(page.getByTestId("link-card")).toHaveCount(8);
 
     await page.getByPlaceholder("링크 · 요약 · 태그 검색…").fill(SEARCH_WORD);
@@ -680,7 +680,7 @@ test.describe("mobile search cards", () => {
         6: `동쪽 해안도로를 따라 카페가 이어진다\n\n${SEARCH_WORD}\n\n아래 카페는 아침 일곱 시에 문을 연다. 창가 자리에서 일출을 보며 커피를 마실 수 있고 주차장은 넓다. 오후에는 단체 손님이 많아서 오전에 가는 편이 낫다. 영수증을 보여 주면 근처 식당에서 할인을 받는다.`,
       },
     });
-    await page.goto("/home");
+    await page.goto("/links");
     await expect(page.getByTestId("link-card")).toHaveCount(8);
     await page.getByPlaceholder("링크 · 요약 · 태그 검색…").fill(SEARCH_WORD);
 

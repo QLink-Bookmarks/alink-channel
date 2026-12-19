@@ -99,12 +99,12 @@ const OLDEST = [1, 2, 3, 4, 5];
 const TITLE_ASC = [2, 4, 1, 5, 3];
 const TITLE_DESC = [3, 5, 1, 4, 2];
 
-test.describe("mobile home", () => {
-  test.skip(() => isWideProject(), "web mobile home");
+test.describe("mobile links tab", () => {
+  test.skip(() => isWideProject(), "web mobile links tab");
 
   test("one row: folder chips and the icon button, with no second sort row", async ({ page }) => {
     const state = await mockLinks(page);
-    await page.goto("/home");
+    await page.goto("/links");
     await expectTitles(page, NEWEST);
 
     for (const name of ["전체", "🗂️ 미분류", "📚 공부", "☕ 가볼 곳"]) {
@@ -124,7 +124,7 @@ test.describe("mobile home", () => {
     page,
   }) => {
     await mockLinks(page);
-    await page.goto("/home");
+    await page.goto("/links");
     await page.getByRole("radio", { name: "📚 공부" }).click();
     await expectTitles(page, [3, 2, 1]);
     await expect(coverButton(page)).toHaveAccessibleName("정렬·필터 열기");
@@ -134,7 +134,7 @@ test.describe("mobile home", () => {
     page,
   }) => {
     await mockLinks(page);
-    await page.goto("/home");
+    await page.goto("/links");
     await openCover(page);
     await expect(sortChip(page, "저장일, 내림차순")).toBeChecked();
     await expect(favoriteToggle(page)).toBeVisible();
@@ -160,7 +160,7 @@ test.describe("mobile home", () => {
 
   test("★ shows shortcuts only and pressing it again shows everything", async ({ page }) => {
     await mockLinks(page);
-    await page.goto("/home");
+    await page.goto("/links");
     await openCover(page);
     await favoriteToggle(page).click();
     await expect(favoriteToggle(page)).toBeChecked();
@@ -171,7 +171,7 @@ test.describe("mobile home", () => {
 
   test("Space and Enter toggle ★ from the keyboard", async ({ page }) => {
     await mockLinks(page);
-    await page.goto("/home");
+    await page.goto("/links");
     await openCover(page);
     await favoriteToggle(page).focus();
     await page.keyboard.press("Space");
@@ -186,7 +186,7 @@ test.describe("mobile home", () => {
     page,
   }) => {
     await mockLinks(page);
-    await page.goto("/home");
+    await page.goto("/links");
 
     await openCover(page);
     await sortChip(page, "제목").click();
@@ -212,7 +212,7 @@ test.describe("mobile home", () => {
 
   test("sort and ★ stay when another folder chip is pressed", async ({ page }) => {
     await mockLinks(page);
-    await page.goto("/home");
+    await page.goto("/links");
     await openCover(page);
     await sortChip(page, "제목").click();
     await favoriteToggle(page).click();
@@ -228,7 +228,7 @@ test.describe("mobile home", () => {
 
   test("a search keeps the folder, the sort and ★", async ({ page }) => {
     const state = await mockLinks(page);
-    await page.goto("/home");
+    await page.goto("/links");
     await page.getByRole("radio", { name: "📚 공부" }).click();
     await openCover(page);
     await sortChip(page, "제목").click();
@@ -257,7 +257,7 @@ test.describe("mobile home", () => {
       page,
       buildLinks().map((link) => ({ ...link, isFavorite: false })),
     );
-    await page.goto("/home");
+    await page.goto("/links");
     await openCover(page);
     await favoriteToggle(page).click();
     await closeCover(page);
@@ -275,7 +275,7 @@ test.describe("mobile home", () => {
 
   test("an account without links still sees the first-link guide", async ({ page }) => {
     await mockLinks(page, []);
-    await page.goto("/home");
+    await page.goto("/links");
     await expect(page.getByText("조건에 맞는 링크가 없어요")).toHaveCount(0);
     await expect(page.getByTestId("link-filter-row")).toHaveCount(0);
   });
@@ -293,7 +293,7 @@ test.describe("mobile home", () => {
         await route.fallback();
       },
     );
-    await page.goto("/home");
+    await page.goto("/links");
     await openCover(page);
     await expect(sortChip(page, "저장일, 내림차순")).toBeVisible();
     release();
@@ -313,7 +313,7 @@ test.describe("mobile home", () => {
         await route.fallback();
       },
     );
-    await page.goto("/home");
+    await page.goto("/links");
     await expectTitles(page, NEWEST);
     await openCover(page);
     // Off → ↑ → ↓ → ↑ → ↓ → ↑
@@ -331,7 +331,7 @@ test.describe("mobile home", () => {
   }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await mockLinks(page);
-    await page.goto("/home");
+    await page.goto("/links");
     await page.evaluate(() => navigator.clipboard.writeText(""));
     await openCover(page);
     await sortChip(page, "제목").click();
@@ -348,7 +348,7 @@ test.describe("mobile home", () => {
     // Saving opens the new link's detail; back to the list.
     await expect(page).toHaveURL(/\/links\/6$/);
     await page.getByRole("button", { name: "뒤로" }).click();
-    await expect(page).toHaveURL(/\/home$/);
+    await expect(page).toHaveURL(/\/links$/);
 
     // 가나 · 나무 · 다람쥐 · 다리미 · 라면 · 마늘빵
     await expect(titles(page)).toHaveText([
@@ -506,7 +506,7 @@ test.describe("errors and memory", () => {
         await route.fallback();
       },
     );
-    await page.goto(isWideProject() ? "/links" : "/home");
+    await page.goto("/links");
     await expect(page.getByText("링크를 불러오지 못했어요")).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText("네트워크 연결을 확인한 뒤 다시 시도해주세요.")).toBeVisible();
     await expect(page.getByText("아직 링크가 없어요")).toHaveCount(0);
@@ -527,7 +527,7 @@ test.describe("errors and memory", () => {
 
   test("reloading starts every list at the default", async ({ page }) => {
     await mockLinks(page);
-    await page.goto(isWideProject() ? "/links" : "/home");
+    await page.goto("/links");
     await openCover(page);
     await sortChip(page, "제목").click();
     await favoriteToggle(page).click();
