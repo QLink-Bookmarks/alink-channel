@@ -2,14 +2,7 @@ import { type Page, expect, test } from "@playwright/test";
 
 import { textContrast } from "./support/color";
 import { boxOf, firstRowCount, isWideProject } from "./support/helpers";
-import {
-  GOOD_IMAGE,
-  envelope,
-  makeDetail,
-  makeLink,
-  mockApi,
-  settingsHandler,
-} from "./support/mock-api";
+import { envelope, makeDetail, makeLink, mockApi, settingsHandler } from "./support/mock-api";
 
 const title = "잊고 있던 링크";
 const introduction = "잊고 계셨던 링크들이에요! 오랜만에 열어볼까요?";
@@ -396,7 +389,6 @@ test("handles loading, retry and empty states on direct list entry", async ({ pa
 for (const accent of ["gray", "pink", "blue"] as const) {
   test(`distinguishes forgotten card actions in dark mode with ${accent}`, async ({ page }) => {
     const data = fixture(1);
-    data.links.find(({ id }) => id === 1)!.thumbnailUrl = GOOD_IMAGE;
     await mockApi(page, {
       ...data,
       linkViews: { ...data.linkViews, 50: Array(3).fill(daysAgo(0)) },
@@ -416,10 +408,10 @@ for (const accent of ["gray", "pink", "blue"] as const) {
     await expect(card).toHaveCSS("box-shadow", "none");
     const background = await card.evaluate((node) => getComputedStyle(node).backgroundColor);
     await expect(card).not.toHaveCSS("border-top-color", background);
-    const recentCard = page
-      .getByRole("region", { name: recentlySaved })
+    const frequentCard = page
+      .getByRole("region", { name: "자주 찾는 링크" })
       .getByTestId("home-link-card");
-    expect((await boxOf(card)).height).toBeCloseTo((await boxOf(recentCard)).height, 0);
+    expect((await boxOf(card)).height).toBeCloseTo((await boxOf(frequentCard)).height, 0);
     const image = await boxOf(card.getByTestId("home-link-preview"));
     const excludeBox = await boxOf(exclude(page, 1));
     const removeBox = await boxOf(remove(page, 1));

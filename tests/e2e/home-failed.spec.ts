@@ -101,8 +101,14 @@ test("pairs the visible sections on wide home, stacks at 1120 and moves below re
     await page.setViewportSize({ width: 768, height: 800 });
   }
   await expect
-    .poll(async () => (await section(page).boundingBox())!.y)
-    .toBeGreaterThan((await recent.boundingBox())!.y);
+    .poll(async () => {
+      const [failedBox, recentBox] = await Promise.all([
+        section(page).boundingBox(),
+        recent.boundingBox(),
+      ]);
+      return !!failedBox && !!recentBox && failedBox.y > recentBox.y;
+    })
+    .toBe(true);
   await rows(page).last().scrollIntoViewIfNeeded();
   await expect(rows(page).last()).toBeInViewport({ ratio: 1 });
   expect((await rows(page).last().boundingBox())!.height).toBeGreaterThanOrEqual(44);
