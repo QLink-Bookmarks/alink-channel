@@ -18,7 +18,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -50,7 +50,7 @@ jobs:
           run_check bun-outdated bunx --package bun@1.4.4 bun outdated --no-cache
 
       - name: Upload dependency check results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: weekly-deps
           path: ${{ runner.temp }}/weekly-deps
@@ -67,7 +67,7 @@ jobs:
     steps:
       - name: Download dependency check results
         if: ${{ needs.check.result == 'success' }}
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: weekly-deps
           path: ${{ runner.temp }}/weekly-deps
