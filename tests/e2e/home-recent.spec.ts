@@ -69,6 +69,11 @@ for (const count of [1, 2, 3, 4]) {
     await expect(heading).toBeVisible();
     await expect(section(page).getByText(intro, { exact: true })).toHaveCount(0);
     await expect(more(page)).toHaveCount(count > 3 ? 1 : 0);
+    if (count > 3) {
+      const chevron = more(page).locator("svg");
+      await expect(chevron).toBeVisible();
+      await expect(chevron).toHaveAttribute("aria-hidden", "true");
+    }
     if (isWideProject()) {
       await expect(card(page)).toHaveCount(Math.min(count, 3));
       await expect.poll(() => firstRowCount(card(page))).toBe(Math.min(count, 3));
@@ -93,6 +98,16 @@ for (const count of [1, 2, 3, 4]) {
       return;
     }
     await expect(section(page).getByRole("group", { name: `${title} 넘기기` })).toBeVisible();
+    await expect(previous(page)).toBeDisabled();
+    if (count > 3) {
+      for (const button of [previous(page), next(page)]) {
+        await expect(button).toHaveCSS("width", "44px");
+        await expect(button).toHaveCSS("height", "44px");
+        await expect(button).toHaveCSS("border-radius", "12px");
+        await expect(button).toHaveCSS("border-top-width", "0px");
+        await expect(button).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      }
+    }
     await previous(page).focus();
     await page.keyboard.press("Enter");
     await expect(previous(page)).toBeFocused();
@@ -107,6 +122,7 @@ for (const count of [1, 2, 3, 4]) {
       await expect(section(page).getByText(hint)).toBeInViewport();
       await expect(card(page)).toHaveCount(0);
     }
+    await expect(next(page)).toBeDisabled();
     await next(page).focus();
     await page.keyboard.press("Enter");
     await expect(next(page)).toBeFocused();
@@ -290,10 +306,17 @@ test("saving a link in a populated account puts it first on home and in the link
   await mockApi(page, { links: recentLinks(3) });
   await page.goto("/home");
   await expect(card(page).first()).toContainText("최근 문서 1");
-  await page
-    .getByTestId(isWideProject() ? "wide-app-header" : "app-header")
-    .getByRole("button", { name: "새 링크", exact: true })
-    .click();
+  if (isWideProject()) {
+    await page
+      .getByTestId("wide-sidebar-column")
+      .getByRole("button", { name: /새 링크/ })
+      .click();
+  } else {
+    await page
+      .getByTestId("app-header")
+      .getByRole("button", { name: "새 링크", exact: true })
+      .click();
+  }
   await page.getByRole("textbox", { name: "URL", exact: true }).fill("https://example.com/latest");
   await page.getByRole("textbox", { name: "제목", exact: true }).fill("새로 저장한 문서");
   await page.getByRole("button", { name: "저장", exact: true }).click();

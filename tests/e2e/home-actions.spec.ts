@@ -175,6 +175,7 @@ test("shows one row, hides more at the limit, and opens actions above the limit"
   state.todos = upcomingTodos(size() + 1);
   await reloadHome(page);
   await expect(more(page)).toHaveText("액션 전체");
+  await expect(more(page).locator('svg[aria-hidden="true"]')).toBeVisible();
   await expect(titles(page)).toHaveCount(size());
   await more(page).click();
   await expect(page).toHaveURL(/\/todos$/);
