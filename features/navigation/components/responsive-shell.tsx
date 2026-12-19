@@ -574,9 +574,6 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
                     active={isSettingsRoute}
                     onPress={() => router.replace("/settings" as Href)}
                   />
-                  {showAddLinkHeaderButton ? (
-                    <AddLinkHeaderButton onPress={handleWideAddLinkPress} />
-                  ) : null}
                 </>
               }
             />
