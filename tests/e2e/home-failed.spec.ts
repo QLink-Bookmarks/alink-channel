@@ -1,6 +1,6 @@
 import { type Page, type Route, expect, test } from "@playwright/test";
 
-import { isWideProject } from "./support/helpers";
+import { boxOf, isWideProject } from "./support/helpers";
 import {
   BROKEN_IMAGE,
   GOOD_FAVICON,
@@ -85,6 +85,12 @@ test("pairs the visible sections on wide home, stacks at 1120 and moves below re
     expect(failedBox.y).toBe(actionBox.y);
     expect(failedBox.width).toBeLessThan(actionBox.width);
     expect(failedBox.x).toBeGreaterThan(actionBox.x + actionBox.width);
+    expect((await boxOf(rows(page).first())).y).toBeGreaterThan(
+      (await boxOf(section(page).getByText(introduction(3)))).y,
+    );
+    expect((await boxOf(actions.getByTestId("today-action-row"))).y).toBeGreaterThan(
+      (await boxOf(actions.getByText(/오늘 확인해야할 액션이/))).y,
+    );
     for (const width of [1120, 769]) {
       await page.setViewportSize({ width, height: 800 });
       await expect
@@ -95,8 +101,14 @@ test("pairs the visible sections on wide home, stacks at 1120 and moves below re
     await page.setViewportSize({ width: 768, height: 800 });
   }
   await expect
-    .poll(async () => (await section(page).boundingBox())!.y)
-    .toBeGreaterThan((await recent.boundingBox())!.y);
+    .poll(async () => {
+      const [failedBox, recentBox] = await Promise.all([
+        section(page).boundingBox(),
+        recent.boundingBox(),
+      ]);
+      return !!failedBox && !!recentBox && failedBox.y > recentBox.y;
+    })
+    .toBe(true);
   await rows(page).last().scrollIntoViewIfNeeded();
   await expect(rows(page).last()).toBeInViewport({ ratio: 1 });
   expect((await rows(page).last().boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -131,11 +143,14 @@ test("shows the first three owned failures in new-to-old order with the favicon 
   await expect(section(page).getByRole("button", { name: /다시 시도|AI 제공자/ })).toHaveCount(0);
   await expect(more(page)).toBeVisible();
   if (isWideProject()) {
-    const box = (await section(page).boundingBox())!;
-    const recentBox = (await page
-      .getByRole("region", { name: "최근에 저장한 링크" })
-      .boundingBox())!;
+    const box = await boxOf(section(page));
+    const recentBox = await boxOf(page.getByRole("region", { name: "최근에 저장한 링크" }));
     expect(box.width).toBe(recentBox.width);
+    const introBox = await boxOf(section(page).getByText(introduction(4)));
+    const rowBox = await boxOf(rows(page).first());
+    expect(rowBox.x).toBeGreaterThan(introBox.x + introBox.width);
+    expect(rowBox.y).toBeLessThan(introBox.y);
+    expect((await boxOf(more(page))).y).toBeGreaterThan(introBox.y + introBox.height);
   }
 });
 
@@ -338,6 +353,9 @@ test("hides the review section after its last link is queued and focuses the adj
   if (isWideProject()) {
     const actions = page.getByRole("region", { name: "오늘의 액션" });
     expect((await actions.boundingBox())!.width).toBe((await recent.boundingBox())!.width);
+    expect((await boxOf(actions.getByTestId("today-action-row"))).x).toBeGreaterThan(
+      (await boxOf(actions.getByText(/오늘 확인해야할 액션이/))).x,
+    );
   }
 });
 

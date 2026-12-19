@@ -2,10 +2,13 @@ import * as React from "react";
 import { View } from "react-native";
 
 import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
 import { cn } from "@/lib/utils";
 
 import { sectionErrorLine } from "../lib/section-error-line";
+
+import { ChevronRight } from "lucide-react-native/icons";
 
 type HomeSectionProps = {
   title: string;
@@ -67,7 +70,17 @@ function HomeSection({
             className="ml-auto min-h-11 min-w-11 px-2 web:min-[1121px]:order-last web:min-[1121px]:ml-0"
             onPress={onMore}
           >
-            <Text className="text-xs font-semibold text-muted-foreground">{moreLabel}</Text>
+            <View className="flex-row items-center gap-0.5">
+              <Text className="text-xs font-semibold text-muted-foreground web:group-hover:text-foreground">
+                {moreLabel}
+              </Text>
+              <Icon
+                as={ChevronRight}
+                aria-hidden
+                importantForAccessibility="no"
+                className="size-3.5 text-muted-foreground web:group-hover:text-foreground"
+              />
+            </View>
           </Button>
         ) : null}
         {!isError && introduction ? (

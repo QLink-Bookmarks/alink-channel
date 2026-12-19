@@ -201,7 +201,7 @@ function useFailedLinksSection({
   const section = showSection ? (
     <View
       testID="failed-links-section"
-      className="min-w-0 web:min-[1121px]:[&>[role=region]>div:first-child]:w-full web:min-[1121px]:[&>[role=region]]:flex-col"
+      className="min-w-0"
     >
       <HomeSection
         title={FAILED_LINKS_TITLE}

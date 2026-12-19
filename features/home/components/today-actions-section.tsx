@@ -225,10 +225,8 @@ function TodayActionsSection({
   if (!paired) return actions;
   if (!actions) return aiReview;
   return (
-    <View className="gap-6 border-t border-border-soft pt-6 web:min-[1121px]:flex-row">
-      <View className="min-w-0 flex-[3] web:min-[1121px]:[&>[role=region]>div:first-child]:w-full web:min-[1121px]:[&>[role=region]]:flex-col">
-        {actions}
-      </View>
+    <View className="gap-6 border-t border-border-soft pt-6 web:min-[1121px]:flex-row web:min-[1121px]:[&_[role=region]>div:first-child]:w-full web:min-[1121px]:[&_[role=region]]:flex-col">
+      <View className="min-w-0 flex-[3]">{actions}</View>
       <View className="min-w-0 flex-[2]">{aiReview}</View>
     </View>
   );
