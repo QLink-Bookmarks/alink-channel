@@ -146,7 +146,7 @@ function CardPager({
           ))}
         </View>
       ) : pages.length === 1 ? (
-        shown[0]?.render(true)
+        <View className="native:flex-row">{shown[0]?.render(true)}</View>
       ) : (
         <ScrollView
           ref={viewport}

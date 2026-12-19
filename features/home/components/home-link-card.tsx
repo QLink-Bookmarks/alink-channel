@@ -19,7 +19,7 @@ type HomeLinkCardProps = {
   summary?: string | null;
   href: Href;
   isActive: boolean;
-  actions?: React.ReactNode;
+  previewActions?: React.ReactNode;
   onFocusTarget?: (focus: (() => void) | null) => void;
 };
 
@@ -29,7 +29,7 @@ function HomeLinkCard({
   summary,
   href,
   isActive,
-  actions,
+  previewActions,
   onFocusTarget,
 }: HomeLinkCardProps) {
   const router = useRouter();
@@ -144,7 +144,7 @@ function HomeLinkCard({
 
   return (
     <View
-      className="min-w-0 flex-1 rounded-xl border border-border bg-card"
+      className="relative min-w-0 flex-1 rounded-xl border border-border bg-card"
       testID="home-link-card"
     >
       {isWeb ? (
@@ -157,7 +157,7 @@ function HomeLinkCard({
       ) : (
         card
       )}
-      {actions}
+      {previewActions}
     </View>
   );
 }
