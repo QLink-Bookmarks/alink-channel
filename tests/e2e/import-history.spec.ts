@@ -575,16 +575,19 @@ test.describe("the import that just finished", () => {
     await expect(page).toHaveURL(/\/settings\/imports$/);
   });
 
-  test("a new folder deleted in the meantime shows the folder's not-found state", async ({
-    page,
-  }) => {
-    await setupWithFolders(page, [freshImport({ id: 12 })], FOLDERS);
+  test("a deleted import folder returns to home with one not-found toast", async ({ page }) => {
+    const { api } = await setupWithFolders(page, [freshImport({ id: 12 })], FOLDERS);
     await page.goto("/settings/imports");
     await resultCard(page, 12).getByRole("button", { name: "가져온 링크 보기" }).click();
-    await expect(page).toHaveURL(/\/folders\/7012$/);
-    await expect(
-      page.getByTestId("toast-card").getByText("폴더를 찾을 수 없어요", { exact: true }),
-    ).toBeVisible();
+    await expect(page).toHaveURL("/home");
+    const title = page.getByText("폴더를 찾을 수 없어요", { exact: true });
+    const toast = page.getByTestId("toast-card").filter({ has: title });
+    await expect(toast).toHaveCount(1);
+    await expect(toast.getByText("폴더를 찾을 수 없어요", { exact: true })).toBeVisible();
+    expect(api.requests.some(({ path }) => path === "/api/folders/7012")).toBe(true);
+
+    await page.goBack();
+    await expect(page).toHaveURL("/settings/imports");
   });
 });
 
