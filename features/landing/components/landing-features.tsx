@@ -84,7 +84,7 @@ function LandingFeatures() {
             href ? (
               <Link
                 key={name}
-                href={href as `/${string}` | `https://${string}`}
+                href={href as "/home" | `https://${string}`}
                 asChild
                 onPress={external ? undefined : saveLandingPosition}
               >

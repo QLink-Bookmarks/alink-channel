@@ -5,6 +5,7 @@ import {
   BROKEN_IMAGE,
   GOOD_IMAGE,
   HOUR_MS,
+  ME_ID,
   type MockDetail,
   type MockLink,
   TALL_IMAGE,
@@ -60,6 +61,7 @@ function buildFixtures() {
   });
   const shared = makeLink({
     id: 5,
+    ownerId: 2,
     url: "https://ohou.se/projects/camping",
     title: "주말 캠핑 준비물",
     folderId: 9,
@@ -117,7 +119,7 @@ async function settledSheetBox(page: Page) {
 async function dragSheetDown(page: Page) {
   const box = await settledSheetBox(page);
   const x = box.x + box.width / 2;
-  const y = box.y - 14;
+  const y = (await boxOf(page.getByText("링크 수정", { exact: true }))).y + 5;
   await page.mouse.move(x, y);
   await page.mouse.down();
   for (let step = 1; step <= 12; step += 1) {
@@ -128,9 +130,7 @@ async function dragSheetDown(page: Page) {
 
 async function tapAboveSheet(page: Page) {
   await settledSheetBox(page);
-  await page
-    .getByRole("button", { name: "Bottom sheet backdrop" })
-    .click({ position: { x: 195, y: 40 } });
+  await page.getByTestId("sheet-backdrop-press").click({ position: { x: 195, y: 4 } });
 }
 
 test.describe("layout", () => {
@@ -377,6 +377,38 @@ test.describe("actions", () => {
     expect(name.x + name.width).toBeLessThanOrEqual(rowBox.x + rowBox.width);
     const pencil = await boxOf(row.getByRole("button", { name: "폴더 이동" }));
     expect(pencil.x).toBeGreaterThanOrEqual(name.x + name.width - 1);
+  });
+
+  test("only the link owner can edit a link in a folder they own", async ({ page }) => {
+    const folder = {
+      id: 9,
+      ownerId: ME_ID,
+      name: "공유 폴더",
+      emoji: null,
+      isShared: true,
+      shareCounts: 2,
+      linkCounts: 2,
+    };
+    const own = makeLink({ id: 1, folderId: folder.id, folderName: folder.name });
+    const member = makeLink({ ...own, id: 2, ownerId: 2 });
+    await mockApi(page, {
+      folders: [folder],
+      links: [own, member],
+      details: { 1: makeDetail(own), 2: makeDetail(member) },
+    });
+
+    const edit = page.getByRole("button", { name: "수정", exact: true });
+    await openDetail(page, member.id);
+    await expect(edit).toHaveCount(0);
+    const memo = page.getByTestId("link-detail-memo");
+    await memo.getByRole("button", { name: "메모 추가" }).click();
+    await expect(memo.getByPlaceholder("메모를 입력해주세요")).toBeVisible();
+    const addAction = page.getByRole("button", { name: "액션 추가" });
+    await addAction.click();
+    await expect(page.getByTestId("link-detail-todos-editor")).toBeVisible();
+
+    await openDetail(page, own.id);
+    await expect(edit).toBeVisible();
   });
 
   test("hovering the star shows 바로가기; the other commands carry their names", async ({
@@ -763,10 +795,7 @@ test.describe("todo cards and saving edits (#27)", () => {
 
     await page.getByTestId("link-detail-edit").click();
     await title.fill("고친 제목");
-    await settledSheetBox(page);
-    await page
-      .getByRole("button", { name: "Bottom sheet backdrop" })
-      .click({ position: { x: 195, y: 40 } });
+    await tapAboveSheet(page);
     await expect(prompt).toBeVisible();
     await page.getByRole("button", { name: "저장 안 함" }).click();
     await expect(title).toHaveCount(0);
@@ -844,7 +873,7 @@ test.describe("todo cards and saving edits (#27)", () => {
     const { links, details } = buildFixtures();
     const state = await mockApi(page, { links, details });
     await page.route("**/api/links/1", async (route) => {
-      if (route.request().method() === "PATCH") {
+      if (route.request().method() === "PUT") {
         await new Promise((resolve) => setTimeout(resolve, 400));
       }
       await route.fallback();
@@ -858,7 +887,7 @@ test.describe("todo cards and saving edits (#27)", () => {
     await expect(savedToast).toBeVisible();
     await page.waitForTimeout(800);
     expect(
-      state.requests.filter((r) => r.method === "PATCH" && r.path === "/api/links/1"),
+      state.requests.filter((r) => r.method === "PUT" && r.path === "/api/links/1"),
     ).toHaveLength(1);
     await expect(savedToast).toHaveCount(1);
   });
