@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { homeQueryKeys } from "@/features/home/queries";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 
@@ -155,12 +156,15 @@ describe("useLinkPreviewQuery", () => {
 describe("useLinksQuery", () => {
   const emptyPage = { isEmpty: true, contents: [], nextCursor: null, hasNext: false };
 
-  function renderLinksHook(params?: GetLinksParams) {
+  function renderLinksHook(params?: GetLinksParams, enabled = true) {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const wrapper = ({ children }: { children: React.ReactNode }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     );
-    return renderHook(() => useLinksQuery(params), { wrapper });
+    return renderHook((isEnabled: boolean) => useLinksQuery(params, isEnabled), {
+      wrapper,
+      initialProps: enabled,
+    });
   }
 
   beforeEach(() => {
@@ -195,16 +199,44 @@ describe("useLinksQuery", () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(fetchLinks).toHaveBeenCalledWith({ orderKey: "title", size: 50 });
   });
+
+  it("passes the recent filter through to the link list API", async () => {
+    const { result } = renderLinksHook({ isRecent: true, size: 3 });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(fetchLinks).toHaveBeenCalledWith({
+      orderKey: "created_at",
+      order: "desc",
+      isRecent: true,
+      size: 3,
+    });
+  });
+
+  it("waits until enabled to fetch the first three failed links owned by the user", async () => {
+    const { result, rerender } = renderLinksHook({ status: "F", isOwner: true, size: 3 }, false);
+    expect(result.current.fetchStatus).toBe("idle");
+    expect(fetchLinks).not.toHaveBeenCalled();
+
+    rerender(true);
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(fetchLinks).toHaveBeenCalledWith({
+      orderKey: "created_at",
+      order: "desc",
+      size: 3,
+      status: "F",
+      isOwner: true,
+    });
+  });
 });
 
 describe("invalidateLinkListAndSearchQueries", () => {
-  it("invalidates the link lists and the search results only", async () => {
+  it("invalidates the link lists, search results and home summary", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
     const listKey = getLinksQueryKey({ orderKey: "created_at", order: "desc", size: 30 });
     const searchKey = ["search", "links", "제주"] as const;
     const previewKey = getLinkPreviewQueryKey("https://example.com/a");
     const detailKey = getLinkDetailQueryKey(7);
-    for (const key of [listKey, searchKey, previewKey, detailKey]) {
+    const homeSummaryKey = homeQueryKeys.summary();
+    for (const key of [listKey, searchKey, previewKey, detailKey, homeSummaryKey]) {
       client.setQueryData(key, {});
     }
 
@@ -214,6 +246,7 @@ describe("invalidateLinkListAndSearchQueries", () => {
       client.getQueryState(key)?.isInvalidated ?? false;
     expect(isInvalidated(listKey)).toBe(true);
     expect(isInvalidated(searchKey)).toBe(true);
+    expect(isInvalidated(homeSummaryKey)).toBe(true);
     expect(isInvalidated(previewKey)).toBe(false);
     expect(isInvalidated(detailKey)).toBe(false);
   });

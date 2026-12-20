@@ -15,13 +15,15 @@ function LinkDetailContent({
   notes,
   footer,
   onBack,
+  onOpenOriginal,
 }: {
-  head: React.ComponentProps<typeof LinkDetailHead>;
+  head: Omit<React.ComponentProps<typeof LinkDetailHead>, "onOpenOriginal">;
   toolbar?: React.ReactNode;
-  ai?: Omit<React.ComponentProps<typeof LinkDetailAiSurface>, "url">;
+  ai?: Omit<React.ComponentProps<typeof LinkDetailAiSurface>, "url" | "onOpenOriginal">;
   notes: React.ReactNode;
   footer?: React.ReactNode;
   onBack?: () => void;
+  onOpenOriginal?: () => void;
 }) {
   const isPanel = head.mode === "panel";
   return (
@@ -35,11 +37,15 @@ function LinkDetailContent({
       )}
       <LinkDetailBody mode={head.mode}>
         {isPanel ? toolbar : null}
-        <LinkDetailHead {...head} />
+        <LinkDetailHead
+          {...head}
+          onOpenOriginal={onOpenOriginal}
+        />
         <LinkDetailAiSurface
           {...ai}
           url={head.url}
           canOpenOriginal={!head.readOnly || isPreviewableUrl(head.url)}
+          onOpenOriginal={onOpenOriginal}
         />
         {head.readOnly ? notes : <LinkDetailNotesLayout>{notes}</LinkDetailNotesLayout>}
         {footer}

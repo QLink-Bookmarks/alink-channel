@@ -198,10 +198,14 @@ test.describe("내 정리 rows", () => {
     await page.getByTestId("link-detail-edit").click();
     await title.fill(" ");
     await save.click();
-    await expect(toast.getByText("제목을 입력해주세요.", { exact: true })).toBeVisible();
-    expect(state.requests.some(({ method }) => method === "PATCH")).toBe(false);
+    const validation = toast.filter({ hasText: "제목을 입력해주세요." });
+    await expect(validation).toBeVisible();
+    expect(
+      state.requests.some(({ method, path }) => method !== "GET" && path === "/api/links/2"),
+    ).toBe(false);
+    await validation.getByRole("button", { name: "닫기" }).click();
     await page.route("**/api/links/2", (route) =>
-      route.request().method() === "PATCH"
+      route.request().method() === "PUT"
         ? route.fulfill({ status: 500, json: { success: false, data: null } })
         : route.fallback(),
     );

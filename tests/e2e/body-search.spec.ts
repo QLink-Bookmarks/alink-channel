@@ -150,7 +150,7 @@ async function setup(page: Page, options: ContentSearchOptions = {}) {
   let state: MockState | null = null;
   state = await mockApi(page, buildFixtures());
   const search = await mockContentSearch(page, () => state!, { bodies: BODIES, ...options });
-  await page.goto(isWideProject() ? "/links" : "/home");
+  await page.goto("/links");
   await expect(page.getByTestId("link-card").first()).toBeVisible();
   return { state: state!, search };
 }
@@ -166,7 +166,7 @@ async function openSearchDialog(page: Page) {
   return input;
 }
 
-/** The searched link titles in the order shown: dialog rows (wide) or home cards (mobile). */
+/** The searched link titles in the order shown: dialog rows (wide) or links tab cards (mobile). */
 async function resultTitles(page: Page): Promise<string[]> {
   if (isWideProject()) {
     // A row's first line reads "domain — title".

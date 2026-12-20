@@ -12,14 +12,15 @@ import {
 import { RouteErrorBoundary } from "@/components/error/route-error-boundary";
 import { AppHeader } from "@/components/layout/app-header";
 import { BrandHeader } from "@/components/layout/brand-header";
-import { Fab } from "@/components/layout/fab";
 import { ListSearchField } from "@/components/layout/list-search-field";
 import { Sheet } from "@/components/layout/sheet";
 import { Topbar } from "@/components/layout/topbar";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Icon } from "@/components/ui/icon";
-import { IconButton } from "@/components/ui/icon-button";
+import { IconButton, PressableHitSlopArea } from "@/components/ui/icon-button";
 import { Kbd } from "@/components/ui/kbd";
+import { LinearGradient } from "@/components/ui/linear-gradient";
 import { Text } from "@/components/ui/text";
 import { AnnouncementsHeaderAction } from "@/features/announcements/components/announcements-header-action";
 import {
@@ -27,6 +28,7 @@ import {
   type CreatedFolder,
 } from "@/features/folders/components/create-folder-dialog";
 import { FOLDER_SECTIONS_SHEET_TIMING } from "@/features/folders/hooks/use-section-accordion";
+import { isHomeQuery } from "@/features/home/queries";
 import { DetailPanel } from "@/features/links/components/detail-panel/detail-panel";
 import {
   LinkCreateForm,
@@ -35,17 +37,16 @@ import {
 import { NotificationBellButton } from "@/features/notifications/components/notification-bell-button";
 import { SearchDialog } from "@/features/search/components/search-dialog";
 import { cn } from "@/lib/utils";
-import { useCreateFolderSheet } from "@/stores/create-folder-sheet";
 import {
   type FolderSection,
   setFolderScrollOffset,
   useFolderNavigation,
 } from "@/stores/folder-navigation";
-import { useHomeSearchFocus } from "@/stores/home-search-focus";
+import { useLinksSearchFocus } from "@/stores/home-search-focus";
 import { requestLeave } from "@/stores/leave-guard";
 import { useListSearch } from "@/stores/list-search";
 import { useSearchDialog } from "@/stores/search-dialog";
-import { useAnySheetOpen } from "@/stores/sheet-tracker";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { useAddLinkSheet } from "../hooks/use-add-link-sheet";
 import { useDocumentTitle } from "../hooks/use-document-title";
@@ -62,8 +63,38 @@ import { WideSidebarColumn } from "./wide-sidebar-column";
 import { type Href, Redirect, useGlobalSearchParams, useRouter } from "expo-router";
 import { Plus, Search, Settings } from "lucide-react-native";
 
+function AddLinkHeaderButton({ onPress }: { onPress: () => void }) {
+  return (
+    <Button
+      accessibilityLabel="새 링크"
+      className="size-9 self-center rounded-xl p-0 active:opacity-90 web:hover:opacity-90"
+      hitSlop={4}
+      size="icon"
+      variant="ghost"
+      onPress={onPress}
+    >
+      <PressableHitSlopArea hitSlop={4} />
+      <LinearGradient
+        style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, borderRadius: 12 }}
+        pointerEvents="none"
+      />
+      <View
+        className="relative"
+        pointerEvents="none"
+      >
+        <Icon
+          as={Plus}
+          size={16}
+          className="text-primary-foreground"
+        />
+      </View>
+    </Button>
+  );
+}
+
 function ResponsiveShell({ children }: { children: React.ReactNode }) {
   const routeState = useShellRouteState();
+  const queryClient = useQueryClient();
   const {
     folderQuery,
     setFolderQuery,
@@ -210,8 +241,6 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
     isOpen: isAddLinkSheetOpen,
     open: openAddLinkSheet,
   } = useAddLinkSheet();
-  const isCreateFolderSheetOpen = useCreateFolderSheet((state) => state.isOpen);
-  const isAnySheetOpen = useAnySheetOpen();
   const isSearchDialogOpen = useSearchDialog((state) => state.isOpen);
   const searchDialogMode = useSearchDialog((state) => state.mode);
   const searchDialogInitialQuery = useSearchDialog((state) => state.initialQuery);
@@ -338,14 +367,13 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
     [],
   );
 
-  const requestHomeSearchFocus = useHomeSearchFocus((state) => state.requestFocus);
+  const requestLinksSearchFocus = useLinksSearchFocus((state) => state.requestFocus);
   const handleMobileSearchPress = React.useCallback(() => {
-    // Make sure we're on /home before asking MobileHomeScreen to grab focus.
-    if (routeState.pathname !== "/home") {
-      router.replace("/home" as Href);
+    if (routeState.pathname !== "/links") {
+      router.replace("/links" as Href);
     }
-    requestHomeSearchFocus();
-  }, [requestHomeSearchFocus, routeState.pathname, router]);
+    requestLinksSearchFocus();
+  }, [requestLinksSearchFocus, routeState.pathname, router]);
 
   const handleNotificationsPress = React.useCallback(() => {
     router.push("/notifications" as Href);
@@ -353,9 +381,12 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
 
   const handleWideNavigate = React.useCallback(
     (href: string) => {
+      if (process.env.EXPO_OS === "web" && href === "/home") {
+        void queryClient.invalidateQueries({ predicate: isHomeQuery }, { cancelRefetch: false });
+      }
       router.replace(href as Href);
     },
-    [router],
+    [queryClient, router],
   );
 
   const handleWideAddFolderPress = React.useCallback((section: FolderSection) => {
@@ -377,14 +408,14 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
     router.push("/settings" as Href);
   }, [router]);
 
-  const handleFabPress = React.useCallback(() => {
+  const handleMobileAddLinkPress = React.useCallback(() => {
     setHasOpenedAddLinkSheet(true);
     openAddLinkSheet();
   }, [openAddLinkSheet]);
 
   const shellActions = React.useMemo<ShellActions>(
-    () => ({ openNewLink: handleFabPress }),
-    [handleFabPress],
+    () => ({ openNewLink: handleMobileAddLinkPress }),
+    [handleMobileAddLinkPress],
   );
 
   const handleWideLinkSaved = React.useCallback(
@@ -450,6 +481,7 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
 
     const canKeepSheetOpen =
       routeState.pathname === "/home" ||
+      routeState.pathname === "/links" ||
       routeState.pathname === "/folders" ||
       routeState.pathname === "/todos" ||
       routeState.pathname === "/qr-scan" ||
@@ -465,9 +497,14 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    router.replace(`/links/${pendingMobileLinkId}` as Href);
+    const href = `/links/${pendingMobileLinkId}` as Href;
+    if (routeState.pathname === "/links") {
+      router.push(href);
+    } else {
+      router.replace(href);
+    }
     setPendingMobileLinkId(null);
-  }, [isAddLinkSheetOpen, pendingMobileLinkId, routeState.isWideView, router]);
+  }, [isAddLinkSheetOpen, pendingMobileLinkId, routeState.isWideView, routeState.pathname, router]);
 
   // While redirecting, the shell root stays in the same fragment slot (hidden, not unmounted) so the
   // route Slot is never remounted and keeps its navigation state. {redirect} renders last so its
@@ -481,6 +518,9 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
       href={redirectHref as Href}
     />
   ) : null;
+  const isHome = routeState.pathname === "/home";
+  const isLinks = routeState.pathname === "/links";
+  const showAddLinkHeaderButton = isHome || isLinks;
 
   if (routeState.isWideView) {
     return (
@@ -504,6 +544,7 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
             style={{ paddingTop: wideInsets.top, paddingBottom: wideInsets.bottom }}
           >
             <Topbar
+              testID="wide-app-header"
               className="flex"
               placeholder="링크 · 요약 · 태그 검색…"
               variant="default"
@@ -616,12 +657,7 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const isMobileHome = routeState.pathname === "/home";
   const isMobileListSearch = routeState.pathname === "/folders" || routeState.pathname === "/todos";
-  const showMobileFab =
-    routeState.pathname === "/home" ||
-    routeState.pathname === "/todos" ||
-    routeState.pathname.startsWith("/folders/");
 
   return (
     <>
@@ -629,11 +665,16 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
       <View className={cn("flex-1 bg-background", redirectHref && "hidden")}>
         {isResourceDetailRoute ? null : (
           <AppHeader
-            back={!isMobileHome && routeState.showBackButton}
+            back={!isHome && routeState.showBackButton}
             onBack={handleBack}
-            leftSlot={isMobileHome ? <BrandHeader className="px-0 pt-0" /> : undefined}
+            className={isHome ? "web:max-[260px]:gap-0 web:max-[260px]:px-2" : undefined}
+            leftSlot={
+              isHome ? (
+                <BrandHeader className="px-0 pt-0 web:max-[260px]:[&>*]:text-xl" />
+              ) : undefined
+            }
             rightSlot={
-              isMobileHome ? (
+              showAddLinkHeaderButton ? (
                 <View className="flex-row items-center gap-2">
                   <IconButton
                     accessibilityLabel="검색"
@@ -643,10 +684,13 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
                     variant="ghost"
                     onPress={handleMobileSearchPress}
                   />
-                  <NotificationBellButton
-                    size="sm"
-                    onPress={handleNotificationsPress}
-                  />
+                  {isHome ? (
+                    <NotificationBellButton
+                      size="sm"
+                      onPress={handleNotificationsPress}
+                    />
+                  ) : null}
+                  <AddLinkHeaderButton onPress={handleMobileAddLinkPress} />
                 </View>
               ) : isMobileListSearch ? (
                 <Animated.View
@@ -685,7 +729,7 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
                 <AnnouncementsHeaderAction mode="mobile" />
               ) : undefined
             }
-            title={isMobileHome ? undefined : routeState.routeTitle}
+            title={isHome ? undefined : routeState.routeTitle}
           />
         )}
         {isMobileListSearch && searchOpen ? (
@@ -747,14 +791,6 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
           <ShellActionsContext value={shellActions}>
             <RouteErrorBoundary resetKeys={[routeState.pathname]}>{children}</RouteErrorBoundary>
           </ShellActionsContext>
-          {showMobileFab && !isAnySheetOpen && !isAddLinkSheetOpen && !isCreateFolderSheetOpen ? (
-            <Fab
-              className="absolute bottom-2 right-6 z-fixed"
-              icon={Plus}
-              label="새 링크"
-              onPress={handleFabPress}
-            />
-          ) : null}
         </View>
         <MobileBottomTabs
           activeTab={routeState.mobileTabKey}

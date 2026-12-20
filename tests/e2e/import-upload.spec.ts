@@ -80,7 +80,7 @@ test.describe("home entry", () => {
   test("an account with links does not show the import button on home", async ({ page }) => {
     await setupImportFlow(page, { links: [makeLink({ id: 1 })] });
     await page.goto("/home");
-    await expect(page.getByText("링크 1").first()).toBeVisible();
+    await expect(page.getByTestId("home-content")).toBeVisible();
     await expect(page.getByRole("button", { name: "브라우저 북마크 가져오기" })).toHaveCount(0);
   });
 });

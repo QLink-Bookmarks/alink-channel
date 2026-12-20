@@ -93,6 +93,7 @@ function HoverLabel({
  * star, which shows only its icon and is named by `accessibilityLabel`.
  */
 function DetailToolbarButton({
+  ref,
   label,
   accessibilityLabel,
   icon,
@@ -106,6 +107,7 @@ function DetailToolbarButton({
   testID,
   onPress,
 }: {
+  ref?: React.Ref<View>;
   label?: string;
   accessibilityLabel?: string;
   /** Hover name on web, for a command that shows no name of its own. */
@@ -124,6 +126,7 @@ function DetailToolbarButton({
 }) {
   const button = (
     <Pressable
+      ref={ref}
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityRole="button"
       accessibilityState={{ busy, disabled }}

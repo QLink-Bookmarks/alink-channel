@@ -47,11 +47,6 @@ async function mockLinks(page: Page) {
   });
 }
 
-/** The mobile home on web mobile, the wide 전체 보기 on web wide. */
-function listPath() {
-  return isWideProject() ? "/links" : "/home";
-}
-
 function row(page: Page) {
   return page.getByTestId("link-filter-row");
 }
@@ -83,7 +78,7 @@ async function expectClosed(page: Page) {
 
 async function openList(page: Page) {
   await mockLinks(page);
-  await page.goto(listPath());
+  await page.goto("/links");
   await expect(linkTitles(page).first()).toBeVisible();
   await expect(coverButton(page)).toBeVisible();
 }
@@ -173,7 +168,7 @@ test.describe("opening and closing", () => {
   });
 
   test("a press on the search field closes the cover and focuses the field", async ({ page }) => {
-    test.skip(isWideProject(), "the search field sits on the mobile home");
+    test.skip(isWideProject(), "the search field sits on the mobile links tab");
     await openList(page);
     await coverButton(page).click();
     await expectOpen(page);
@@ -548,7 +543,7 @@ test.describe("#96 filter row regressions", () => {
       page,
     }) => {
       await mockLinks(page);
-      await page.goto(folderDetail ? "/folders/1" : listPath());
+      await page.goto(folderDetail ? "/folders/1" : "/links");
       const titles = linkTitles(page);
       await expect(titles).toHaveCount(3);
       await coverButton(page).focus();
@@ -614,7 +609,7 @@ test.describe("#96 filter row regressions", () => {
   }) => {
     test.skip(isWideProject(), "web mobile folder scroll");
     await mockApi(page, { folders: makeFolders(10), links: buildLinks() });
-    await page.goto("/home");
+    await page.goto("/links");
     const folders = page.getByRole("radiogroup", { name: "폴더" });
     const scroll = page.getByTestId("link-filter-row-primary-scroll");
     const left = page.getByTestId("link-filter-row-primary-fade-left");
@@ -684,7 +679,7 @@ test.describe("#96 filter row regressions", () => {
   test("fitting folder chips have no fade on either side", async ({ page }) => {
     test.skip(isWideProject(), "web mobile folder scroll");
     await mockApi(page, { folders: [], links: buildLinks() });
-    await page.goto("/home");
+    await page.goto("/links");
     const scroll = page.getByTestId("link-filter-row-primary-scroll");
     await expect(scroll.getByRole("radio", { name: "전체", exact: true })).toBeChecked();
     await expect.poll(() => scroll.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
@@ -746,8 +741,11 @@ test.describe("#96 filter row regressions", () => {
     await expect(all).toBeChecked();
     await button.click();
     await sortChip(page, "만든 날").click();
-    await expect(sortChip(page, "만든 날, 내림차순")).toBeChecked();
-    await button.click();
+    if (isWideProject()) {
+      await expect(sortChip(page, "만든 날, 내림차순")).toBeChecked();
+      await button.click();
+    }
+    await expect(button).toHaveAttribute("aria-expanded", "false");
     await expect(button).toHaveAccessibleName("정렬·필터 열기, 적용 중: 만든 날 내림차순");
     await expect(statuses).toHaveCount(4);
     for (const name of ["전체 3", "진행 중 1", "기간지남 1", "완료 1"]) {
