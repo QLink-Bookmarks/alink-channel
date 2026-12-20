@@ -215,9 +215,7 @@ async function waitForLinkPut(page: Page, linkId: number) {
 }
 
 async function pressOutsideSheet(page: Page) {
-  await page
-    .getByRole("button", { name: "Bottom sheet backdrop" })
-    .click({ position: { x: 20, y: 20 } });
+  await page.getByTestId("sheet-backdrop-press").click({ position: { x: 20, y: 4 } });
 }
 
 async function pressSheetClose(page: Page) {
@@ -249,7 +247,8 @@ async function settledSheetBox(page: Page) {
 async function dragSheetDown(page: Page) {
   const box = await settledSheetBox(page);
   const x = box.x + box.width / 2;
-  const y = box.y - 14;
+  const title = await page.getByText("링크 수정", { exact: true }).boundingBox();
+  const y = title ? title.y + 5 : box.y - 14;
   await page.mouse.move(x, y);
   await page.mouse.down();
   for (let step = 1; step <= 12; step += 1) {
@@ -396,7 +395,9 @@ test.describe("mobile", () => {
     await openMobileDetail(page, "공부 링크 1", 1);
 
     await openEditSheet(page);
-    await editSheet(page).getByPlaceholder("한 줄 요약을 입력해주세요").fill("새 한 줄 요약");
+    await editSheet(page)
+      .getByPlaceholder("AI 정리하면 AI가 정리해준 요약이 들어가요")
+      .fill("새 한 줄 요약");
     const saved = waitForLinkPut(page, 1);
     await editSheet(page).getByRole("button", { name: "저장", exact: true }).click();
     await saved;

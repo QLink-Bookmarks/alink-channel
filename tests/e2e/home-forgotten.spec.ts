@@ -1,7 +1,7 @@
 import { type Page, expect, test } from "@playwright/test";
 
 import { textContrast } from "./support/color";
-import { firstRowCount, isWideProject } from "./support/helpers";
+import { boxOf, firstRowCount, isWideProject } from "./support/helpers";
 import { envelope, makeDetail, makeLink, mockApi, settingsHandler } from "./support/mock-api";
 
 const title = "잊고 있던 링크";
@@ -408,15 +408,39 @@ for (const accent of ["gray", "pink", "blue"] as const) {
     await expect(card).toHaveCSS("box-shadow", "none");
     const background = await card.evaluate((node) => getComputedStyle(node).backgroundColor);
     await expect(card).not.toHaveCSS("border-top-color", background);
+    const frequentCard = page
+      .getByRole("region", { name: "자주 찾는 링크" })
+      .getByTestId("home-link-card");
+    expect((await boxOf(card)).height).toBeCloseTo((await boxOf(frequentCard)).height, 0);
+    const image = await boxOf(card.getByTestId("home-link-preview"));
+    const excludeBox = await boxOf(exclude(page, 1));
+    const removeBox = await boxOf(remove(page, 1));
+    expect(excludeBox.x + excludeBox.width).toBeLessThanOrEqual(removeBox.x);
+    expect(removeBox.x + removeBox.width).toBeLessThanOrEqual(image.x + image.width);
+    expect(removeBox.x).toBeGreaterThan(image.x + image.width / 2);
     for (const button of [exclude(page, 1), remove(page, 1)]) {
-      await expect(button).not.toHaveCSS("background-color", background);
-      await expect(button).toHaveCSS(
+      const box = await boxOf(button);
+      expect(Math.min(box.height, box.width)).toBeGreaterThanOrEqual(44);
+      expect(box.y).toBeGreaterThanOrEqual(image.y);
+      expect(box.y + box.height).toBeLessThan(image.y + image.height);
+      await expect(button).toHaveText("");
+      const surface = button.locator('[aria-hidden="true"]');
+      const icon = surface.locator("svg");
+      await expect(icon).toBeVisible();
+      await expect(surface).toHaveCSS("background-color", background);
+      await expect(surface).toHaveCSS(
         "box-shadow",
         /^(none|rgba\(0, 0, 0, 0\) 0px 0px 0px 0px(, rgba\(0, 0, 0, 0\) 0px 0px 0px 0px)*)$/,
       );
-      expect(await textContrast(button.getByText(/제외|삭제/))).toBeGreaterThanOrEqual(4.5);
+      expect(await textContrast(icon)).toBeGreaterThanOrEqual(3);
     }
+    await exclude(page, 1).click();
+    await expect(dialog(page)).toHaveAccessibleName("잊고 있던 링크에서 제외할까요?");
+    await expect(page).toHaveURL(/\/home$/);
+    await dialog(page).getByRole("button", { name: "취소" }).click();
     await remove(page, 1).click();
+    await expect(dialog(page)).toHaveAccessibleName("링크를 삭제할까요?");
+    await expect(page).toHaveURL(/\/home$/);
     await expect(dialog(page)).toHaveCSS("box-shadow", "none");
   });
 }

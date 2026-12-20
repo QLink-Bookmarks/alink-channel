@@ -271,6 +271,7 @@ type GetLinksParams = {
   isForgotten?: boolean;
   status?: LinkStatus;
   isOwner?: boolean;
+  includeTodos?: boolean;
 };
 
 // A link preview holds at most one image: the stored main image (`thumbnailUrl`),

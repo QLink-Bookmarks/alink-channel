@@ -40,13 +40,24 @@ type LinkCreateProviderState =
   | { status: "ready"; selection: AiProviderSelection; isDefault: boolean };
 
 type LinkCreateBottomBarProps = {
+  todoErrorCount: number;
+  hasSaveError: boolean;
+} & Omit<
+  LinkFormBottomBarProps,
+  "form" | "afterButtons" | "beforeOptions" | "caption" | "aiDisabled"
+>;
+
+type LinkFormBottomBarProps = {
+  form: "create" | "edit";
   mode: "wide" | "mobile";
   provider: LinkCreateProviderState;
   /** Highlights the default provider's row in the wide provider list. */
   defaultProviderId: number | null;
   generateTodo: boolean;
-  todoErrorCount: number;
-  hasSaveError: boolean;
+  aiDisabled?: boolean;
+  beforeOptions?: React.ReactNode;
+  afterButtons?: React.ReactNode;
+  caption?: React.ReactNode;
   /** The request in flight, if any: its button spins and every control waits. */
   pendingRequest: "save" | "ai" | null;
   onGenerateTodoChange: (next: boolean) => void;
@@ -67,41 +78,57 @@ function getProviderName(provider: LinkCreateProviderState): string {
 // The bottom of the new link form: the AI 정리 options, the caption (or the action
 // error count), the save failure notice and the two buttons. Wide pins it under the
 // dialog body; mobile renders it inside the sheet's fixed footer.
-function LinkCreateBottomBar({
+function LinkCreateBottomBar({ todoErrorCount, hasSaveError, ...props }: LinkCreateBottomBarProps) {
+  return (
+    <LinkFormBottomBar
+      {...props}
+      beforeOptions={hasSaveError ? <SaveFailedNotice /> : null}
+      caption={
+        todoErrorCount > 0 ? (
+          <TodoErrorSummary
+            className={cn(props.mode === "mobile" ? "justify-center" : "min-w-0 flex-1")}
+            count={todoErrorCount}
+          />
+        ) : undefined
+      }
+      form="create"
+    />
+  );
+}
+
+function LinkFormBottomBar({
+  form,
   mode,
   provider,
   defaultProviderId,
   generateTodo,
-  todoErrorCount,
-  hasSaveError,
+  aiDisabled,
+  beforeOptions,
+  afterButtons,
+  caption,
   pendingRequest,
   onGenerateTodoChange,
   onProviderSelect,
   onOpenProviderStep,
   onSave,
   onAiOrganize,
-}: LinkCreateBottomBarProps) {
+}: LinkFormBottomBarProps) {
   const isSheet = mode === "mobile";
-  const isBusy = pendingRequest != null;
-  const caption =
-    todoErrorCount > 0 ? (
-      <TodoErrorSummary
-        className={cn(isSheet ? "justify-center" : "min-w-0 flex-1")}
-        count={todoErrorCount}
-      />
-    ) : (
-      <Text
-        className={cn(
-          "text-xs leading-[17px] text-muted-foreground",
-          isSheet ? "text-center" : "min-w-0 flex-1",
-        )}
-        testID="link-create-caption"
-      >
-        {AI_ORGANIZE_CAPTION}
-      </Text>
-    );
+  const captionNode = caption ?? (
+    <Text
+      className={cn(
+        "text-xs leading-[17px] text-muted-foreground",
+        isSheet ? "text-center" : "min-w-0 flex-1",
+      )}
+      testID={`link-${form}-caption`}
+    >
+      {AI_ORGANIZE_CAPTION}
+    </Text>
+  );
   const buttons = (
-    <LinkCreateButtons
+    <LinkFormButtons
+      aiDisabled={aiDisabled}
+      form={form}
       isSheet={isSheet}
       pendingRequest={pendingRequest}
       onAiOrganize={onAiOrganize}
@@ -112,12 +139,13 @@ function LinkCreateBottomBar({
   return (
     <View
       className={cn(isSheet ? "gap-2" : "gap-2.5")}
-      testID="link-create-bottom-bar"
+      testID={`link-${form}-bottom-bar`}
     >
-      {hasSaveError ? <SaveFailedNotice /> : null}
+      {beforeOptions}
       <AiOptionsSurface
         defaultProviderId={defaultProviderId}
-        disabled={isBusy}
+        disabled={pendingRequest != null}
+        form={form}
         generateTodo={generateTodo}
         isSheet={isSheet}
         provider={provider}
@@ -127,15 +155,16 @@ function LinkCreateBottomBar({
       />
       {isSheet ? (
         <>
-          {caption}
+          {captionNode}
           {buttons}
         </>
       ) : (
         <View className="flex-row items-center gap-2">
-          {caption}
+          {captionNode}
           {buttons}
         </View>
       )}
+      {afterButtons}
     </View>
   );
 }
@@ -161,6 +190,7 @@ function SaveFailedNotice() {
 function AiOptionsSurface({
   defaultProviderId,
   disabled,
+  form,
   generateTodo,
   isSheet,
   provider,
@@ -170,6 +200,7 @@ function AiOptionsSurface({
 }: {
   defaultProviderId: number | null;
   disabled: boolean;
+  form: LinkFormBottomBarProps["form"];
   generateTodo: boolean;
   isSheet: boolean;
   provider: LinkCreateProviderState;
@@ -186,7 +217,7 @@ function AiOptionsSurface({
       aria-label={AI_OPTIONS_LABEL}
       className="min-h-[52px] flex-row items-center gap-1 rounded-2xl bg-surface-elevated py-1.5 pl-3.5 pr-1.5"
       role="group"
-      testID="link-create-ai-options"
+      testID={`link-${form}-ai-options`}
     >
       <Text className="mr-1 shrink-0 text-xs font-semibold text-muted-foreground">
         {AI_OPTIONS_LABEL}
@@ -195,6 +226,7 @@ function AiOptionsSurface({
         <ProviderTrigger
           accessibilityLabel={triggerLabel}
           disabled={disabled}
+          form={form}
           isSheet
           provider={provider}
           onPress={onOpenProviderStep}
@@ -205,6 +237,7 @@ function AiOptionsSurface({
             <ProviderTrigger
               accessibilityLabel={triggerLabel}
               disabled={disabled}
+              form={form}
               isSheet={false}
               provider={provider}
             />
@@ -213,7 +246,10 @@ function AiOptionsSurface({
             align="start"
             side="top"
             sideOffset={8}
-            className="w-80 rounded-2xl p-3 web:max-h-[calc(var(--radix-popover-content-available-height)-16px)] web:overflow-y-auto"
+            className={cn(
+              "w-80 rounded-2xl p-3 web:max-h-[calc(var(--radix-popover-content-available-height)-16px)] web:overflow-y-auto",
+              form === "edit" && "shadow-none",
+            )}
           >
             <ProviderPopoverList
               defaultProviderId={defaultProviderId}
@@ -251,18 +287,25 @@ const ProviderTrigger = React.forwardRef<
   View,
   {
     accessibilityLabel: string;
+    form: LinkFormBottomBarProps["form"];
     isSheet: boolean;
     provider: LinkCreateProviderState;
     onPress?: React.ComponentProps<typeof Pressable>["onPress"];
   } & Omit<React.ComponentProps<typeof Pressable>, "children">
->(function ProviderTrigger({ accessibilityLabel, isSheet, provider, onPress, ...props }, ref) {
+>(function ProviderTrigger(
+  { accessibilityLabel, form, isSheet, provider, onPress, ...props },
+  ref,
+) {
   return (
     <Pressable
       ref={ref}
       accessibilityLabel={accessibilityLabel}
       accessibilityRole="button"
-      className="h-10 min-w-0 shrink flex-row items-center gap-2 rounded-xl px-2.5 web:hover:bg-card"
-      testID="link-create-provider-trigger"
+      className={cn(
+        "h-10 min-w-0 shrink flex-row items-center gap-2 rounded-xl px-2.5 web:hover:bg-card",
+        form === "edit" && isSheet && "h-11",
+      )}
+      testID={`link-${form}-provider-trigger`}
       onPress={onPress}
       {...props}
     >
@@ -327,12 +370,16 @@ function ProviderPopoverList({
   );
 }
 
-function LinkCreateButtons({
+function LinkFormButtons({
+  aiDisabled,
+  form,
   isSheet,
   pendingRequest,
   onAiOrganize,
   onSave,
 }: {
+  aiDisabled?: boolean;
+  form: LinkFormBottomBarProps["form"];
   isSheet: boolean;
   pendingRequest: "save" | "ai" | null;
   onAiOrganize: () => void;
@@ -371,14 +418,15 @@ function LinkCreateButtons({
         className={cn(
           "flex-row gap-2 rounded-xl",
           isSheet ? "h-12 flex-1 sm:h-12" : "h-10 min-w-[104px] px-[18px] sm:h-10",
+          form === "edit" && "shadow-none",
         )}
-        disabled={isBusy}
+        disabled={isBusy || aiDisabled}
         variant="gradient"
         onPress={onAiOrganize}
       >
         {pendingRequest === "ai" ? (
           <ActivityIndicator
-            accessibilityLabel={SAVING_LABEL}
+            accessibilityLabel={form === "edit" ? "AI 정리 요청 중" : SAVING_LABEL}
             tone="onPrimary"
           />
         ) : null}
@@ -388,5 +436,5 @@ function LinkCreateButtons({
   );
 }
 
-export { AI_ORGANIZE_CAPTION, LinkCreateBottomBar, SAVE_FAILED_MESSAGE };
+export { AI_ORGANIZE_CAPTION, LinkCreateBottomBar, LinkFormBottomBar, SAVE_FAILED_MESSAGE };
 export type { LinkCreateBottomBarProps, LinkCreateProviderState };
