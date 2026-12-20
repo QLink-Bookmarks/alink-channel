@@ -56,7 +56,7 @@ if (naverUrlScheme) {
 }
 
 const config: ExpoConfig = {
-  name: "AkaLinki",
+  name: "ArcaLinki",
   slug: "qlink-channel",
   owner: "qlink1004",
   scheme: "qlinkchannel",
@@ -106,7 +106,7 @@ const config: ExpoConfig = {
     favicon: "./assets/web_favicon.png",
     bundler: "metro",
     output: "static",
-    shortName: "AkaLinki",
+    shortName: "ArcaLinki",
     lang: "ko",
     display: "standalone",
     themeColor: "#6B7280",

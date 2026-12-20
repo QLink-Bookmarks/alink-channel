@@ -34,7 +34,7 @@ function ThemePopoverButton({ sideOffset = 8 }: ThemePopoverButtonProps) {
       <PopoverContent
         accessibilityLabel="모드와 강조색"
         align="end"
-        className="w-40 rounded-2xl p-3 shadow-akalinki-lg"
+        className="w-40 rounded-2xl p-3 shadow-arcalinki-lg"
         side={THEME_POPOVER_SIDE}
         sideOffset={sideOffset}
       >

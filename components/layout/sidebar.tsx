@@ -86,7 +86,7 @@ function SidebarItem({
       // shadow-none: NativeWind가 transform/shadow 클래스가 처음 붙을 때 컴포넌트를 바꿔 끼워 iOS에서 Couldn't find a navigation context 오류가 난다. 기본값을 늘 붙여 둔다. 지우지 말 것.
       className={cn(
         "group relative min-h-10 flex-row items-center gap-3 overflow-hidden rounded-xl px-3 active:bg-sidebar-surface-2 web:transition-colors web:hover:bg-sidebar-surface-2",
-        active ? "bg-sidebar-surface-2 shadow-akalinki-sm" : "shadow-none",
+        active ? "bg-sidebar-surface-2 shadow-arcalinki-sm" : "shadow-none",
         className,
       )}
       onPress={onPress}
@@ -239,7 +239,7 @@ function SidebarCTA({
   return (
     <Button
       className={cn(
-        "min-h-11 w-full rounded-2xl px-4 shadow-akalinki-md web:transition-all web:hover:-translate-y-0.5 web:hover:shadow-akalinki-lg",
+        "min-h-11 w-full rounded-2xl px-4 shadow-arcalinki-md web:transition-all web:hover:-translate-y-0.5 web:hover:shadow-arcalinki-lg",
         className,
       )}
       onPress={onPress}
@@ -286,7 +286,7 @@ function SidebarRailButton({
       // shadow-none: NativeWind가 transform/shadow 클래스가 처음 붙을 때 컴포넌트를 바꿔 끼워 iOS에서 Couldn't find a navigation context 오류가 난다. 기본값을 늘 붙여 둔다. 지우지 말 것.
       className={cn(
         "group relative size-11 items-center justify-center rounded-xl active:bg-sidebar-surface-2 web:transition-colors web:hover:bg-sidebar-surface-2 web:motion-reduce:transition-none",
-        active ? "bg-sidebar-surface-2 shadow-akalinki-sm" : "shadow-none",
+        active ? "bg-sidebar-surface-2 shadow-arcalinki-sm" : "shadow-none",
         className,
       )}
       {...props}
@@ -323,7 +323,7 @@ function SidebarRailCTA({
   return (
     <Button
       className={cn(
-        "size-11 min-w-0 self-center rounded-2xl p-0 shadow-akalinki-md sm:h-11",
+        "size-11 min-w-0 self-center rounded-2xl p-0 shadow-arcalinki-md sm:h-11",
         className,
       )}
       size="icon"

@@ -287,7 +287,7 @@ function LinkDetailView({
   }, [detail, handleDetailUpdated, queryClient, setFavoriteMutation]);
 
   const handleShare = React.useCallback(async () => {
-    const nickname = myProfileQuery.data?.nickname?.trim() || "AkaLinker";
+    const nickname = myProfileQuery.data?.nickname?.trim() || "ArcaLinker";
     const payload = buildShareText({
       nickname,
       linkTitle: detail.title,

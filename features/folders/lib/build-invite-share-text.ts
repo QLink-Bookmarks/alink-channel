@@ -9,7 +9,7 @@ const INVITE_SHARE_PHRASES = [
   "의 공유 폴더에 들어와 주세요!",
 ] as const;
 
-const INVITE_SHARE_TITLE = "AkaLinki 공유 폴더 초대";
+const INVITE_SHARE_TITLE = "ArcaLinki 공유 폴더 초대";
 
 type BuildInviteShareTextInput = {
   username: string;

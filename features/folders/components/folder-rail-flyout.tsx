@@ -183,7 +183,7 @@ function FolderRailFlyout({
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        className="w-[264px] overflow-hidden rounded-2xl p-0 shadow-akalinki-lg"
+        className="w-[264px] overflow-hidden rounded-2xl p-0 shadow-arcalinki-lg"
         side={FLYOUT_SIDE}
         sideOffset={FLYOUT_SIDE_OFFSET}
         onCloseAutoFocus={handleCloseAutoFocus}

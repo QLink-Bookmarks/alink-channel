@@ -22,7 +22,7 @@ const buttonVariants = cva(
           Platform.select({ web: "hover:bg-primary/90" }),
         ),
         primary: cn(
-          "bg-primary active:bg-primary/90 shadow-akalinki-sm",
+          "bg-primary active:bg-primary/90 shadow-arcalinki-sm",
           Platform.select({ web: "hover:bg-primary/90" }),
         ),
         destructive: cn(
@@ -60,7 +60,7 @@ const buttonVariants = cva(
           Platform.select({ web: "hover:bg-accent" }),
         ),
         gradient: cn(
-          "relative overflow-hidden bg-transparent shadow-akalinki-sm active:opacity-95",
+          "relative overflow-hidden bg-transparent shadow-arcalinki-sm active:opacity-95",
           Platform.select({ web: "hover:opacity-95" }),
         ),
         link: "",

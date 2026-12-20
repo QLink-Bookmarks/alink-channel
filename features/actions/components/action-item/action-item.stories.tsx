@@ -10,7 +10,7 @@ const meta = {
   title: "기능/액션/액션 항목",
   component: ActionItem,
   args: {
-    text: "AkaLinki 테마 토큰 검토",
+    text: "ArcaLinki 테마 토큰 검토",
     badge: "오늘",
     visibility: "public",
     done: false,
@@ -73,7 +73,7 @@ export const Display: Story = {
         reminderLabel="10/29 23:00"
         linkUrl="https://velog.io/@devkim/tanstack-query-v5"
         linkTitle="TanStack Query v5 마이그레이션 정리"
-        linkThumbnailUrl="https://picsum.photos/seed/akalinki-action/64/64"
+        linkThumbnailUrl="https://picsum.photos/seed/arcalinki-action/64/64"
       />
       <ActionItem
         {...args}

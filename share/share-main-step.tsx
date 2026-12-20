@@ -281,7 +281,7 @@ function ShareActions({
         <Button
           accessibilityHint="요약·태그까지 정리"
           accessibilityState={{ busy: isAiSaving, disabled: isAiDisabled }}
-          className="relative h-12 flex-1 overflow-hidden rounded-xl bg-transparent shadow-akalinki-sm active:opacity-95"
+          className="relative h-12 flex-1 overflow-hidden rounded-xl bg-transparent shadow-arcalinki-sm active:opacity-95"
           disabled={isAiDisabled}
           onPress={onAiSave}
         >

@@ -11,7 +11,7 @@ const SHARE_PHRASES = [
   "의 픽이에요!",
 ] as const;
 
-const SHARE_TITLE = "AkaLinki 링크 공유";
+const SHARE_TITLE = "ArcaLinki 링크 공유";
 
 type BuildShareTextInput = {
   nickname: string;

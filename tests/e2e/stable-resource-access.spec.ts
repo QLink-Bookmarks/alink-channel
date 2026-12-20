@@ -607,7 +607,7 @@ test("restores the system color scheme for an anonymous folder and link", async 
     const heading = page.getByRole("heading", { level: 1 });
     await expect(heading).toBeVisible();
     const title = path === WEB_PATH ? FOLDER_NAME : "오래된 골목길";
-    await expect(page).toHaveTitle(`${title} · AkaLinki`);
+    await expect(page).toHaveTitle(`${title} · ArcaLinki`);
     await expect(page.getByText("앱에서 열기", { exact: true })).toHaveCount(0);
     const background = () =>
       heading.evaluate((element) =>
@@ -618,7 +618,7 @@ test("restores the system color scheme for an anonymous folder and link", async 
     await expect.poll(background).not.toBe(light);
     await page.reload();
     await expect(heading).toBeVisible();
-    await expect(page).toHaveTitle(`${title} · AkaLinki`);
+    await expect(page).toHaveTitle(`${title} · ArcaLinki`);
     await expect(page.getByText("앱에서 열기", { exact: true })).toHaveCount(0);
   }
 });

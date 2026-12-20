@@ -3,7 +3,7 @@
   "configVersion": 0,
   "workspaces": {
     "": {
-      "name": "akalinki-channel",
+      "name": "arcalinki-channel",
       "dependencies": {
         "@babel/plugin-proposal-export-namespace-from": "^7.18.9",
         "@gorhom/bottom-sheet": "^5.2.6",

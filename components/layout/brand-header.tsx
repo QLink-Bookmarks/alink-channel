@@ -15,7 +15,7 @@ const sizeClasses: Record<BrandHeaderSize, string> = {
 
 function BrandHeader({
   className,
-  title = "AkaLinki",
+  title = "ArcaLinki",
   size = "md",
   align = "start",
   accent,
