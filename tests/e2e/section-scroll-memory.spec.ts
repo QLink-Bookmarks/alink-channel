@@ -33,7 +33,7 @@ async function scrollToEnd(list: Locator) {
   });
 }
 
-async function goToTab(page: Page, label: "홈" | "폴더", url: RegExp) {
+async function goToTab(page: Page, label: "링크" | "폴더", url: RegExp) {
   await page.getByText(label, { exact: true }).last().click();
   await expect(page).toHaveURL(url);
 }
@@ -76,9 +76,9 @@ async function leaveWithThreeBatches(page: Page, options: { lastBatchDelayMs?: n
   await expect(folderRow(mine, 1)).toHaveCount(0);
 
   const lastCursor = `cursor=${LAST_PAGE_INDEX * 20}&`;
-  const homeFolders = page.waitForResponse((response) => response.url().includes(lastCursor));
-  await goToTab(page, "홈", /\/home$/);
-  await homeFolders;
+  const linkFolderChips = page.waitForResponse((response) => response.url().includes(lastCursor));
+  await goToTab(page, "링크", /\/links$/);
+  await linkFolderChips;
   if (options.lastBatchDelayMs) {
     state.folderPages.delayMs[LAST_PAGE_INDEX] = options.lastBatchDelayMs;
   }
@@ -154,7 +154,7 @@ test.describe("folder tab scroll memory", () => {
     await holdStillFor(list, SAVED_OFFSET, 500);
     await expect(folderRow(list, FOLDER_COUNT - 28)).toBeInViewport();
 
-    await goToTab(page, "홈", /\/home$/);
+    await goToTab(page, "링크", /\/links$/);
     await goToTab(page, "폴더", /\/folders$/);
     await expect.poll(() => scrollTop(sectionList(page))).toBe(SAVED_OFFSET);
   });
@@ -188,7 +188,7 @@ test.describe("folder tab scroll memory", () => {
     await expect(folderRow(list, 1)).toBeAttached();
     await holdStillFor(list, moved, 800);
 
-    await goToTab(page, "홈", /\/home$/);
+    await goToTab(page, "링크", /\/links$/);
     await goToTab(page, "폴더", /\/folders$/);
     await expect.poll(() => scrollTop(sectionList(page))).toBe(moved);
   });

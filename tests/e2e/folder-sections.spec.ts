@@ -186,7 +186,7 @@ test.describe("wide sidebar folder sections", () => {
       toggle(page, "공유 폴더"),
       uncategorized(page),
       paletteButton(page),
-      page.getByText("테스터", { exact: true }),
+      page.getByTestId("wide-sidebar-column").getByText("테스터", { exact: true }),
     ];
     await settle(page);
     const before = await Promise.all(fixed.map((locator) => boxOf(locator)));
@@ -441,7 +441,9 @@ test.describe("wide sidebar folder sections", () => {
         node.scrollTop = node.scrollHeight;
       }
     });
-    await expect(page.getByText("테스터", { exact: true })).toBeInViewport();
+    await expect(
+      page.getByTestId("wide-sidebar-column").getByText("테스터", { exact: true }),
+    ).toBeInViewport();
 
     await page.setViewportSize({ width: 1280, height: 800 });
     await expect
