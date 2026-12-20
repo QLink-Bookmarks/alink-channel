@@ -45,8 +45,18 @@ jest.mock("expo-router", () => ({
 const getSummary = jest.mocked(getHomeSummary);
 const getLinkList = jest.mocked(getLinks);
 const counts = { linkCount: 1, favoriteCount: 1, dueTodoCount: 0, recentLinkCount: 1 };
-const frequentPreview = { isFrequent: true, orderKey: "recent_view_count", size: 3 };
-const forgottenPreview = { isForgotten: true, orderKey: "last_viewed_at", size: 3 };
+const frequentPreview = {
+  isFrequent: true,
+  orderKey: "recent_view_count",
+  size: 3,
+  includeTodos: false,
+};
+const forgottenPreview = {
+  isForgotten: true,
+  orderKey: "last_viewed_at",
+  size: 3,
+  includeTodos: false,
+};
 const favorite: LinkListItem = {
   id: 1,
   url: "https://example.com/article",
@@ -106,15 +116,15 @@ it("keeps a named, empty favorites section and skips its list when the count is 
   renderHome();
   expect(await screen.findByText("즐겨찾기가 아직 없어요.")).toBeTruthy();
   expect(screen.getByLabelText("즐겨찾기가 아직 없어요. 별을 눌러 추가해보세요")).toBeTruthy();
-  expect(getLinkList).not.toHaveBeenCalledWith({ size: 8, isFavorite: true });
+  expect(getLinkList).not.toHaveBeenCalledWith(expect.objectContaining({ isFavorite: true }));
 });
 
 it("uses the unfiltered empty probe and the favorites list when the summary fails", async () => {
   getSummary.mockRejectedValue(new Error("summary failed"));
   renderHome();
   expect(await screen.findByRole("link", { name: "문서, example.com 바로 열기" })).toBeTruthy();
-  expect(getLinkList).toHaveBeenCalledWith({ size: 1 });
-  expect(getLinkList).toHaveBeenCalledWith({ size: 8, isFavorite: true });
+  expect(getLinkList).toHaveBeenCalledWith({ size: 1, includeTodos: false });
+  expect(getLinkList).toHaveBeenCalledWith({ size: 8, isFavorite: true, includeTodos: false });
 });
 
 it("retries a section error when the native refresh control is pulled", async () => {
@@ -139,7 +149,7 @@ it("retries a section error when the native refresh control is pulled", async ()
 it("uses the summary to resolve a non-empty account without calling the fallback list", async () => {
   renderHome();
   expect(await screen.findByTestId("home-content")).toBeTruthy();
-  expect(getLinkList).not.toHaveBeenCalledWith({ size: 1 });
+  expect(getLinkList).not.toHaveBeenCalledWith(expect.objectContaining({ size: 1 }));
 });
 
 it("uses the unfiltered empty probe when the summary fails", async () => {
@@ -151,7 +161,7 @@ it("uses the unfiltered empty probe when the summary fails", async () => {
   });
   renderHome();
   expect(await screen.findByTestId("home-empty-state")).toBeTruthy();
-  expect(getLinkList).toHaveBeenCalledWith({ size: 1 });
+  expect(getLinkList).toHaveBeenCalledWith({ size: 1, includeTodos: false });
 });
 
 it("refreshes the native empty account with the new summary", async () => {
@@ -233,5 +243,6 @@ it("loads only the failed links owned by the user and exposes the row as one but
     orderKey: "created_at",
     order: "desc",
     size: 3,
+    includeTodos: false,
   });
 });

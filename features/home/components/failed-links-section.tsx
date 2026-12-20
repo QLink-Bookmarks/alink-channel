@@ -14,7 +14,7 @@ import { useToastStore } from "@/stores/toast-store";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type { getHomeSummary } from "../api";
-import { homeQueryKeys } from "../queries";
+import { getHomePreviewStaleTime, homeQueryKeys } from "../queries";
 import { FailedLinkRow } from "./failed-link-row";
 import { HomeSection } from "./home-section";
 
@@ -28,7 +28,7 @@ const FAILED_LINKS_PARAMS = {
   order: "desc",
 } as const;
 const PREVIEW_SIZE = 3;
-const PREVIEW_PARAMS = { ...FAILED_LINKS_PARAMS, size: PREVIEW_SIZE };
+const PREVIEW_PARAMS = { ...FAILED_LINKS_PARAMS, size: PREVIEW_SIZE, includeTodos: false };
 const previewKey = getLinksQueryKey(PREVIEW_PARAMS);
 
 function focusRow(node: View | null | undefined) {
@@ -104,7 +104,7 @@ function useFailedLinksSection({
       return data;
     },
     retry: false,
-    staleTime: 0,
+    staleTime: getHomePreviewStaleTime(isWide),
     refetchOnReconnect: false,
     refetchOnWindowFocus: false,
   });
@@ -198,50 +198,55 @@ function useFailedLinksSection({
   }
 
   const hasMore = count === undefined ? preview.data?.hasNext : count > PREVIEW_SIZE;
-  const section = showSection ? (
-    <View
-      testID="failed-links-section"
-      className="min-w-0 web:min-[1121px]:[&>[role=region]>div:first-child]:w-full web:min-[1121px]:[&>[role=region]]:flex-col"
-    >
-      <HomeSection
-        title={FAILED_LINKS_TITLE}
-        count={count}
-        introduction={
-          count === undefined ? undefined : (
-            <>
-              AI 정리 실패한 링크가 <Text className="font-bold text-foreground">{count}</Text>개
-              있어요. 리뷰가 필요해요.
-            </>
-          )
-        }
-        onMore={hasMore ? () => router.push("/home/failed") : undefined}
-        isError={preview.isError}
-        showSeparator={!isWide}
-      >
-        <View className="gap-2">
-          {preview.isPending
-            ? Array.from({ length: Math.min(count ?? PREVIEW_SIZE, PREVIEW_SIZE) }, (_, index) => (
-                <Skeleton
-                  key={index}
-                  testID="failed-link-row-loading"
-                  className="h-12 rounded-lg"
-                />
-              ))
-            : links?.map((link, index) => (
-                <FailedLinkRow
-                  key={link.id}
-                  link={link}
-                  ref={(node) => {
-                    if (node) rowRefs.current.set(link.id, node);
-                    else rowRefs.current.delete(link.id);
-                  }}
-                  onPress={() => void handleOpen(link.id, index)}
-                />
-              ))}
+  const renderSection = showSection
+    ? (inlineHeader = false) => (
+        <View
+          testID="failed-links-section"
+          className="min-w-0"
+        >
+          <HomeSection
+            title={FAILED_LINKS_TITLE}
+            introduction={
+              count === undefined ? undefined : (
+                <>
+                  AI 정리 실패한 링크가 <Text className="font-bold text-foreground">{count}</Text>개
+                  있어요. 리뷰가 필요해요.
+                </>
+              )
+            }
+            onMore={hasMore ? () => router.push("/home/failed") : undefined}
+            isError={preview.isError}
+            inlineHeader={inlineHeader}
+            showSeparator={!isWide}
+          >
+            <View className="gap-2">
+              {preview.isPending
+                ? Array.from(
+                    { length: Math.min(count ?? PREVIEW_SIZE, PREVIEW_SIZE) },
+                    (_, index) => (
+                      <Skeleton
+                        key={index}
+                        testID="failed-link-row-loading"
+                        className="h-12 rounded-lg"
+                      />
+                    ),
+                  )
+                : links?.map((link, index) => (
+                    <FailedLinkRow
+                      key={link.id}
+                      link={link}
+                      ref={(node) => {
+                        if (node) rowRefs.current.set(link.id, node);
+                        else rowRefs.current.delete(link.id);
+                      }}
+                      onPress={() => void handleOpen(link.id, index)}
+                    />
+                  ))}
+            </View>
+          </HomeSection>
         </View>
-      </HomeSection>
-    </View>
-  ) : null;
+      )
+    : undefined;
 
   const editor = (
     <>
@@ -260,7 +265,7 @@ function useFailedLinksSection({
     </>
   );
 
-  return { section, editor, enabled, refetch: preview.refetch };
+  return { renderSection, editor, enabled, refetch: preview.refetch };
 }
 
 export { FAILED_LINKS_PARAMS, FAILED_LINKS_TITLE, useFailedLinksSection };
