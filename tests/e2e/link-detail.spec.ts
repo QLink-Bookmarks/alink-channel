@@ -661,7 +661,10 @@ test.describe("open and close", () => {
     const { links, details } = buildFixtures();
     await mockApi(page, { links, details });
     await page.goto(isWideProject() ? "/links?linkId=999" : "/links/999");
-    await expect(page.getByText("찾으시는 링크가 없어요")).toBeVisible({ timeout: 30_000 });
+    const notFound = isWideProject() ? page : page.getByTestId("toast-card");
+    await expect(notFound.getByText("찾으시는 링크가 없어요", { exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
   });
 
   test("a direct address or a reload opens the same detail", async ({ page }) => {

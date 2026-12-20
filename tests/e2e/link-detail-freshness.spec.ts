@@ -1,6 +1,6 @@
 import { type Page, type Route, expect, test } from "@playwright/test";
 
-import { isWideProject } from "./support/helpers";
+import { boxOf, isWideProject } from "./support/helpers";
 import { type MockLink, envelope, makeDetail, makeLink, mockApi } from "./support/mock-api";
 
 // #11: lists and details stay fresh for 30 seconds, so a change made in one place must
@@ -158,11 +158,7 @@ test.describe("wide", () => {
     await page.getByRole("button", { name: "수정", exact: true }).click();
     const editDialog = page.getByRole("dialog");
     await editDialog.getByPlaceholder("링크 제목").fill("고친 제목 링크 2");
-    const saved = page.waitForResponse(
-      (response) =>
-        response.request().method() === "PUT" &&
-        new URL(response.url()).pathname === "/api/links/2",
-    );
+    const saved = waitForLinkSave(page, 2);
     await editDialog.getByRole("button", { name: "저장", exact: true }).click();
     await saved;
     await expect(page.getByTestId("link-detail-title")).toContainText("고친 제목 링크 2");
@@ -206,7 +202,7 @@ async function openEditSheet(page: Page) {
   await expect(editSheet(page).getByPlaceholder("링크 제목")).toBeVisible();
 }
 
-async function waitForLinkPut(page: Page, linkId: number) {
+function waitForLinkSave(page: Page, linkId: number) {
   return page.waitForResponse(
     (response) =>
       response.request().method() === "PUT" &&
@@ -244,11 +240,12 @@ async function settledSheetBox(page: Page) {
   return previous;
 }
 
-async function dragSheetDown(page: Page) {
+async function dragSheetDown(page: Page, handleTitle?: string) {
   const box = await settledSheetBox(page);
   const x = box.x + box.width / 2;
-  const title = await page.getByText("링크 수정", { exact: true }).boundingBox();
-  const y = title ? title.y + 5 : box.y - 14;
+  const y = handleTitle
+    ? (await boxOf(page.getByText(handleTitle, { exact: true }))).y + 5
+    : box.y - 14;
   await page.mouse.move(x, y);
   await page.mouse.down();
   for (let step = 1; step <= 12; step += 1) {
@@ -374,7 +371,7 @@ test.describe("mobile", () => {
     for (const title of ["고친 제목 1", "고친 제목 2", "고친 제목 3"]) {
       await openEditSheet(page);
       await editSheet(page).getByPlaceholder("링크 제목").fill(title);
-      const saved = waitForLinkPut(page, 2);
+      const saved = waitForLinkSave(page, 2);
       await editSheet(page).getByRole("button", { name: "저장", exact: true }).click();
       await saved;
       await expect(page.getByText("수정했어요.").first()).toBeVisible();
@@ -398,7 +395,7 @@ test.describe("mobile", () => {
     await editSheet(page)
       .getByPlaceholder("AI 정리하면 AI가 정리해준 요약이 들어가요")
       .fill("새 한 줄 요약");
-    const saved = waitForLinkPut(page, 1);
+    const saved = waitForLinkSave(page, 1);
     await editSheet(page).getByRole("button", { name: "저장", exact: true }).click();
     await saved;
     await expect(page.getByText("수정했어요.").first()).toBeVisible();
@@ -439,7 +436,7 @@ test.describe("mobile", () => {
     await pressSheetClose(page);
     const prompt = unsavedEditPrompt(page);
     await expect(prompt).toBeVisible();
-    const saved = waitForLinkPut(page, 2);
+    const saved = waitForLinkSave(page, 2);
     await prompt.getByRole("button", { name: "저장", exact: true }).click();
     await saved;
     await expect(page.getByTestId("link-detail-title")).toContainText("창에서 저장한 제목");
@@ -460,7 +457,7 @@ test.describe("mobile", () => {
     await openEditSheet(page);
     await editSheet(page).getByPlaceholder("링크 제목").fill("저장 실패할 제목");
     await editSheet(page).getByRole("button", { name: "저장", exact: true }).click();
-    await expect(page.getByText("수정에 실패했어요.").first()).toBeVisible();
+    await expect(page.getByTestId("toast-card").getByText("수정에 실패했어요.")).toBeVisible();
     await expect(editSheet(page).getByPlaceholder("링크 제목")).toHaveValue("저장 실패할 제목");
     await expect(unsavedEditPrompt(page)).toHaveCount(0);
 
@@ -484,8 +481,8 @@ test.describe("mobile", () => {
     await editSheet(page).getByPlaceholder("링크 제목").fill("버릴 제목");
     await pressSheetClose(page);
     await expect(unsavedEditPrompt(page)).toBeVisible();
-    await expect(editSheet(page)).toHaveCount(0);
     await unsavedEditPrompt(page).getByRole("button", { name: "저장 안 함", exact: true }).click();
+    await expectEditSheetClosedWithoutPrompt(page);
     await expect(page.getByTestId("link-detail-title")).toContainText("공부 링크 2");
 
     await openEditSheet(page);
@@ -494,7 +491,7 @@ test.describe("mobile", () => {
   });
 
   for (const sheet of [
-    { name: "link edit", button: "수정" },
+    { name: "link edit", button: "수정", handleTitle: "링크 수정" },
     // #74: the todo editor is no longer a sheet; it opens in place.
     { name: "folder move", button: "폴더 이동" },
   ]) {
@@ -508,7 +505,7 @@ test.describe("mobile", () => {
 
       await page.getByRole("button", { name: sheet.button, exact: true }).click();
       await expect(editSheet(page)).toBeVisible();
-      await dragSheetDown(page);
+      await dragSheetDown(page, sheet.handleTitle);
       await expect(editSheet(page)).toHaveCount(0);
 
       await page.getByRole("button", { name: sheet.button, exact: true }).click();
