@@ -10,6 +10,15 @@ import { getHomeSummary } from "../api";
 import { HomeScreen } from "./home-screen";
 
 jest.mock("../api", () => ({ getHomeSummary: jest.fn() }));
+jest.mock("@/components/layout/sheet", () => ({
+  Sheet: () => null,
+  SheetHeader: () => null,
+}));
+jest.mock("@/components/ui/dialog", () => ({
+  Dialog: () => null,
+  DialogContent: () => null,
+  DialogTitle: () => null,
+}));
 jest.mock("@/features/links/api", () => ({ getLinks: jest.fn(), getLinkDetail: jest.fn() }));
 jest.mock("@/features/settings/hooks/use-settings-autosave", () => ({
   useForgottenExclusionConfirmSkipped: () => false,
@@ -18,6 +27,7 @@ jest.mock("@/features/settings/hooks/use-settings-autosave", () => ({
 jest.mock("@/features/links/components/link-delete-confirm", () => ({
   LinkDeleteConfirm: () => null,
 }));
+jest.mock("@/features/links/components/link-edit-form", () => ({ LinkEditForm: () => null }));
 jest.mock("./forgotten-exclusion-confirm", () => ({ ForgottenExclusionConfirm: () => null }));
 jest.mock("@/features/todos/api", () => ({
   getTodos: async () => ({
@@ -35,8 +45,18 @@ jest.mock("expo-router", () => ({
 const getSummary = jest.mocked(getHomeSummary);
 const getLinkList = jest.mocked(getLinks);
 const counts = { linkCount: 1, favoriteCount: 1, dueTodoCount: 0, recentLinkCount: 1 };
-const frequentPreview = { isFrequent: true, orderKey: "recent_view_count", size: 3 };
-const forgottenPreview = { isForgotten: true, orderKey: "last_viewed_at", size: 3 };
+const frequentPreview = {
+  isFrequent: true,
+  orderKey: "recent_view_count",
+  size: 3,
+  includeTodos: false,
+};
+const forgottenPreview = {
+  isForgotten: true,
+  orderKey: "last_viewed_at",
+  size: 3,
+  includeTodos: false,
+};
 const favorite: LinkListItem = {
   id: 1,
   url: "https://example.com/article",
@@ -96,15 +116,15 @@ it("keeps a named, empty favorites section and skips its list when the count is 
   renderHome();
   expect(await screen.findByText("즐겨찾기가 아직 없어요.")).toBeTruthy();
   expect(screen.getByLabelText("즐겨찾기가 아직 없어요. 별을 눌러 추가해보세요")).toBeTruthy();
-  expect(getLinkList).not.toHaveBeenCalledWith({ size: 8, isFavorite: true });
+  expect(getLinkList).not.toHaveBeenCalledWith(expect.objectContaining({ isFavorite: true }));
 });
 
 it("uses the unfiltered empty probe and the favorites list when the summary fails", async () => {
   getSummary.mockRejectedValue(new Error("summary failed"));
   renderHome();
   expect(await screen.findByRole("link", { name: "문서, example.com 바로 열기" })).toBeTruthy();
-  expect(getLinkList).toHaveBeenCalledWith({ size: 1 });
-  expect(getLinkList).toHaveBeenCalledWith({ size: 8, isFavorite: true });
+  expect(getLinkList).toHaveBeenCalledWith({ size: 1, includeTodos: false });
+  expect(getLinkList).toHaveBeenCalledWith({ size: 8, isFavorite: true, includeTodos: false });
 });
 
 it("retries a section error when the native refresh control is pulled", async () => {
@@ -129,7 +149,7 @@ it("retries a section error when the native refresh control is pulled", async ()
 it("uses the summary to resolve a non-empty account without calling the fallback list", async () => {
   renderHome();
   expect(await screen.findByTestId("home-content")).toBeTruthy();
-  expect(getLinkList).not.toHaveBeenCalledWith({ size: 1 });
+  expect(getLinkList).not.toHaveBeenCalledWith(expect.objectContaining({ size: 1 }));
 });
 
 it("uses the unfiltered empty probe when the summary fails", async () => {
@@ -141,7 +161,7 @@ it("uses the unfiltered empty probe when the summary fails", async () => {
   });
   renderHome();
   expect(await screen.findByTestId("home-empty-state")).toBeTruthy();
-  expect(getLinkList).toHaveBeenCalledWith({ size: 1 });
+  expect(getLinkList).toHaveBeenCalledWith({ size: 1, includeTodos: false });
 });
 
 it("refreshes the native empty account with the new summary", async () => {
@@ -194,4 +214,35 @@ it("uses the preview cursors when the summary fails", async () => {
   expect(getLinkList).toHaveBeenCalledWith(frequentPreview);
   expect(await screen.findByRole("button", { name: "잊고 있던 링크 더보기" })).toBeTruthy();
   expect(getLinkList).toHaveBeenCalledWith(forgottenPreview);
+});
+
+it.each([undefined, 0])("skips the failed-link preview for summary count %s", async (count) => {
+  getSummary.mockResolvedValue({
+    success: true,
+    data: { ...counts, failedLinkCount: count },
+    error: null,
+  });
+  renderHome();
+  expect(await screen.findByTestId("home-content")).toBeTruthy();
+  expect(screen.queryByText("리뷰가 필요한 AI 정리")).toBeNull();
+  expect(getLinkList).not.toHaveBeenCalledWith(expect.objectContaining({ status: "F" }));
+});
+
+it("loads only the failed links owned by the user and exposes the row as one button", async () => {
+  getSummary.mockResolvedValue({
+    success: true,
+    data: { ...counts, failedLinkCount: 1 },
+    error: null,
+  });
+  renderHome();
+  expect(await screen.findByRole("button", { name: "문서, 수정해서 다시 정리" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "리뷰가 필요한 AI 정리 더보기" })).toBeNull();
+  expect(getLinkList).toHaveBeenCalledWith({
+    status: "F",
+    isOwner: true,
+    orderKey: "created_at",
+    order: "desc",
+    size: 3,
+    includeTodos: false,
+  });
 });

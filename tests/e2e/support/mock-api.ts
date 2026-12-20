@@ -994,11 +994,12 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
         const forgotten = url.searchParams.getAll("isForgotten");
         const owner = url.searchParams.getAll("isOwner");
         const status = url.searchParams.getAll("status");
+        const includeTodos = url.searchParams.getAll("includeTodos");
         if (
           (isRecent != null && isRecent !== "true" && isRecent !== "false") ||
           status.length > 1 ||
           status.some((value) => !["G", "A", "C", "F"].includes(value.toUpperCase())) ||
-          [frequent, forgotten, owner].some(
+          [frequent, forgotten, owner, includeTodos].some(
             (values) =>
               values.length > 1 || values.some((value) => value !== "true" && value !== "false"),
           )
@@ -1023,7 +1024,14 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
           )
           .sort(compareLinks(sort));
         const page = paginate(sorted, url);
-        return json(scroll(page.contents, page.nextCursor));
+        const contents =
+          includeTodos[0] === "false"
+            ? page.contents.map((link) => ({
+                ...link,
+                todoCounts: { open: 0, dueSoon: 0, overdue: 0, completed: 0 },
+              }))
+            : page.contents;
+        return json(scroll(contents, page.nextCursor));
       }
       if (method === "POST" && path === "/api/links") {
         const payload = (body ?? {}) as {
