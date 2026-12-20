@@ -75,6 +75,20 @@ async function expectBackAt(page: Page, link: Locator, destination: RegExp, posi
   await expect.poll(() => scroll.evaluate((node) => node.scrollTop)).toBe(previous);
 }
 
+test("keeps the signed-in root on the landing when links is the entry setting", async ({
+  page,
+}) => {
+  const state = await mockApi(page, { entryScreen: "LINKS" });
+  await page.goto("/");
+  await expect
+    .poll(() => state.requests.some(({ path }) => path === "/api/users/me/settings"))
+    .toBe(true);
+  const { hero } = getLanding(page);
+  await expect(hero.getByRole("heading", { name: HERO_TITLE })).toBeVisible();
+  await expect(page).toHaveURL("/");
+  await expect(hero.getByRole("link", { name: START_NAME })).toHaveAttribute("href", "/home");
+});
+
 test("renders the text-only landing in named regions on direct entry and refresh", async ({
   page,
 }) => {

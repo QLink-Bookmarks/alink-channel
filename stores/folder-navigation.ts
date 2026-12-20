@@ -127,9 +127,10 @@ function writeFolderNavigation(state: PersistedFolderNavigation) {
 }
 
 function applyPersistedFolderNavigation(raw: string | null, changes: PendingUserChanges) {
+  const current = useFolderNavigation.getState();
+  if (current.hasHydrated) return;
   const stored = readPersistedFolderNavigation(raw);
   if (stored) {
-    const current = useFolderNavigation.getState();
     const openSection = { ...stored.openSection };
     for (const surface of changes.openSection) {
       openSection[surface] = current.openSection[surface];
@@ -147,17 +148,19 @@ function applyPersistedFolderNavigation(raw: string | null, changes: PendingUser
   }
 }
 
-function startFolderNavigationPersistence() {
-  useFolderNavigation.subscribe((state, previous) => {
-    if (
-      state.isSidebarCollapsed === previous.isSidebarCollapsed &&
-      state.openSection === previous.openSection
-    ) {
-      return;
-    }
-    writeFolderNavigation(state);
-  });
-}
+let isClearingFolderNavigation = false;
+
+useFolderNavigation.subscribe((state, previous) => {
+  if (
+    isClearingFolderNavigation ||
+    !previous.hasHydrated ||
+    (state.isSidebarCollapsed === previous.isSidebarCollapsed &&
+      state.openSection === previous.openSection)
+  ) {
+    return;
+  }
+  writeFolderNavigation(state);
+});
 
 function trackUserChanges(changes: PendingUserChanges) {
   return useFolderNavigation.subscribe((state, previous) => {
@@ -182,19 +185,26 @@ function hydrateFolderNavigation() {
       .then((raw) => {
         stopTracking();
         applyPersistedFolderNavigation(raw, changes);
-        startFolderNavigationPersistence();
       });
     return;
   }
   applyPersistedFolderNavigation(stored, changes);
-  startFolderNavigationPersistence();
 }
 
 hydrateFolderNavigation();
 
+function clearFolderNavigation() {
+  isClearingFolderNavigation = true;
+  resetFolderScrollOffsets();
+  useFolderNavigation.setState({ ...DEFAULT_FOLDER_NAVIGATION, hasHydrated: true });
+  isClearingFolderNavigation = false;
+  void DeviceStorage.removeItem(FOLDER_NAVIGATION_STORAGE_KEY);
+}
+
 export {
   DEFAULT_FOLDER_NAVIGATION,
   FOLDER_NAVIGATION_STORAGE_KEY,
+  clearFolderNavigation,
   getFolderScrollOffset,
   normalizeFolderNavigation,
   resetFolderScrollOffsets,

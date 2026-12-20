@@ -25,12 +25,13 @@ function goHomeAfterInvite(router: Pick<ReturnType<typeof useRouter>, "replace">
 
 function useHomeEntry() {
   const router = useRouter();
-  const isHome = usePathname() === "/home";
+  const pathname = usePathname();
+  const isEntryRoute = pathname === "/home" || pathname === "/links";
   const { linkId, linkUrl } = useGlobalSearchParams();
   const inviteReady = useInviteStore((state) => state.hasHydrated);
   const shareReady = useShareIntentStore((state) => state.hasHydrated);
   const [ready, setReady] = React.useState(false);
-  const homeHrefRef = React.useRef("/home");
+  const entryHrefRef = React.useRef(pathname);
 
   React.useLayoutEffect(() => {
     const query = new URLSearchParams();
@@ -39,19 +40,22 @@ function useHomeEntry() {
     if (overlayId) query.set("linkId", overlayId);
     if (sharedUrl) query.set("linkUrl", sharedUrl);
     const search = query.toString();
-    homeHrefRef.current = search ? `/home?${search}` : "/home";
-  }, [linkId, linkUrl]);
+    entryHrefRef.current = search ? `${pathname}?${search}` : pathname;
+  }, [linkId, linkUrl, pathname]);
 
   useFocusEffect(
     React.useCallback(() => {
-      if (!isHome || !inviteReady || !shareReady) return;
+      if (!isEntryRoute || !inviteReady || !shareReady) return;
 
       let unsubscribe: (() => void) | undefined;
       let isNavigatingAway = false;
+      const rememberEntryOverlay = () => {
+        if (entryHrefRef.current !== pathname) rememberReturnDestination(entryHrefRef.current);
+      };
       const resume = () => {
         const invite = useInviteStore.getState().pending;
         if (invite) {
-          rememberReturnDestination(homeHrefRef.current);
+          rememberEntryOverlay();
           isNavigatingAway = true;
           router.replace({ pathname: "/invite", params: invite });
           return;
@@ -59,21 +63,21 @@ function useHomeEntry() {
 
         const share = useShareIntentStore.getState().pending;
         if (share) {
-          rememberReturnDestination(homeHrefRef.current);
+          rememberEntryOverlay();
           useShareIntentStore.getState().clearPending();
           router.setParams({ pendingShareUrl: share.url, linkId: undefined, linkUrl: undefined });
           return;
         }
 
         const destination = consumeReturnDestination();
-        if (destination && destination !== "/home" && destination !== homeHrefRef.current) {
+        if (destination && destination !== entryHrefRef.current) {
           isNavigatingAway = true;
           router.replace(destination as Href);
         }
       };
 
       const frame = requestAnimationFrame(() => {
-        if (deferNextHomeEntry) {
+        if (deferNextHomeEntry && pathname === "/home") {
           deferNextHomeEntry = false;
         } else {
           resume();
@@ -91,10 +95,10 @@ function useHomeEntry() {
         cancelAnimationFrame(frame);
         unsubscribe?.();
       };
-    }, [inviteReady, isHome, router, shareReady]),
+    }, [inviteReady, isEntryRoute, pathname, router, shareReady]),
   );
 
-  return !isHome || (inviteReady && shareReady && ready);
+  return !isEntryRoute || (inviteReady && shareReady && ready);
 }
 
 export { goHomeAfterInvite, useHomeEntry };

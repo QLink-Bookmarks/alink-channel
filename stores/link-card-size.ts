@@ -24,45 +24,36 @@ function writeLinkCardSize(linkCardSize: LinkCardSize | null) {
   }
 }
 
-function startLinkCardSizePersistence() {
-  useLinkCardSizeStore.subscribe((state, previous) => {
-    if (state.linkCardSize !== previous.linkCardSize) {
-      writeLinkCardSize(state.linkCardSize);
-    }
+function applyPersistedLinkCardSize(raw: string | null) {
+  const { hasHydrated, linkCardSize } = useLinkCardSizeStore.getState();
+  if (hasHydrated) return;
+  useLinkCardSizeStore.setState({
+    linkCardSize: linkCardSize ?? normalizeLinkCardSize(raw),
+    hasHydrated: true,
   });
-}
-
-function applyPersistedLinkCardSize(raw: string | null, isChangedByUser: boolean) {
-  if (isChangedByUser) {
-    writeLinkCardSize(useLinkCardSizeStore.getState().linkCardSize);
-  } else {
-    useLinkCardSizeStore.setState({ linkCardSize: normalizeLinkCardSize(raw) });
-  }
-  useLinkCardSizeStore.setState({ hasHydrated: true });
+  writeLinkCardSize(linkCardSize);
 }
 
 function hydrateLinkCardSize() {
   const stored = DeviceStorage.getItem(LINK_CARD_SIZE_STORAGE_KEY);
   if (stored instanceof Promise) {
-    let isChangedByUser = false;
-    const stopTracking = useLinkCardSizeStore.subscribe((state, previous) => {
-      if (state.linkCardSize !== previous.linkCardSize) {
-        isChangedByUser = true;
-      }
-    });
-    void stored
-      .catch(() => null)
-      .then((raw) => {
-        stopTracking();
-        applyPersistedLinkCardSize(raw, isChangedByUser);
-        startLinkCardSizePersistence();
-      });
+    void stored.catch(() => null).then(applyPersistedLinkCardSize);
     return;
   }
-  applyPersistedLinkCardSize(stored, false);
-  startLinkCardSizePersistence();
+  applyPersistedLinkCardSize(stored);
 }
+
+useLinkCardSizeStore.subscribe((state, previous) => {
+  if (previous.hasHydrated && state.linkCardSize !== previous.linkCardSize) {
+    writeLinkCardSize(state.linkCardSize);
+  }
+});
 
 hydrateLinkCardSize();
 
-export { LINK_CARD_SIZE_STORAGE_KEY, useLinkCardSizeStore };
+function clearLinkCardSize() {
+  useLinkCardSizeStore.setState({ linkCardSize: null, hasHydrated: true });
+  void DeviceStorage.removeItem(LINK_CARD_SIZE_STORAGE_KEY);
+}
+
+export { LINK_CARD_SIZE_STORAGE_KEY, clearLinkCardSize, useLinkCardSizeStore };

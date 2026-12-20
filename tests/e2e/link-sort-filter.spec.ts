@@ -338,7 +338,10 @@ test.describe("mobile links tab", () => {
     await closeCover(page);
     await expectTitles(page, TITLE_ASC);
 
-    await page.getByLabel("새 링크").click();
+    await page
+      .getByTestId("app-header")
+      .getByRole("button", { name: "새 링크", exact: true })
+      .click();
     await page.getByRole("textbox", { name: "URL", exact: true }).fill("https://example.com/new");
     await page.getByRole("textbox", { name: "제목", exact: true }).fill("다리미 사용법");
     const save = page.getByRole("button", { name: "저장", exact: true });
