@@ -82,6 +82,7 @@ for (const count of [1, 2, 3, 4]) {
       const chevron = more(page).locator("svg");
       await expect(chevron).toBeVisible();
       await expect(chevron).toHaveAttribute("aria-hidden", "true");
+      await expect(more(page).getByText("더보기", { exact: true })).toHaveCSS("font-size", "13px");
     }
     if (isWideProject()) {
       await expect(card(page)).toHaveCount(Math.min(count, 3));
@@ -98,12 +99,18 @@ for (const count of [1, 2, 3, 4]) {
         );
         const label = await boxOf(more(page).getByText("더보기", { exact: true }));
         expect(Math.abs(label.x - (await boxOf(heading)).x)).toBeLessThanOrEqual(1);
-        await page.setViewportSize({ width: 1120, height: 800 });
-        const arrow = await boxOf(more(page).locator("svg"));
-        const content = await boxOf(section(page));
-        expect(Math.abs(arrow.x + arrow.width - (content.x + content.width))).toBeLessThanOrEqual(
-          1,
-        );
+        for (const width of [1121, 1120]) {
+          await page.setViewportSize({ width, height: 800 });
+          const preview = await boxOf(section(page).getByTestId("home-link-preview").first());
+          expect(preview.width / preview.height).toBeCloseTo(width === 1121 ? 1.55 : 2, 2);
+          if (width === 1120) {
+            const arrow = await boxOf(more(page).locator("svg"));
+            const content = await boxOf(section(page));
+            expect(
+              Math.abs(arrow.x + arrow.width - (content.x + content.width)),
+            ).toBeLessThanOrEqual(1);
+          }
+        }
       }
       await expect(next(page)).toHaveCount(0);
       return;
@@ -126,8 +133,7 @@ for (const count of [1, 2, 3, 4]) {
       const moreLabel = await boxOf(more(page).getByText("더보기", { exact: true }));
       const arrow = await boxOf(more(page).locator("svg"));
       const gap = moreLabel.x - (nextBox.x + nextBox.width);
-      expect(gap).toBeGreaterThanOrEqual(4);
-      expect(gap).toBeLessThanOrEqual(8);
+      expect(gap).toBeCloseTo(4, 1);
       expect(Math.min(moreBox.width, moreBox.height)).toBeGreaterThanOrEqual(44);
       expect(moreBox.y).toBe(nextBox.y);
       expect(Math.abs(arrow.x + arrow.width - (cardBox.x + cardBox.width))).toBeLessThanOrEqual(1);
@@ -207,7 +213,7 @@ test("mobile home cards fill the tallest page without clipping or shifting the s
     const cardEndGap = current && bottom(track) - bottom(current);
     expect(track.height).toBe(initial.height);
     expect(below.y - track.y).toBe(reviewOffset);
-    expect(below.y - bottom(region)).toBe(24);
+    expect(below.y - bottom(region)).toBe(26);
     expect(sectionEndGap).toBe(0);
     if (current) expect(cardEndGap).toBe(0);
     evidence.push({

@@ -131,7 +131,38 @@ for (const showOptionalSections of [true, false]) {
       contentType: "application/json",
     });
     for (const { from, to, pixels } of gaps) {
-      expect(pixels, `${from} → ${to}`).toBeCloseTo(24, 1);
+      expect(pixels, `${from} → ${to}`).toBeCloseTo(isWideProject() ? 32 : 26, 1);
+    }
+    const padding = isWideProject() ? "32px" : "26px";
+    for (const { locator } of sections.slice(1)) {
+      await expect(locator).toHaveCSS("padding-top", padding);
+    }
+    for (const shelf of [
+      ...(showOptionalSections ? [frequentLinks] : []),
+      forgottenLinks,
+      recentLinks,
+    ]) {
+      await expect(shelf.getByRole("heading")).toHaveCSS(
+        "font-size",
+        isWideProject() ? "20px" : "19px",
+      );
+      await expect(shelf.getByRole("heading")).toHaveCSS("font-weight", "700");
+      const card = await boxOf(shelf.getByTestId("home-link-card").first());
+      const preview = await boxOf(shelf.getByTestId("home-link-preview").first());
+      expect(card.width).toBeCloseTo(isWideProject() ? 230 : 354, 1);
+      expect(preview.width / preview.height).toBeCloseTo(isWideProject() ? 1.55 : 2, 2);
+      const inset = isWideProject() ? 13 : 1;
+      expect(preview.x - card.x).toBeCloseTo(inset, 1);
+      expect(preview.y - card.y).toBeCloseTo(inset, 1);
+      expect(card.x + card.width - (preview.x + preview.width)).toBeCloseTo(inset, 1);
+      if (isWideProject()) {
+        const footer = await boxOf(
+          shelf.getByRole("link").first().locator(":scope > :last-child > :last-child"),
+        );
+        expect(card.y + card.height - (footer.y + footer.height)).toBeCloseTo(inset, 1);
+        const { width: sectionWidth, x: sectionLeft } = await boxOf(shelf);
+        expect(card.x - sectionLeft).toBeCloseTo(sectionWidth * (0.22 + 0.03), 1);
+      }
     }
   });
 }
@@ -148,6 +179,15 @@ test("opens the new home on direct entry and reload and shows unnamed skeletons 
   await page.goto("/home");
   await expect(page.getByTestId("home-skeleton")).toBeVisible();
   await expect(page.getByTestId("favorites-skeleton")).toBeVisible();
+  const previewSkeletons = page
+    .getByTestId("home-skeleton")
+    .getByTestId("home-link-preview-skeleton");
+  await expect(previewSkeletons).toHaveCount(isWideProject() ? 3 : 1);
+  const previewSkeleton = previewSkeletons.first();
+  const media = await boxOf(previewSkeleton);
+  const shell = await boxOf(previewSkeleton.locator(".."));
+  expect(media.width / media.height).toBeCloseTo(isWideProject() ? 1.55 : 2, 2);
+  expect(media.x - shell.x).toBeCloseTo(isWideProject() ? 13 : 1, 1);
   await expect(page.getByRole("heading", { name: "홈", level: 1 })).toHaveCount(1);
   await expect(page.getByRole("heading", { level: 2 })).toHaveCount(0);
   pending.release();

@@ -2,7 +2,6 @@ import * as React from "react";
 import { AccessibilityInfo, Pressable, View } from "react-native";
 
 import { Icon } from "@/components/ui/icon";
-import { Skeleton } from "@/components/ui/skeleton";
 import { LinkDeleteConfirm } from "@/features/links/components/link-delete-confirm";
 import {
   useDeleteLinkMutation,
@@ -22,7 +21,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { forgottenLinkReason } from "../lib/forgotten-link-reason";
 import { CardPager, PAGE_LIMIT } from "./card-pager";
 import { ForgottenExclusionConfirm } from "./forgotten-exclusion-confirm";
-import { HomeLinkCard } from "./home-link-card";
+import { HomeLinkCard, HomeLinkCardsSkeleton } from "./home-link-card";
 import { HomeSection } from "./home-section";
 
 import { useRouter } from "expo-router";
@@ -54,19 +53,10 @@ function focusTrigger(node: View | null) {
 
 function ForgottenLinksSkeleton({ isWide }: { isWide: boolean }) {
   return (
-    <View
-      aria-hidden
-      importantForAccessibility="no-hide-descendants"
-      className="flex-row gap-3"
+    <HomeLinkCardsSkeleton
+      isWide={isWide}
       testID="forgotten-links-skeleton"
-    >
-      {Array.from({ length: isWide ? PAGE_LIMIT : 1 }, (_, index) => (
-        <Skeleton
-          key={index}
-          className="h-44 flex-1 rounded-xl"
-        />
-      ))}
-    </View>
+    />
   );
 }
 
@@ -94,7 +84,7 @@ function ForgottenLinkActions({
     "size-7 items-center justify-center rounded-lg border border-border-soft bg-card group-active:bg-accent web:group-hover:bg-accent";
 
   return (
-    <View className="absolute right-1.5 top-1.5 z-10 flex-row gap-0.5">
+    <View className="absolute right-1.5 top-1.5 z-10 flex-row gap-0.5 web:min-[1121px]:right-[18px] web:min-[1121px]:top-[18px]">
       <Pressable
         ref={excludeRef}
         role="button"

@@ -99,6 +99,12 @@ test("pairs the visible sections on wide home, stacks at 1120 and moves below re
     );
     for (const width of [1280, 1121]) {
       await page.setViewportSize({ width, height: 800 });
+      const [actionColumn, reviewColumn] = await Promise.all([
+        boxOf(actions),
+        boxOf(section(page)),
+      ]);
+      expect(actionColumn.width / reviewColumn.width).toBeCloseTo(1.16, 2);
+      expect(reviewColumn.x - (actionColumn.x + actionColumn.width)).toBeCloseTo(36, 1);
       for (const area of [actions, section(page)]) {
         const headingBox = await boxOf(area.getByRole("heading"));
         const moreBox = await boxOf(area.getByRole("button", { name: /더보기$/ }));

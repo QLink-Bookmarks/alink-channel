@@ -44,15 +44,15 @@ function HomeSection({
       aria-labelledby={titleId}
       className={cn(
         "min-w-0 gap-3",
-        !inlineHeader && "web:min-[1121px]:flex-row web:min-[1121px]:gap-6",
-        showSeparator && "border-t border-border-soft pt-6",
+        !inlineHeader && "web:min-[1121px]:flex-row web:min-[1121px]:gap-[3%]",
+        showSeparator && "border-t border-border-soft pt-[26px] web:min-[769px]:pt-8",
       )}
     >
       <View
         className={cn(
           "min-w-0 flex-row flex-wrap items-center gap-x-2 gap-y-1.5",
           !inlineHeader &&
-            "web:min-[1121px]:w-[21%] web:min-[1121px]:shrink-0 web:min-[1121px]:flex-col web:min-[1121px]:items-start",
+            "web:min-[1121px]:w-[22%] web:min-[1121px]:shrink-0 web:min-[1121px]:flex-col web:min-[1121px]:items-start",
         )}
       >
         <View
@@ -69,7 +69,7 @@ function HomeSection({
             variant="h2"
             accessibilityRole="header"
             numberOfLines={1}
-            className="min-w-0 shrink border-0 pb-0 text-xl font-bold"
+            className="min-w-0 shrink border-0 pb-0 text-[19px] font-bold leading-[25px] web:min-[769px]:text-2xl web:min-[769px]:leading-[26px]"
           >
             {title}
           </Text>
@@ -98,7 +98,7 @@ function HomeSection({
                 onPress={onMore}
               >
                 <View className="flex-row items-center gap-0.5">
-                  <Text className="text-xs font-semibold text-muted-foreground web:group-hover:text-foreground">
+                  <Text className="text-base font-semibold text-muted-foreground web:group-hover:text-foreground">
                     {moreLabel}
                   </Text>
                   <Icon

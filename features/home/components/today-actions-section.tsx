@@ -226,9 +226,9 @@ function TodayActionsSection({
   if (!isWide || !renderAiReview) return actions;
   if (!actions) return renderAiReview(false);
   return (
-    <View className="gap-6 border-t border-border-soft pt-6 web:min-[1121px]:flex-row">
-      <View className="min-w-0 flex-[3]">{actions}</View>
-      <View className="min-w-0 flex-[2]">{renderAiReview(true)}</View>
+    <View className="gap-8 border-t border-border-soft pt-8 web:min-[1121px]:flex-row web:min-[1121px]:gap-9">
+      <View className="min-w-0 web:min-[1121px]:flex-[1.16]">{actions}</View>
+      <View className="min-w-0 web:min-[1121px]:flex-1">{renderAiReview(true)}</View>
     </View>
   );
 }
