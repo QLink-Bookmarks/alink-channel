@@ -606,9 +606,7 @@ test.describe("status colours meet AA", () => {
       await expect(saved).toBeHidden();
 
       await page.route("**/api/links/1", (route) =>
-        route.request().method() === "PATCH"
-          ? route.abort("internetdisconnected")
-          : route.fallback(),
+        route.request().method() === "PUT" ? route.abort("internetdisconnected") : route.fallback(),
       );
       await page.getByRole("button", { name: "수정", exact: true }).click();
       await sheet.getByPlaceholder("링크 제목").fill("실패할 제목");

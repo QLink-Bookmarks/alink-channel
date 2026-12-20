@@ -199,7 +199,11 @@ test.describe("keyboard focus ring", () => {
       await page.goto("/settings");
       await expectTheme(page, theme, accent);
       await expectRingContrast(page, page.getByRole("button", { name: "로그아웃" }), "로그아웃");
-      await expectRingContrast(page, page.getByRole("switch").first(), "리마인더 알림 switch");
+      const reminderSwitch = page
+        .getByText("리마인더 알림", { exact: true })
+        .locator("../..")
+        .getByRole("switch");
+      await expectRingContrast(page, reminderSwitch, "리마인더 알림 switch");
 
       await tabTo(page, focusableWith(page, "회원 탈퇴"));
       await page.keyboard.press("Enter");

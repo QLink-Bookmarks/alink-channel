@@ -143,19 +143,21 @@ for (const { isOwner, folderOwnerId, isPublic } of [
       },
     });
     await page.goto(isWideProject() ? "/links?linkId=1" : "/links/1");
-    if (isOwner) await expect(page.getByTestId("link-detail-copy")).toBeVisible();
-    await page.getByTestId("link-detail-edit").click();
+    const edit = page.getByTestId("link-detail-edit");
     const everyone = page.getByRole("radio", { name: "전체 공개" });
     const onlyMe = page.getByRole("radio", { name: "나만 보기" });
     if (isOwner !== true) {
+      await expect(page.getByTestId("link-detail-title")).toBeVisible();
+      await expect(edit).toHaveCount(0);
       await expect(page.getByRole("button", { name: /^공개 설정, / })).toHaveCount(0);
-      await expect(page.getByText("수정하기", { exact: true })).toBeVisible();
       await expect(page.getByText("공개 설정", { exact: true })).toHaveCount(0);
       await expect(onlyMe).toHaveCount(0);
       await expect(everyone).toHaveCount(0);
       expect(state.requests.some(({ method }) => method === "PUT")).toBe(false);
       return;
     }
+    await expect(page.getByTestId("link-detail-copy")).toBeVisible();
+    await edit.click();
     await expect(onlyMe).toBeChecked();
     await everyone.click();
     await page.getByRole("button", { name: "저장", exact: true }).click();
@@ -198,15 +200,19 @@ test("a private folder overrides stale public link details", async ({ page }) =>
 
   const onlyMe = page.getByRole("radio", { name: "나만 보기" });
   const everyone = page.getByRole("radio", { name: "전체 공개" });
+  const foldersLoaded = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/api/folders" && response.request().method() === "GET",
+  );
   try {
     await page.goto(isWideProject() ? `/links?linkId=${link.id}` : `/links/${link.id}`);
     await page.getByTestId("link-detail-edit").click();
-    await expect(page.getByText("폴더 공개 상태를 확인하는 중이에요.")).toBeVisible();
-    await expect(everyone).toHaveCount(0);
-    await expect(onlyMe).toHaveCount(0);
+    await expect(onlyMe).toBeChecked();
+    await expect(everyone).toBeDisabled();
   } finally {
     release();
   }
+  await foldersLoaded;
   await expect(onlyMe).toBeChecked();
   await expect(everyone).toBeDisabled();
 });
@@ -243,14 +249,6 @@ for (const committed of [false, true]) {
       links: [link],
       details: { [link.id]: makeDetail(link, { isOwner: true, isPublic: false }) },
       handlers: {
-        "PATCH /api/links/1": (route, request) => {
-          const { title } = request.postDataJSON() as { title: string };
-          state.details[link.id] = {
-            ...state.details[link.id],
-            title,
-          };
-          return route.fulfill({ json: envelope(state.details[link.id]) });
-        },
         "PUT /api/links/1/privacy": (route, request) => {
           const { isPublic } = request.postDataJSON() as { isPublic: boolean };
           if (failPrivacy) {
@@ -288,12 +286,7 @@ for (const committed of [false, true]) {
       expect.arrayContaining([expect.objectContaining({ method: "GET", path: "/api/links/1" })]),
     );
 
-    if (committed) {
-      await expect(save).toBeDisabled();
-      await page.getByRole("button", { name: "취소", exact: true }).click();
-    } else {
-      await save.click();
-    }
+    await save.click();
     await expect(title).toHaveCount(0);
     const toolbar = page.getByTestId("link-detail-toolbar");
     const share = toolbar.getByTestId("link-detail-share");
@@ -305,8 +298,7 @@ for (const committed of [false, true]) {
     const writesForEdit = () =>
       state.requests.filter(
         ({ method, path }) =>
-          (method === "PATCH" && path === "/api/links/1") ||
-          (method === "PUT" && path === "/api/links/1/privacy"),
+          method === "PUT" && (path === "/api/links/1" || path === "/api/links/1/privacy"),
       );
     expect(writesForEdit()).toHaveLength(committed ? 2 : 3);
     await page.keyboard.press("Enter");
@@ -323,7 +315,7 @@ for (const committed of [false, true]) {
 
     const writes = writesForEdit();
     expect(writes.map(({ path, body }) => [path, body])).toEqual([
-      ["/api/links/1", { title: "이름과 함께 변경" }],
+      ["/api/links/1", expect.objectContaining({ title: "이름과 함께 변경" })],
       ["/api/links/1/privacy", { isPublic: true }],
       ...(committed ? [] : [["/api/links/1/privacy", { isPublic: true }]]),
       ["/api/links/1/privacy", { isPublic: false }],

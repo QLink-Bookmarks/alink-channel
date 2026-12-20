@@ -1,7 +1,7 @@
 import { type Locator, type Page, expect, test } from "@playwright/test";
 
 import { boxOf, cssOf, isWideProject } from "./support/helpers";
-import { type MockFolder, makeDetail, makeLink, mockApi } from "./support/mock-api";
+import { type MockFolder, makeDetail, makeLink, mockApi, scroll } from "./support/mock-api";
 
 // #57 follow-up: on the mobile folder detail header the title sits right after the back button
 // (8px gap), so its left edge stays put whatever the role-dependent actions on the right are.
@@ -115,16 +115,22 @@ test.describe("mobile folder detail header title", () => {
   test("the shared folder title has the same position with ownership unknown or known", async ({
     page,
   }) => {
-    const state = await setup(page);
-    const foldersWithOwners = state.folders;
-    state.folders = foldersWithOwners.map((folder) =>
-      folder.id === OWNED_SHARED.id ? { ...folder, ownerId: undefined } : folder,
+    await setup(page);
+    const folderList = (url: URL) => url.pathname === "/api/folders";
+    await page.route(folderList, (route) =>
+      route.fulfill({
+        json: scroll(
+          FOLDERS.map((folder) =>
+            folder.id === OWNED_SHARED.id ? { ...folder, ownerId: undefined } : folder,
+          ),
+        ),
+      }),
     );
     await openFolder(page, OWNED_SHARED);
     await expect(rightActions(page)).toHaveCount(0);
     const before = await expectTitleAfterBack(page, "owner unknown");
 
-    state.folders = foldersWithOwners;
+    await page.unroute(folderList);
     await openFolder(page, OWNED_SHARED);
     await expect(header(page).getByRole("button", { name: "폴더 공유" })).toBeVisible();
     const after = await expectTitleAfterBack(page, "owner");
