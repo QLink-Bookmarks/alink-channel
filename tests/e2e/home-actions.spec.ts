@@ -115,7 +115,7 @@ test("shows only due actions in order with the total, dates, icons and a two-lin
   const state = await setup(page, [...todos].reverse());
   await page.goto("/home");
   await expect(titles(page)).toHaveText([longText, "오늘 알림", "반복 알림"]);
-  await expect(section(page).getByText("3개", { exact: true })).toBeVisible();
+  await expect(section(page).getByText("3개", { exact: true })).toHaveCount(0);
   await expect(section(page).getByText("오늘 확인해야할 액션이 3개 있어요!")).toBeVisible();
   await expect(section(page).getByText(/기한이 지난/)).toHaveCount(0);
   const yesterday = new Date(todos[0].reminderAt!);
@@ -231,7 +231,7 @@ test("moves completed rows after open ones, restores order on undo, and keeps th
   expect(state.todos.map((item) => Boolean(item.completedAt))).toEqual([true, false, true]);
   await reloadHome(page);
   await expect(titles(page)).toHaveText(["액션 2"]);
-  await expect(section(page).getByText("1개", { exact: true })).toBeVisible();
+  await expect(section(page).getByText("오늘 확인해야할 액션이 1개 있어요!")).toBeVisible();
   if (isWideProject()) await page.getByRole("button", { name: "액션", exact: true }).click();
   else await page.getByText("액션", { exact: true }).last().click();
   await expect(page.getByRole("checkbox", { name: "완료 취소, 액션 1" })).toBeChecked();
@@ -303,7 +303,7 @@ test("mobile home keeps its completed row after returning from a linked detail",
   await expect(page).toHaveURL(/\/home$/);
   await expect(titles(page)).toHaveText(["액션 1"]);
   await expect(check(page, "액션 1")).toBeChecked();
-  await expect(section(page).getByText("1개", { exact: true })).toBeVisible();
+  await expect(section(page).getByText("오늘 확인해야할 액션이 1개 있어요!")).toBeVisible();
   await reloadHome(page);
   await expect(section(page)).toHaveCount(0);
 });

@@ -181,7 +181,6 @@ function TodayActionsSection({
     actions = (
       <HomeSection
         title={TITLE}
-        count={sectionCount}
         introduction={
           sectionCount === undefined ? undefined : (
             <>

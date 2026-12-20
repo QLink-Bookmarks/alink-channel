@@ -84,6 +84,10 @@ test("pairs the visible sections on wide home, stacks at 1120 and moves below re
   const recent = page.getByRole("region", { name: "최근에 저장한 링크" });
   await expect(rows(page)).toHaveCount(3);
   await expect(actions).toBeVisible();
+  await expect(actions.getByText("오늘 확인해야할 액션이 6개 있어요!")).toBeVisible();
+  await expect(actions.getByText("6개", { exact: true })).toHaveCount(0);
+  await expect(section(page).getByText(introduction(4))).toBeVisible();
+  await expect(section(page).getByText("4개", { exact: true })).toHaveCount(0);
   if (isWideProject()) {
     const actionBox = (await actions.boundingBox())!;
     const failedBox = (await section(page).boundingBox())!;
@@ -157,7 +161,7 @@ test("shows the first three owned failures in new-to-old order with the favicon 
   await page.goto("/home");
   expect(new URL((await request).url()).searchParams.get("isOwner")).toBe("true");
   await expect(section(page).getByText(introduction(4))).toBeVisible();
-  await expect(section(page).getByText("4개", { exact: true })).toBeVisible();
+  await expect(section(page).getByText("4개", { exact: true })).toHaveCount(0);
   await expect(rows(page)).toHaveCount(3);
   for (const [index, link] of links.slice(0, 3).entries()) {
     await expect(rows(page).nth(index)).toHaveAccessibleName(`${link.title}, 수정해서 다시 정리`);

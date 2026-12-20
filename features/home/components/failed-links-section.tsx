@@ -206,7 +206,6 @@ function useFailedLinksSection({
         >
           <HomeSection
             title={FAILED_LINKS_TITLE}
-            count={count}
             introduction={
               count === undefined ? undefined : (
                 <>
