@@ -210,7 +210,11 @@ function HomeScreen({ isWide }: { isWide: boolean }) {
   return (
     <ScrollView
       className="flex-1"
-      contentContainerClassName={isWide ? "grow px-6 py-7" : "grow px-4 pt-4 pb-20"}
+      contentContainerClassName={
+        isWide
+          ? "grow px-6 py-7 web:min-[1121px]:pl-12 web:min-[1121px]:pr-10"
+          : "grow px-[18px] pt-4 pb-20"
+      }
       contentInsetAdjustmentBehavior="automatic"
       refreshControl={
         !isWide && !isMobileWeb ? (
@@ -248,10 +252,10 @@ function HomeScreen({ isWide }: { isWide: boolean }) {
       {isLoading && !previous ? (
         <View className="gap-8">
           <HomeSkeleton isWide={isWide} />
-          <View className="web:min-[1121px]:pl-[23%]">
+          <View className="web:min-[1121px]:pl-[25%]">
             <FrequentLinksSkeleton isWide={isWide} />
           </View>
-          <View className="web:min-[1121px]:pl-[23%]">
+          <View className="web:min-[1121px]:pl-[25%]">
             <ForgottenLinksSkeleton isWide={isWide} />
           </View>
         </View>
@@ -262,7 +266,7 @@ function HomeScreen({ isWide }: { isWide: boolean }) {
         />
       ) : (
         <View
-          className="flex-1 gap-6 web:min-[769px]:[&>[data-testid=failed-links-section]]:border-t web:min-[769px]:[&>[data-testid=failed-links-section]]:border-border-soft web:min-[769px]:[&>[data-testid=failed-links-section]]:pt-6"
+          className="flex-1 gap-[26px] web:min-[769px]:gap-8 web:min-[769px]:[&>[data-testid=failed-links-section]]:border-t web:min-[769px]:[&>[data-testid=failed-links-section]]:border-border-soft web:min-[769px]:[&>[data-testid=failed-links-section]]:pt-8"
           testID="home-content"
         >
           <FavoritesSection {...(previous?.favorites ?? favoritesProps)} />
@@ -270,11 +274,11 @@ function HomeScreen({ isWide }: { isWide: boolean }) {
             count={summary?.dueTodoCount}
             isWide={isWide}
             isRefreshing={isRefreshing}
-            aiReview={isWide ? failedLinks.section : undefined}
+            renderAiReview={isWide ? failedLinks.renderSection : undefined}
           />
           <View
             ref={followingSectionsRef}
-            className="gap-6"
+            className="gap-[26px] web:min-[769px]:gap-8"
           >
             {shouldLoadFrequent ? (
               <FrequentLinksSection
@@ -310,7 +314,7 @@ function HomeScreen({ isWide }: { isWide: boolean }) {
               isRefreshing={isRefreshing}
             />
           </View>
-          {isWide ? null : failedLinks.section}
+          {isWide ? null : failedLinks.renderSection?.()}
         </View>
       )}
       {failedLinks.editor}

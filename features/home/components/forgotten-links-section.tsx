@@ -1,9 +1,7 @@
 import * as React from "react";
 import { AccessibilityInfo, Pressable, View } from "react-native";
 
-import { buttonVariants } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Text } from "@/components/ui/text";
+import { Icon } from "@/components/ui/icon";
 import { LinkDeleteConfirm } from "@/features/links/components/link-delete-confirm";
 import {
   useDeleteLinkMutation,
@@ -23,10 +21,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { forgottenLinkReason } from "../lib/forgotten-link-reason";
 import { CardPager, PAGE_LIMIT } from "./card-pager";
 import { ForgottenExclusionConfirm } from "./forgotten-exclusion-confirm";
-import { HomeLinkCard } from "./home-link-card";
+import { HomeLinkCard, HomeLinkCardsSkeleton } from "./home-link-card";
 import { HomeSection } from "./home-section";
 
 import { useRouter } from "expo-router";
+import { EyeOff, Trash2 } from "lucide-react-native/icons";
 
 const FORGOTTEN_LINKS_TITLE = "잊고 있던 링크";
 const FORGOTTEN_LINKS_INTRODUCTION = "잊고 계셨던 링크들이에요! 오랜만에 열어볼까요?";
@@ -36,7 +35,6 @@ const FORGOTTEN_LINKS_PREVIEW_PARAMS = {
   size: PAGE_LIMIT,
   includeTodos: false,
 };
-const ACTION_CLASS_NAME = "!h-11 min-w-0 flex-1 rounded-[10px] bg-accent px-1 shadow-none";
 const isWeb = process.env.EXPO_OS === "web";
 
 type Action = {
@@ -55,59 +53,58 @@ function focusTrigger(node: View | null) {
 
 function ForgottenLinksSkeleton({ isWide }: { isWide: boolean }) {
   return (
-    <View
-      aria-hidden
-      importantForAccessibility="no-hide-descendants"
-      className="flex-row gap-3"
+    <HomeLinkCardsSkeleton
+      isWide={isWide}
       testID="forgotten-links-skeleton"
-    >
-      {Array.from({ length: isWide ? PAGE_LIMIT : 1 }, (_, index) => (
-        <Skeleton
-          key={index}
-          className="h-56 flex-1 rounded-xl"
-        />
-      ))}
-    </View>
+    />
   );
 }
 
 function ForgottenLinkActions({
   title,
   isActive,
-  isWide,
   isExcluding,
+  isDeleting,
   onAction,
 }: {
   title: string;
   isActive: boolean;
-  isWide: boolean;
   isExcluding: boolean;
+  isDeleting: boolean;
   onAction: (kind: "exclude" | "delete", trigger: View | null) => void;
 }) {
   const excludeRef = React.useRef<View>(null);
   const deleteRef = React.useRef<View>(null);
-  const isNativeWide = !isWeb && isWide;
+  const isPending = isExcluding || isDeleting;
   const actionClass = cn(
-    buttonVariants({ variant: "ghost", size: isNativeWide ? null : undefined }),
-    ACTION_CLASS_NAME,
-    isNativeWide && "shrink",
-    isExcluding && "opacity-50",
+    "group size-11 items-center justify-center rounded-xl web:outline-none web:focus-visible:ring-[3px] web:focus-visible:ring-ring",
+    isPending && "opacity-50",
   );
+  const iconSurfaceClass =
+    "size-7 items-center justify-center rounded-lg border border-border-soft bg-card group-active:bg-accent web:group-hover:bg-accent";
 
   return (
-    <View className="flex-row gap-2 border-t border-border-soft p-3">
+    <View className="absolute right-1.5 top-1.5 z-10 flex-row gap-0.5 web:min-[1121px]:right-[18px] web:min-[1121px]:top-[18px]">
       <Pressable
         ref={excludeRef}
         role="button"
         className={actionClass}
         accessibilityLabel={`${title} ${isExcluding ? "제외 중..." : "제외"}`}
         tabIndex={isWeb && !isActive ? -1 : undefined}
-        disabled={isExcluding}
+        disabled={isPending}
         onPress={() => onAction("exclude", excludeRef.current)}
       >
-        <Text className="text-sm font-semibold text-foreground">
-          {isExcluding ? "제외 중..." : "제외"}
-        </Text>
+        <View
+          aria-hidden
+          className={iconSurfaceClass}
+          pointerEvents="none"
+        >
+          <Icon
+            as={EyeOff}
+            size={14}
+            className="text-foreground"
+          />
+        </View>
       </Pressable>
       <Pressable
         ref={deleteRef}
@@ -115,10 +112,20 @@ function ForgottenLinkActions({
         className={actionClass}
         accessibilityLabel={`${title} 삭제`}
         tabIndex={isWeb && !isActive ? -1 : undefined}
-        disabled={isExcluding}
+        disabled={isPending}
         onPress={() => onAction("delete", deleteRef.current)}
       >
-        <Text className="text-sm font-semibold text-destructive">삭제</Text>
+        <View
+          aria-hidden
+          className={iconSurfaceClass}
+          pointerEvents="none"
+        >
+          <Icon
+            as={Trash2}
+            size={14}
+            className="text-destructive"
+          />
+        </View>
       </Pressable>
     </View>
   );
@@ -147,7 +154,7 @@ function ForgottenLinksSection({
   const { enableForgottenExclusionConfirmSkipped } = useSaveForgottenExclusionConfirmSkipped();
   const { mutateAsync: exclude } = useSetLinkForgottenExclusionMutation();
   const [action, setAction] = React.useState<Action | null>(null);
-  const { mutateAsync: deleteLink } = useDeleteLinkMutation(action?.id ?? 0);
+  const { mutateAsync: deleteLink, isPending: isDeleting } = useDeleteLinkMutation(action?.id ?? 0);
   const [skipNext, setSkipNext] = React.useState(false);
   const [isExcluding, setIsExcluding] = React.useState(false);
   const activeAction = React.useRef<Action>(null);
@@ -271,12 +278,12 @@ function ForgottenLinksSection({
           if (focus) focusTargets.current.set(link.id, focus);
           else focusTargets.current.delete(link.id);
         }}
-        actions={
+        previewActions={
           <ForgottenLinkActions
             title={link.title}
             isActive={isActive}
-            isWide={isWide}
             isExcluding={isExcluding && action?.id === link.id}
+            isDeleting={isDeleting && action?.id === link.id}
             onAction={(kind, trigger) => handleAction(kind, link.id, index, trigger)}
           />
         }
@@ -285,7 +292,7 @@ function ForgottenLinksSection({
   }));
 
   return (
-    <>
+    <View className="min-w-0">
       <CardPager
         title={FORGOTTEN_LINKS_TITLE}
         introduction={FORGOTTEN_LINKS_INTRODUCTION}
@@ -314,7 +321,7 @@ function ForgottenLinksSection({
         }}
         triggerRef={triggerRef}
       />
-    </>
+    </View>
   );
 }
 

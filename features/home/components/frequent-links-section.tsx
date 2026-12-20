@@ -1,11 +1,8 @@
-import { View } from "react-native";
-
-import { Skeleton } from "@/components/ui/skeleton";
 import type { LinkListItem } from "@/features/links/types";
 
 import { frequentLinkReason } from "../lib/frequent-link-reason";
 import { CardPager, PAGE_LIMIT } from "./card-pager";
-import { HomeLinkCard } from "./home-link-card";
+import { HomeLinkCard, HomeLinkCardsSkeleton } from "./home-link-card";
 import { HomeSection } from "./home-section";
 
 import { useRouter } from "expo-router";
@@ -21,19 +18,10 @@ const FREQUENT_LINKS_PREVIEW_PARAMS = {
 
 function FrequentLinksSkeleton({ isWide }: { isWide: boolean }) {
   return (
-    <View
-      aria-hidden
-      importantForAccessibility="no-hide-descendants"
-      className="flex-row gap-3"
+    <HomeLinkCardsSkeleton
+      isWide={isWide}
       testID="frequent-links-skeleton"
-    >
-      {Array.from({ length: isWide ? PAGE_LIMIT : 1 }, (_, index) => (
-        <Skeleton
-          key={index}
-          className="h-44 flex-1 rounded-xl"
-        />
-      ))}
-    </View>
+    />
   );
 }
 
