@@ -74,6 +74,7 @@ type TextProps = React.ComponentProps<typeof RNText> &
   React.RefAttributes<typeof RNText> &
   TextVariantProps & {
     asChild?: boolean;
+    tabIndex?: -1 | 0;
   };
 
 function Text({ className, asChild = false, variant = "default", ...props }: TextProps) {

@@ -9,6 +9,7 @@ import { ExternalLink } from "lucide-react-native/icons";
 type ExcerptContinueLinkProps = {
   /** The original page, opened with the system handler. */
   url: string;
+  onOpenOriginal?: () => void;
 };
 
 // The 20pt line + 12pt above and below = 44pt; 6pt to each side.
@@ -22,7 +23,7 @@ function handleLongPress() {}
  * Native: "이어 읽기" inside the excerpt paragraph. A nested Text takes no hitSlop, so an
  * inline Pressable reaches 44pt instead. A short press opens the original.
  */
-function ExcerptContinueLink({ url }: ExcerptContinueLinkProps) {
+function ExcerptContinueLink({ url, onOpenOriginal }: ExcerptContinueLinkProps) {
   return (
     <Pressable
       accessibilityLabel="이어 읽기"
@@ -31,7 +32,10 @@ function ExcerptContinueLink({ url }: ExcerptContinueLinkProps) {
       hitSlop={EXCERPT_LINK_HIT_SLOP}
       testID="link-detail-continue"
       onLongPress={handleLongPress}
-      onPress={() => openLinkUrl(url)}
+      onPress={() => {
+        openLinkUrl(url);
+        onOpenOriginal?.();
+      }}
     >
       <Text className="text-[13px] font-semibold leading-5 text-foreground underline">
         이어 읽기

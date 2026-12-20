@@ -159,7 +159,9 @@ for (const { isOwner, folderOwnerId, isPublic } of [
     await expect(onlyMe).toBeChecked();
     await everyone.click();
     await page.getByRole("button", { name: "저장", exact: true }).click();
-    await expect(page.getByText("수정했어요.")).toBeVisible();
+    await expect(
+      page.getByTestId("toast-card").getByText("수정했어요.", { exact: true }),
+    ).toBeVisible();
     expect(state.details[link.id].isPublic).toBe(true);
     await page.getByTestId("link-detail-edit").click();
     await expect(everyone).toBeChecked();
@@ -837,8 +839,9 @@ for (const kind of [
       return;
     }
     if (shouldRetry) {
+      const toast = page.getByTestId("toast-card").filter({ hasText: "AI 정리 실패" });
       await expect(
-        page.getByText("링크는 나만 보기로 저장됐어요. 다음 시도에서 접수 여부를 확인해요."),
+        toast.getByText("링크는 나만 보기로 저장됐어요. 다음 시도에서 접수 여부를 확인해요."),
       ).toBeVisible();
       await expect(formUrl).toHaveValue(url);
       await expect(page.getByRole("textbox", { name: "메모", exact: true })).toHaveValue(
@@ -892,7 +895,6 @@ for (const kind of [
         folderId: destination.id,
         isPublic: false,
         memo: "숨길 메모",
-        access: "MEMBER",
         sourceType: "INPUT",
         tags: [],
         title: "example.com/private-ai",

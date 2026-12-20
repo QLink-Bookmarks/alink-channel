@@ -25,6 +25,7 @@ type LinkDetailHeadProps = {
   status?: LinkDetail["status"];
   workModel?: string | null;
   readOnly?: boolean;
+  onOpenOriginal?: () => void;
 };
 
 const SOURCE_HIT_SLOP = { top: 12, bottom: 12, left: 4, right: 4 };
@@ -41,14 +42,17 @@ function LinkDetailHeadBase({
   status,
   workModel,
   readOnly = false,
+  onOpenOriginal,
 }: LinkDetailHeadProps) {
   const domain = React.useMemo(() => getDomainFromUrl(url), [url]);
   const statusMeta = formatLinkStatus(status, workModel);
   const hasImage = Boolean(thumbnailUrl);
   const canOpenOriginal = !readOnly || isPreviewableUrl(url);
   const handleOpenOriginal = React.useCallback(() => {
-    if (canOpenOriginal) openLinkUrl(url);
-  }, [canOpenOriginal, url]);
+    if (!canOpenOriginal) return;
+    openLinkUrl(url);
+    onOpenOriginal?.();
+  }, [canOpenOriginal, onOpenOriginal, url]);
 
   return (
     <>

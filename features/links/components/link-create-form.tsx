@@ -11,12 +11,6 @@ import { ActivityIndicator } from "@/components/ui/activity-indicator";
 import { type DateValue } from "@/components/ui/date-picker";
 import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  usePopoverContext,
-} from "@/components/ui/popover";
 import { Text } from "@/components/ui/text";
 import { type TimeValue } from "@/components/ui/time-picker";
 import {
@@ -57,13 +51,21 @@ import { useLinkPreviewQuery } from "../queries";
 import type { LinkDetail, LinkPreview } from "../types";
 import { LinkCreateBottomBar, type LinkCreateProviderState } from "./link-create-bottom-bar";
 import { LinkCreateMemoActions } from "./link-create-memo-actions";
+import {
+  LinkFolderField,
+  LinkFormField,
+  LinkTitleInput,
+  TITLE_MAX_LENGTH,
+  URL_PLACEHOLDER,
+  URL_REQUIRED_ERROR,
+} from "./link-form-fields";
 import { UnsavedChangesDialog } from "./unsaved-changes-dialog";
 
 import { isAxiosError } from "axios";
 import * as Clipboard from "expo-clipboard";
 import { Image } from "expo-image";
 import { type Href, useRouter } from "expo-router";
-import { ChevronDown, ChevronRight, FolderOpen, QrCode } from "lucide-react-native/icons";
+import { QrCode } from "lucide-react-native/icons";
 
 type LinkCreateFormMode = "wide" | "mobile";
 type MobileSheetStep = "form" | "folder-picker" | "ai-model-picker";
@@ -105,17 +107,12 @@ const defaultFolder: FolderDraft = {
 
 const defaultWeekdays: WeekdayValue[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
-const TITLE_MAX_LENGTH = 300;
-const URL_PLACEHOLDER = "https://www.example.com";
-const URL_REQUIRED_ERROR = "URL을 입력해주세요.";
 const TITLE_REQUIRED_ERROR = "저장하려면 제목이 필요해요";
 const TITLE_TOO_LONG_ERROR = `제목은 ${TITLE_MAX_LENGTH}자 이내로 입력해주세요.`;
 const URL_HELP = "복사해 둔 링크가 있으면 자동으로 채워요";
 const TITLE_LABEL_TAIL = "· AI 정리는 비워도 돼요";
-const TITLE_PLACEHOLDER = "링크 제목";
 const FOLDER_HELP = "비워 두면 AI 정리가 폴더를 골라요";
 const PREVIEW_LOADING_LABEL = "미리보기를 불러오는 중";
-const POPOVER_FOLDER_LIST_MAX_HEIGHT = 200;
 
 function createInitialTodos(): TodoDraftEditorItem[] {
   return [];
@@ -898,7 +895,7 @@ function LinkCreateForm({
     />
   );
   const urlField = (
-    <FormField
+    <LinkFormField
       error={errors.url}
       help={url.trim() ? null : URL_HELP}
       label="URL"
@@ -923,62 +920,37 @@ function LinkCreateForm({
       ) : (
         urlInput
       )}
-    </FormField>
+    </LinkFormField>
   );
   const titleField = (
-    <FormField
+    <LinkFormField
       error={errors.title}
       label="제목"
       labelTail={TITLE_LABEL_TAIL}
     >
       <TitleField isLoading={isPreviewLoading}>
-        <Input
-          accessibilityLabel="제목"
-          aria-invalid={Boolean(errors.title)}
-          className={cn(
-            "rounded-xl px-3.5",
-            isMobile ? "h-11 text-base" : "h-10 text-sm",
-            isPreviewLoading && "pr-10",
-            errors.title && "border-destructive/70",
-          )}
+        <LinkTitleInput
+          error={errors.title}
+          isMobile={isMobile}
+          className={isPreviewLoading ? "pr-10" : undefined}
           value={title}
           editable={!fieldsDisabled}
-          maxLength={TITLE_MAX_LENGTH}
-          placeholder={TITLE_PLACEHOLDER}
           onBlur={handleTitleBlur}
           onChangeText={handleTitleChange}
         />
       </TitleField>
-    </FormField>
+    </LinkFormField>
   );
   const folderField = (
-    <FormField
+    <LinkFolderField
+      disabled={fieldsDisabled}
       help={folder.id == null ? FOLDER_HELP : null}
-      label="폴더"
-    >
-      {isMobile ? (
-        <FolderTrigger
-          disabled={fieldsDisabled}
-          isMobile
-          label={folder.label}
-          onPress={() => setMobileSheetStep("folder-picker")}
-        />
-      ) : (
-        <Popover>
-          <PopoverTrigger asChild>
-            <FolderTrigger
-              disabled={fieldsDisabled}
-              isMobile={false}
-              label={folder.label}
-            />
-          </PopoverTrigger>
-          <FolderPickerPopoverContent
-            selectedFolderId={folder.id ? Number(folder.id) : null}
-            onSelect={handleFolderSelect}
-          />
-        </Popover>
-      )}
-    </FormField>
+      isMobile={isMobile}
+      label={folder.label}
+      selectedFolderId={folder.id ? Number(folder.id) : null}
+      onOpenPicker={() => setMobileSheetStep("folder-picker")}
+      onSelect={handleFolderSelect}
+    />
   );
   const visibilityField = (
     <VisibilityField
@@ -1103,113 +1075,6 @@ function GroupTitle({ children }: { children: React.ReactNode }) {
     >
       {children}
     </Text>
-  );
-}
-
-function FormField({
-  children,
-  error,
-  help,
-  label,
-  labelTail,
-}: {
-  children: React.ReactNode;
-  error?: string;
-  help?: string | null;
-  label: string;
-  labelTail?: string;
-}) {
-  return (
-    <View className="min-w-0 gap-1.5">
-      <View className="flex-row items-center gap-1.5">
-        <Text className="text-xs font-semibold text-muted-foreground">{label}</Text>
-        {labelTail ? (
-          <Text className="text-xs font-medium text-muted-foreground">{labelTail}</Text>
-        ) : null}
-      </View>
-      {children}
-      {error ? (
-        <Text className="text-xs font-medium leading-[17px] text-destructive">{error}</Text>
-      ) : help ? (
-        <Text className="text-xs leading-[17px] text-muted-foreground">{help}</Text>
-      ) : null}
-    </View>
-  );
-}
-
-const FolderTrigger = React.forwardRef<
-  View,
-  { isMobile: boolean; label: string } & Omit<React.ComponentProps<typeof Pressable>, "children">
->(function FolderTrigger({ isMobile, label, ...props }, ref) {
-  return (
-    <Pressable
-      ref={ref}
-      accessibilityLabel={`폴더, ${label}`}
-      accessibilityRole="button"
-      className={cn(
-        "flex-row items-center gap-2 rounded-xl border border-input bg-background px-3.5 active:bg-accent web:hover:border-primary",
-        isMobile ? "h-11" : "h-10",
-      )}
-      {...props}
-    >
-      <Icon
-        as={FolderOpen}
-        size={isMobile ? 18 : 16}
-        className="shrink-0 text-foreground"
-      />
-      <Text
-        className={cn("min-w-0 flex-1 text-foreground", isMobile ? "text-base" : "text-sm")}
-        numberOfLines={1}
-      >
-        {label}
-      </Text>
-      <Icon
-        as={isMobile ? ChevronRight : ChevronDown}
-        size={14}
-        className="shrink-0 text-muted-foreground"
-      />
-    </Pressable>
-  );
-});
-
-function FolderPickerPopoverContent({
-  selectedFolderId,
-  onSelect,
-}: {
-  selectedFolderId: number | null;
-  onSelect: (selection: FolderPickerSelection) => void;
-}) {
-  const popoverContext = usePopoverContext();
-  const isAddingFolderRef = React.useRef(false);
-
-  const handleAddDialogOpenChange = React.useCallback((open: boolean) => {
-    isAddingFolderRef.current = open;
-  }, []);
-
-  const handleInteractOutside = React.useCallback((event: { preventDefault: () => void }) => {
-    if (isAddingFolderRef.current) {
-      event.preventDefault();
-    }
-  }, []);
-
-  return (
-    <PopoverContent
-      align="start"
-      side="bottom"
-      className="w-80 p-3 web:max-h-[calc(var(--radix-popover-content-available-height)-16px)]"
-      onInteractOutside={handleInteractOutside}
-    >
-      <FolderPickerList
-        className="min-h-0 shrink"
-        listMaxHeight={POPOVER_FOLDER_LIST_MAX_HEIGHT}
-        selectedFolderId={selectedFolderId}
-        onAddDialogOpenChange={handleAddDialogOpenChange}
-        onSelect={(selection) => {
-          onSelect(selection);
-          popoverContext.onOpenChange(false);
-        }}
-      />
-    </PopoverContent>
   );
 }
 

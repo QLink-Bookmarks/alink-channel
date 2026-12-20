@@ -10,6 +10,7 @@ it("renders section props and replaces its contents with its own error line", ()
       title="오늘의 액션"
       count={4}
       introduction="오늘 확인할 액션"
+      moreLabel="액션 전체"
       onMore={onMore}
     >
       <Text>액션 목록</Text>
@@ -19,6 +20,7 @@ it("renders section props and replaces its contents with its own error line", ()
   expect(screen.getByRole("heading", { name: "오늘의 액션" })).toBeTruthy();
   expect(screen.getByText("4개")).toBeTruthy();
   expect(screen.getByText("오늘 확인할 액션")).toBeTruthy();
+  expect(screen.getByText("액션 전체")).toBeTruthy();
   fireEvent.press(screen.getByRole("button", { name: "오늘의 액션 더보기" }));
   expect(onMore).toHaveBeenCalledTimes(1);
 

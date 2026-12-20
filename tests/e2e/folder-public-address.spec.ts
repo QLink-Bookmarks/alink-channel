@@ -219,7 +219,9 @@ test("copies the full address even when the origin truncates and opens a logged-
     expect(box.x + box.width).toBeLessThanOrEqual(390 - 12);
   }
   await copy.click();
-  await expect(page.getByText(COPY_SUCCESS)).toBeVisible();
+  await expect(
+    page.getByTestId("toast-card").getByText(COPY_SUCCESS, { exact: true }),
+  ).toBeVisible();
   await expect(choices).toBeVisible();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toBe(`${origin}${PATH}`);
@@ -270,7 +272,7 @@ test("shows a selectable full address after clipboard failure and supports keybo
   const { trigger, everyone, copy, choices } = controls(page);
   await trigger.click();
   await copy.click();
-  await expect(page.getByText(COPY_ERROR)).toBeVisible();
+  await expect(page.getByTestId("toast-card").getByText(COPY_ERROR, { exact: true })).toBeVisible();
   const fullAddress = new URL(PATH, page.url()).href;
   const expanded = choices.getByText(fullAddress, { exact: true });
   await expect(expanded).toBeVisible();
