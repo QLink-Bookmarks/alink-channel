@@ -22,7 +22,7 @@ function Switch({
         Platform.select({
           web: "peer inline-flex outline-none transition-all focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed",
         }),
-        props.checked ? "shadow-qlink-sm" : "bg-input shadow-sm shadow-black/5 dark:bg-input/80",
+        props.checked ? "shadow-akalinki-sm" : "bg-input shadow-sm shadow-black/5 dark:bg-input/80",
         props.disabled && "opacity-50",
         className,
       )}

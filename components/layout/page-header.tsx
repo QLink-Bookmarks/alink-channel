@@ -65,7 +65,7 @@ function PageHeader({
           {actions}
           {primaryAction ? (
             <Button
-              className="min-w-28 shadow-qlink-md"
+              className="min-w-28 shadow-akalinki-md"
               onPress={primaryAction.onPress}
               variant="gradient"
             >

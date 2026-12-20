@@ -130,14 +130,15 @@ module.exports = {
         220: "220ms",
       },
       boxShadow: {
-        "qlink-sm": "0 1px 3px rgba(var(--glow-rgb), 0.08)",
-        "qlink-md": "0 4px 16px rgba(var(--glow-rgb), 0.15)",
-        "qlink-lg": "0 12px 32px rgba(var(--glow-rgb), 0.25)",
-        "qlink-card": "0 2px 8px rgba(var(--glow-rgb), 0.08)",
-        "qlink-glow": "0 0 20px rgba(var(--glow-rgb), 0.35)",
-        "qlink-fab": "0 8px 24px rgba(var(--glow-rgb), 0.35), 0 0 0 4px rgba(255, 255, 255, 0.4)",
-        "qlink-fab-dark": "0 8px 24px rgba(var(--glow-rgb), 0.35)",
-        "qlink-modal": "0 24px 60px rgba(0, 0, 0, 0.30)",
+        "akalinki-sm": "0 1px 3px rgba(var(--glow-rgb), 0.08)",
+        "akalinki-md": "0 4px 16px rgba(var(--glow-rgb), 0.15)",
+        "akalinki-lg": "0 12px 32px rgba(var(--glow-rgb), 0.25)",
+        "akalinki-card": "0 2px 8px rgba(var(--glow-rgb), 0.08)",
+        "akalinki-glow": "0 0 20px rgba(var(--glow-rgb), 0.35)",
+        "akalinki-fab":
+          "0 8px 24px rgba(var(--glow-rgb), 0.35), 0 0 0 4px rgba(255, 255, 255, 0.4)",
+        "akalinki-fab-dark": "0 8px 24px rgba(var(--glow-rgb), 0.35)",
+        "akalinki-modal": "0 24px 60px rgba(0, 0, 0, 0.30)",
         // NativeWind가 transform/shadow 클래스가 처음 붙을 때 컴포넌트를 바꿔 끼워 iOS에서 Couldn't find a navigation context 오류가 난다. 기본값을 늘 붙여 둔다. 지우지 말 것.
         "section-rest": "0 0 0 0 rgba(var(--glow-rgb), 0)",
         "section-divider": "0 -1px 0 hsl(var(--sidebar-border))",

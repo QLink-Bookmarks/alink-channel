@@ -240,7 +240,7 @@ export function ShareSheetActions() {
           />
           <Text className="text-base font-semibold text-accent-foreground">저장</Text>
         </View>
-        <View className="relative h-12 flex-1 items-center justify-center overflow-hidden rounded-xl shadow-qlink-sm">
+        <View className="relative h-12 flex-1 items-center justify-center overflow-hidden rounded-xl shadow-akalinki-sm">
           <LinearGradient
             accent="gray"
             pointerEvents="none"

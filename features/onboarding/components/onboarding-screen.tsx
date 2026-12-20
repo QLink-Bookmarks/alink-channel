@@ -44,7 +44,7 @@ import { vars } from "nativewind";
 function TaskSlide() {
   return (
     <View className="px-2">
-      <View className="gap-4 rounded-[28px] border border-border bg-card p-5 shadow-qlink-md">
+      <View className="gap-4 rounded-[28px] border border-border bg-card p-5 shadow-akalinki-md">
         <View className="flex-row items-start gap-3">
           <Favicon
             url={faviconFor("careers.lg.com")}
@@ -106,7 +106,7 @@ function OrganizeSlide() {
       {/* The redesigned card has a 16:9 image cell, so two cards sit side by side to fit the slide. */}
       <View className="flex-row gap-3">
         <LinkCard
-          className="flex-1 shadow-qlink-md"
+          className="flex-1 shadow-akalinki-md"
           domain="campaign.naver.com"
           faviconUrl={faviconFor("campaign.naver.com")}
           thumbnailAsset={require("@/assets/sample-links/jeju-food-map.jpg")}
@@ -114,7 +114,7 @@ function OrganizeSlide() {
           tags={["#제주", "#맛집"]}
         />
         <LinkCard
-          className="flex-1 shadow-qlink-md"
+          className="flex-1 shadow-akalinki-md"
           domain="banksalad.com"
           faviconUrl={faviconFor("banksalad.com")}
           thumbnailAsset={require("@/assets/sample-links/jeju-course-guide.jpg")}
@@ -147,7 +147,7 @@ function ShareSlide() {
           className="size-4 text-white"
         />
       </View>
-      <View className="gap-4 rounded-[28px] border border-border bg-card p-5 shadow-qlink-md">
+      <View className="gap-4 rounded-[28px] border border-border bg-card p-5 shadow-akalinki-md">
         <View className="h-1 w-10 self-center rounded-full bg-muted" />
         <ShareSheetHeader />
         <View className="overflow-hidden rounded-[14px] border border-border-soft bg-background">
@@ -173,7 +173,7 @@ function ShareSlide() {
 function AskSlide() {
   return (
     <View className="gap-3.5">
-      <View className="flex-row items-center gap-2 rounded-2xl border border-border bg-card px-4 py-3 shadow-qlink-sm">
+      <View className="flex-row items-center gap-2 rounded-2xl border border-border bg-card px-4 py-3 shadow-akalinki-sm">
         <Icon
           as={Search}
           className="size-4 text-muted-foreground"
@@ -185,7 +185,7 @@ function AskSlide() {
         {ASK_RESULTS.map((result) => (
           <LinkCard
             key={result.domain}
-            className="flex-1 shadow-qlink-md"
+            className="flex-1 shadow-akalinki-md"
             domain={result.domain}
             faviconUrl={faviconFor(result.domain)}
             thumbnailAsset={result.thumbnailAsset}
@@ -225,7 +225,7 @@ function SharedFolderSlide() {
         </View>
         <Text className="text-xs font-medium text-muted-foreground">친구 5명과 함께 채우는 중</Text>
       </View>
-      <View className="flex-row items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-qlink-sm">
+      <View className="flex-row items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-akalinki-sm">
         <View className="size-9 items-center justify-center rounded-xl bg-muted">
           <Text className="text-lg">✈️</Text>
         </View>
@@ -237,7 +237,7 @@ function SharedFolderSlide() {
       {/* The redesigned card has a 16:9 image cell, so two cards sit side by side to fit the slide. */}
       <View className="flex-row gap-3">
         <LinkCard
-          className="flex-1 shadow-qlink-md"
+          className="flex-1 shadow-akalinki-md"
           domain="harpersbazaar.co.kr"
           faviconUrl={faviconFor("harpersbazaar.co.kr")}
           thumbnailAsset={require("@/assets/sample-links/jeju-food-list.jpg")}
@@ -245,7 +245,7 @@ function SharedFolderSlide() {
           tags={["#맛집", "#같이가요"]}
         />
         <LinkCard
-          className="flex-1 shadow-qlink-md"
+          className="flex-1 shadow-akalinki-md"
           domain="airbnb.co.kr"
           faviconUrl={faviconFor("airbnb.co.kr")}
           thumbnailAsset={require("@/assets/sample-links/aewol-stay.jpg")}
@@ -457,7 +457,7 @@ function OnboardingScreen({ onDone }: { onDone: () => void }) {
           ))}
         </View>
         <Pressable
-          className="relative h-14 w-full items-center justify-center overflow-hidden rounded-2xl shadow-qlink-sm active:opacity-95"
+          className="relative h-14 w-full items-center justify-center overflow-hidden rounded-2xl shadow-akalinki-sm active:opacity-95"
           onPress={handleNext}
         >
           <LinearGradient

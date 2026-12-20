@@ -5,14 +5,14 @@ import { cn } from "@/lib/utils";
 
 import { type VariantProps, cva } from "class-variance-authority";
 
-const cardVariants = cva("flex flex-col rounded-2xl border bg-card shadow-qlink-card", {
+const cardVariants = cva("flex flex-col rounded-2xl border bg-card shadow-akalinki-card", {
   variants: {
     variant: {
       default: "border-border",
       flat: "border-transparent shadow-none",
-      elevated: "border-border shadow-qlink-md",
+      elevated: "border-border shadow-akalinki-md",
       interactive:
-        "border-border active:border-primary active:shadow-qlink-md web:hover:border-primary web:hover:shadow-qlink-md",
+        "border-border active:border-primary active:shadow-akalinki-md web:hover:border-primary web:hover:shadow-akalinki-md",
       outlined: "border-border bg-transparent shadow-none",
     },
     density: {
