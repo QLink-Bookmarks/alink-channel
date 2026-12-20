@@ -8,6 +8,8 @@ import { SessionStorage } from "@/lib/session-storage";
 import { type AccentName, DEFAULT_ACCENT, type ThemeMode } from "@/lib/theme";
 import { ACCENT_VALUES, SETTINGS_STORAGE_KEY } from "@/lib/theme-storage";
 
+import { normalizeEntryScreen, useEntryScreenStore } from "./entry-screen";
+
 import { create } from "zustand";
 
 const THEME_VALUES: ThemeMode[] = ["light", "dark"];
@@ -84,7 +86,11 @@ const useDisplaySettings = create<SettingsState>()((set) => ({
     set((state) => ({
       profile: { ...state.profile, avatarEmoji: emoji },
     })),
-  hydrateFromServer: (payload) =>
+  hydrateFromServer: (payload) => {
+    const entryScreen = normalizeEntryScreen(payload.behavior?.entryScreen);
+    if (entryScreen && useEntryScreenStore.getState().pendingEntryScreen === null) {
+      useEntryScreenStore.setState({ savedEntryScreen: entryScreen });
+    }
     set({
       display: {
         theme: normalizeTheme(payload.display?.theme),
@@ -104,12 +110,13 @@ const useDisplaySettings = create<SettingsState>()((set) => ({
         },
       },
       hasHydratedFromServer: true,
-    }),
+    });
+  },
 }));
 
 // profile.avatarEmoji is per-user (source of truth is the API); never persist it,
 // otherwise the override leaks across sessions and to the next signed-in user.
-function extractPersisted(state: SettingsState): Omit<PersistedSettings, "profile"> {
+function extractPersisted(state: PersistedSettings): Omit<PersistedSettings, "profile"> {
   return {
     ai: state.ai,
     behavior: state.behavior,
@@ -117,10 +124,13 @@ function extractPersisted(state: SettingsState): Omit<PersistedSettings, "profil
   };
 }
 
+let settingsResetCount = 0;
+
 async function hydratePersistedSettings() {
+  const resetCount = settingsResetCount;
   try {
     const raw = await SessionStorage.getItem(SETTINGS_STORAGE_KEY);
-    if (!raw) {
+    if (!raw || resetCount !== settingsResetCount) {
       return;
     }
     const parsed = JSON.parse(raw) as Partial<PersistedSettings>;
@@ -163,4 +173,11 @@ useDisplaySettings.subscribe((state) => {
 
 void hydratePersistedSettings();
 
-export { hydratePersistedSettings, useDisplaySettings };
+function clearDisplaySettings() {
+  settingsResetCount += 1;
+  previousPersisted = JSON.stringify(extractPersisted(DEFAULT_SETTINGS));
+  useDisplaySettings.setState({ ...DEFAULT_SETTINGS, hasHydratedFromServer: false });
+  void SessionStorage.removeItem(SETTINGS_STORAGE_KEY);
+}
+
+export { clearDisplaySettings, hydratePersistedSettings, useDisplaySettings };

@@ -5,8 +5,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { isAdminRole } from "@/features/account/lib/roles";
 import { useMyProfileQuery } from "@/features/account/queries";
 import { MobileFoldersScreen } from "@/features/folders/components/mobile-folders-screen";
+import { HomeScreen } from "@/features/home/components/home-screen";
 import { LinkListView } from "@/features/home/components/link-list-view";
-import { WideHomeScreen } from "@/features/home/components/wide-home-screen";
 import { ImportDetailScreen } from "@/features/imports/components/history/import-detail-screen";
 import { ImportHistoryScreen } from "@/features/imports/components/history/import-history-screen";
 import { LinksScreen } from "@/features/links/components/links-screen/links-screen";
@@ -24,12 +24,7 @@ import { BookCopyIcon } from "lucide-react-native";
 
 function HomeRouteScreen() {
   const { isWideView } = useShellRouteState();
-
-  if (isWideView) {
-    return <WideHomeScreen />;
-  }
-
-  return <LinksScreen />;
+  return <HomeScreen isWide={isWideView} />;
 }
 
 function FoldersRouteScreen() {

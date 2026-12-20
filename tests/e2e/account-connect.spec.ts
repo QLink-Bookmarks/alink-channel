@@ -120,7 +120,8 @@ async function expectOnTop(toast: Locator) {
   const covered = await toast.evaluate((node) => {
     const rect = node.getBoundingClientRect();
     const top = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-    return !(top && (node === top || node.contains(top) || top.contains(node)));
+    const card = node.closest('[data-testid="toast-card"]');
+    return !top || !card?.contains(top);
   });
   expect(covered).toBe(false);
 }

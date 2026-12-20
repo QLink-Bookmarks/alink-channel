@@ -13,7 +13,7 @@ import {
   settingsHandler,
 } from "./support/mock-api";
 
-// #5 todo card: same card on the wide home, the todo screen and the link detail.
+// #5 todo card: same card on the todo screen and the link detail.
 
 function buildFixtures() {
   const withImage = makeLink({
@@ -178,30 +178,6 @@ test.describe("todo screen", () => {
 });
 
 test.describe("same card everywhere", () => {
-  test("wide home today's todos use the same card in several columns", async ({ page }) => {
-    test.skip(!isWideProject(), "wide home");
-    await mockApi(page, buildFixtures());
-    await page.goto("/home");
-    await expect(todoCards(page)).toHaveCount(4);
-    expect(await firstRowCount(todoCards(page))).toBeGreaterThanOrEqual(2);
-    await expect(todoCard(page, "useInfiniteQuery").getByTestId("todo-item-link")).toContainText(
-      "velog.io",
-    );
-  });
-
-  test("completing a todo on the wide home updates the recent card's counts", async ({ page }) => {
-    test.skip(!isWideProject(), "wide home shows todos and cards together");
-    await mockApi(page, buildFixtures());
-    await page.goto("/home");
-    const badge = page
-      .getByTestId("link-card")
-      .filter({ hasText: "TanStack Query v5" })
-      .getByTestId("todo-count-badge");
-    await expect(badge).toHaveAttribute("aria-label", "액션 1개, 임박 1개, 기한 지남 1개");
-    await todoCard(page, "useInfiniteQuery").getByRole("checkbox").click();
-    await expect(badge).toHaveAttribute("aria-label", "액션 1개, 기한 지남 1개");
-  });
-
   test("completing a todo on the todo screen updates the link card's counts", async ({ page }) => {
     const state = await mockApi(page, buildFixtures());
     await page.goto("/todos");
@@ -209,7 +185,7 @@ test.describe("same card everywhere", () => {
     await expect
       .poll(() => state.requests.some((r) => r.path === "/api/todos/21/completed"))
       .toBe(true);
-    await page.goto(isWideProject() ? "/links" : "/home");
+    await page.goto("/links");
     await expect(
       page
         .getByTestId("link-card")

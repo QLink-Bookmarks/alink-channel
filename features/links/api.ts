@@ -1,5 +1,6 @@
 import type { PublicFolderPage } from "@/features/folders/types";
 import { type ApiRequestConfig, api } from "@/lib/api-client";
+import { getAccessTokenFromStore } from "@/stores/auth";
 
 import { LinkAccessDenied } from "./lib/is-link-not-found";
 import type {
@@ -21,6 +22,7 @@ import type {
   PublicLinkListItem,
   SetLinkFavoriteRequest,
   SetLinkFavoriteResponse,
+  SetLinkForgottenExclusionRequest,
   UpdateLinkRequest,
   UpdateLinkResponse,
 } from "./types";
@@ -96,6 +98,26 @@ async function setLinkFavorite(linkId: string | number, payload: SetLinkFavorite
   );
 }
 
+async function recordLinkView(linkId: number, authToken: string) {
+  const response = await api.post<ApiEnvelope<null>>(`/api/links/${linkId}/views`, undefined, {
+    authToken,
+    withCredentials: false,
+    // Keep this request out of the shared 401 refresh and sign-out path.
+    validateStatus: (status) => status === 201 || status === 401,
+  });
+  if (!response?.success) {
+    throw new Error("Link view could not be recorded");
+  }
+}
+
+function setLinkForgottenExclusion(linkId: number, payload: SetLinkForgottenExclusionRequest) {
+  return api.put<ApiEnvelope<null>, SetLinkForgottenExclusionRequest>(
+    `/api/links/${linkId}/forgotten-exclusion`,
+    payload,
+    { authToken: getAccessTokenFromStore(), withCredentials: false },
+  );
+}
+
 async function setLinkPrivacy(linkId: string | number, payload: { isPublic: boolean }) {
   return api.put<ApiEnvelope<{ isPublic: boolean }>, typeof payload>(
     `/api/links/${linkId}/privacy`,
@@ -118,7 +140,9 @@ export {
   getLinks,
   patchLink,
   patchLinkTodos,
+  recordLinkView,
   setLinkFavorite,
+  setLinkForgottenExclusion,
   setLinkPrivacy,
   updateLink,
 };
