@@ -1,6 +1,7 @@
 import * as React from "react";
 import { View } from "react-native";
 
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 
 import { ResponsiveShell } from "./responsive-shell";
@@ -169,10 +170,13 @@ jest.mock("@/stores/folder-navigation", () => ({
 }));
 
 function Shell() {
+  const [client] = React.useState(() => new QueryClient());
   return (
-    <ResponsiveShell>
-      <View />
-    </ResponsiveShell>
+    <QueryClientProvider client={client}>
+      <ResponsiveShell>
+        <View />
+      </ResponsiveShell>
+    </QueryClientProvider>
   );
 }
 
@@ -249,10 +253,15 @@ describe.each([true, false])("ResponsiveShell add link header (wide: %s)", (isWi
     mockIsWideView = true;
   });
 
-  it.each(["/home", "/links"])("opens the add link form from %s", (pathname) => {
+  it.each(["/home", "/links"])("opens the add link form from the shell on %s", (pathname) => {
     mockRoute.pathname = pathname;
     render(<Shell />);
-    fireEvent.press(screen.getByLabelText("새 링크"));
+    if (isWide) {
+      expect(screen.queryByLabelText("새 링크")).toBeNull();
+      fireEvent.press(screen.getByText("새 링크"));
+    } else {
+      fireEvent.press(screen.getByLabelText("새 링크"));
+    }
     expect(screen.getByTestId("form-url")).toBeVisible();
   });
 

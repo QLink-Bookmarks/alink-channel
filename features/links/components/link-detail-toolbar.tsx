@@ -12,6 +12,7 @@ type LinkDetailToolbarProps = {
   mode: "panel" | "screen";
   isFavorite: boolean;
   canEdit: boolean;
+  editButtonRef?: React.Ref<View>;
   canCopy: boolean;
   /** While the 액션 row is being edited, `수정` and `새로고침` are off. */
   isEditing: boolean;
@@ -63,6 +64,7 @@ function LinkDetailToolbar({
   mode,
   isFavorite,
   canEdit,
+  editButtonRef,
   canCopy,
   isEditing,
   isCopyPending,
@@ -97,6 +99,7 @@ function LinkDetailToolbar({
       {share}
       {canEdit ? (
         <DetailToolbarButton
+          ref={editButtonRef}
           compact={compact}
           disabled={isEditing}
           icon={Pencil}

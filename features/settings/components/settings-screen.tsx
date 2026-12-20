@@ -76,7 +76,12 @@ import {
 import { useToastStore } from "@/stores/toast-store";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { useSaveEntryScreen, useSettingsAutosave } from "../hooks/use-settings-autosave";
+import {
+  useForgottenExclusionConfirmSkipped,
+  useSaveEntryScreen,
+  useSaveForgottenExclusionConfirmSkipped,
+  useSettingsAutosave,
+} from "../hooks/use-settings-autosave";
 
 import Constants from "expo-constants";
 import * as Linking from "expo-linking";
@@ -676,6 +681,7 @@ function DisplaySection() {
       />
       <LinkCardSizeRow />
       <EntryScreenRow />
+      <ForgottenExclusionConfirmRow />
     </SettingsSectionCard>
   );
 }
@@ -690,6 +696,7 @@ function WideDisplaySection() {
     <SettingsSectionCard title="화면 표시">
       <LinkCardSizeRow />
       <EntryScreenRow />
+      <ForgottenExclusionConfirmRow />
     </SettingsSectionCard>
   );
 }
@@ -754,6 +761,44 @@ function EntryScreenRow() {
         onValueChange={handleValueChange}
       />
     </View>
+  );
+}
+
+function ForgottenExclusionConfirmRow() {
+  const label = "잊고 있던 링크 제외 확인창 생략";
+  const isSkipped = useForgottenExclusionConfirmSkipped();
+  const { saveForgottenExclusionConfirmSkipped } = useSaveForgottenExclusionConfirmSkipped();
+
+  function handlePress() {
+    void saveForgottenExclusionConfirmSkipped(!isSkipped);
+  }
+
+  function handleKeyDown(event: React.KeyboardEvent) {
+    if (event.key !== " ") return;
+    event.preventDefault();
+    if (!event.repeat) handlePress();
+  }
+
+  return (
+    <Pressable
+      accessibilityLabel={label}
+      accessibilityRole="switch"
+      aria-checked={isSkipped}
+      className="min-h-11 flex-row items-center justify-between gap-3 web:cursor-pointer web:focus-visible:outline-ring"
+      onPress={handlePress}
+      {...(process.env.EXPO_OS === "web" && { onKeyDown: handleKeyDown })}
+    >
+      <Text className="min-w-0 flex-1 text-sm font-semibold text-foreground">{label}</Text>
+      <Switch
+        accessible={false}
+        aria-hidden
+        checked={isSkipped}
+        focusable={false}
+        pointerEvents="none"
+        tabIndex={-1}
+        onCheckedChange={handlePress}
+      />
+    </Pressable>
   );
 }
 
