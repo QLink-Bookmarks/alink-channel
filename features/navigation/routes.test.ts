@@ -36,7 +36,7 @@ describe("getRedirectHref on mobile", () => {
     expect(redirect(false, "/links/")).toBeUndefined();
   });
 
-  it.each(["/home", "/folders", "/folders/3", "/todos", "/notifications"])(
+  it.each(["/home", "/folders", "/folders/3", "/actions", "/notifications"])(
     "opens the link detail page for %s?linkId",
     (pathname) => {
       expect(redirect(false, pathname, { linkId: "5" })).toBe("/links/5");
@@ -55,7 +55,7 @@ describe("getRedirectHref on mobile", () => {
     expect(redirect(false, "/links/5", { linkId: "5" })).toBeUndefined();
   });
 
-  it.each(["/home", "/folders", "/folders/3", "/todos", "/settings", "/links/5"])(
+  it.each(["/home", "/folders", "/folders/3", "/actions", "/settings", "/links/5"])(
     "keeps %s without a linkId",
     (pathname) => {
       expect(redirect(false, pathname)).toBeUndefined();
@@ -83,7 +83,7 @@ describe("getRedirectHref on wide", () => {
     expect(redirect(true, "/links", { linkId: "5" })).toBeUndefined();
   });
 
-  it.each(["/home", "/folders/3", "/todos"])("opens the overlay in place on %s", (pathname) => {
+  it.each(["/home", "/folders/3", "/actions"])("opens the overlay in place on %s", (pathname) => {
     expect(redirect(true, pathname, { linkId: "5" })).toBeUndefined();
   });
 
@@ -94,7 +94,7 @@ describe("getRedirectHref on wide", () => {
     },
   );
 
-  it.each(["/home", "/folders/3", "/todos", "/settings", "/links/5"])(
+  it.each(["/home", "/folders/3", "/actions", "/settings", "/links/5"])(
     "keeps %s without a linkId",
     (pathname) => {
       expect(redirect(true, pathname)).toBeUndefined();
@@ -107,7 +107,7 @@ describe("getRedirectHref on wide", () => {
 });
 
 describe("isMobileTabRootPath", () => {
-  it.each(["/home", "/links", "/folders", "/todos", "/settings", "/folders/", "/settings/"])(
+  it.each(["/home", "/links", "/folders", "/actions", "/settings", "/folders/", "/settings/"])(
     "treats %s as a bottom tab root",
     (pathname) => {
       expect(isMobileTabRootPath(pathname)).toBe(true);
@@ -119,7 +119,7 @@ describe("isMobileTabRootPath", () => {
     "/links/5",
     "/folders/3",
     "/folders/0",
-    "/todos/1",
+    "/actions/1",
     "/settings/profile",
     "/notifications",
     "/announcements",

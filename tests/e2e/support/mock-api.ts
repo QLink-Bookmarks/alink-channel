@@ -10,7 +10,7 @@ import type { AiFailure, LinkStatus } from "../../../features/links/types";
  * without a server or an account.
  */
 
-type TodoCounts = { open: number; dueSoon: number; overdue: number; completed: number };
+type ActionCounts = { open: number; dueSoon: number; overdue: number; completed: number };
 
 type MockLink = {
   id: number;
@@ -28,12 +28,12 @@ type MockLink = {
   folderName: string | null;
   folderEmoji: string | null;
   createdAt: string;
-  todoCounts: TodoCounts;
+  todoCounts: ActionCounts;
   /** Who put the link in; the signed-in user (1) when omitted. */
   ownerId?: number;
 };
 
-type MockDetailTodo = {
+type MockDetailAction = {
   id: number;
   title: string;
   reminderAt: string | null;
@@ -51,10 +51,10 @@ type MockDetail = Omit<MockLink, "todoCounts"> & {
   summary: string | null;
   memo: string | null;
   sourceType: "INPUT" | "QR";
-  todos: MockDetailTodo[];
+  todos: MockDetailAction[];
 };
 
-type MockTodo = {
+type MockAction = {
   id: number;
   title: string;
   reminderAt: string | null;
@@ -71,10 +71,10 @@ type MockTodo = {
   linkFaviconUrl: string | null;
 };
 
-type MockTodoStatus = "ACTIVE" | "OVERDUE" | "COMPLETED";
+type MockActionStatus = "ACTIVE" | "OVERDUE" | "COMPLETED";
 
-/** `GET /api/todos/counts` (#197). */
-type TodoStatusCounts = { all: number; active: number; overdue: number; completed: number };
+/** `GET /api/actions/counts` (#197). */
+type ActionStatusCounts = { all: number; active: number; overdue: number; completed: number };
 
 /** A `GET /api/notifications` item. */
 type MockNotification = {
@@ -173,7 +173,7 @@ type MockApiOptions = {
   folders?: MockFolder[];
   folderPages?: Partial<FolderPageControl>;
   details?: Record<number, MockDetail>;
-  todos?: MockTodo[];
+  actions?: MockAction[];
   notifications?: MockNotification[];
   folderMembers?: Record<number, MockFolderMembers>;
   entryScreen?: UserEntryScreen;
@@ -297,7 +297,7 @@ function makeLink(overrides: Partial<MockLink> & Pick<MockLink, "id">): MockLink
 }
 
 function makeDetail(link: MockLink, overrides: Partial<MockDetail> = {}): MockDetail {
-  const { todoCounts: _todoCounts, ...rest } = link;
+  const { todoCounts: _actionCounts, ...rest } = link;
   return {
     ...rest,
     access: "MEMBER",
@@ -348,19 +348,19 @@ async function routeImages(page: Page) {
 }
 
 /** Same rule as the server (#134): open includes due-soon (within 24 hours) and overdue. */
-function countTodos(
-  todos: { reminderAt: string | null; completedAt: string | null }[],
-): TodoCounts {
+function countActions(
+  actions: { reminderAt: string | null; completedAt: string | null }[],
+): ActionCounts {
   const now = Date.now();
-  const counts: TodoCounts = { open: 0, dueSoon: 0, overdue: 0, completed: 0 };
-  for (const todo of todos) {
-    if (todo.completedAt) {
+  const counts: ActionCounts = { open: 0, dueSoon: 0, overdue: 0, completed: 0 };
+  for (const action of actions) {
+    if (action.completedAt) {
       counts.completed += 1;
       continue;
     }
     counts.open += 1;
-    if (!todo.reminderAt) continue;
-    const at = new Date(todo.reminderAt).getTime();
+    if (!action.reminderAt) continue;
+    const at = new Date(action.reminderAt).getTime();
     if (at < now) counts.overdue += 1;
     else if (at < now + 24 * HOUR_MS) counts.dueSoon += 1;
   }
@@ -531,34 +531,36 @@ function compareNotifications(sort: { key: string; direction: "asc" | "desc" }) 
       : 0) || sign * (a.id - b.id);
 }
 
-const DEFAULT_TODO_CREATED_AT = "2026-10-29T10:00:00.000Z";
+const DEFAULT_ACTION_CREATED_AT = "2026-10-29T10:00:00.000Z";
 
-function isDueTodo(todo: MockTodo, now: number) {
+function isDueAction(action: MockAction, now: number) {
   return (
-    !todo.completedAt && todo.reminderAt != null && Date.parse(todo.reminderAt) < now + 24 * HOUR_MS
+    !action.completedAt &&
+    action.reminderAt != null &&
+    Date.parse(action.reminderAt) < now + 24 * HOUR_MS
   );
 }
 
-function matchesTodoReminder(todo: MockTodo, reminderAt: string, now: number) {
-  if (reminderAt === "due") return isDueTodo(todo, now);
-  if (todo.completedAt || todo.reminderAt == null) return false;
-  const at = Date.parse(todo.reminderAt);
+function matchesActionReminder(action: MockAction, reminderAt: string, now: number) {
+  if (reminderAt === "due") return isDueAction(action, now);
+  if (action.completedAt || action.reminderAt == null) return false;
+  const at = Date.parse(action.reminderAt);
   return reminderAt === "overdue" ? at < now : at >= now;
 }
 
 /** #197: done → COMPLETED, not done with a reminder already past → OVERDUE, else ACTIVE. */
-function todoStatusOf(todo: { reminderAt: string | null; completedAt: string | null }) {
-  if (todo.completedAt) return "COMPLETED" as MockTodoStatus;
-  if (todo.reminderAt && new Date(todo.reminderAt).getTime() < Date.now()) {
-    return "OVERDUE" as MockTodoStatus;
+function actionStatusOf(action: { reminderAt: string | null; completedAt: string | null }) {
+  if (action.completedAt) return "COMPLETED" as MockActionStatus;
+  if (action.reminderAt && new Date(action.reminderAt).getTime() < Date.now()) {
+    return "OVERDUE" as MockActionStatus;
   }
-  return "ACTIVE" as MockTodoStatus;
+  return "ACTIVE" as MockActionStatus;
 }
 
-function countTodoStatuses(todos: MockTodo[]): TodoStatusCounts {
-  const counts: TodoStatusCounts = { all: todos.length, active: 0, overdue: 0, completed: 0 };
-  for (const todo of todos) {
-    const status = todoStatusOf(todo);
+function countActionStatuses(actions: MockAction[]): ActionStatusCounts {
+  const counts: ActionStatusCounts = { all: actions.length, active: 0, overdue: 0, completed: 0 };
+  for (const action of actions) {
+    const status = actionStatusOf(action);
     if (status === "COMPLETED") counts.completed += 1;
     else if (status === "OVERDUE") counts.overdue += 1;
     else counts.active += 1;
@@ -566,7 +568,7 @@ function countTodoStatuses(todos: MockTodo[]): TodoStatusCounts {
   return counts;
 }
 
-const TODO_SORT_DEFAULTS = {
+const ACTION_SORT_DEFAULTS = {
   key: "created_at",
   directions: { reminder_at: "asc", created_at: "desc", completed_at: "desc" } as Record<
     string,
@@ -575,17 +577,17 @@ const TODO_SORT_DEFAULTS = {
 };
 
 /**
- * Sorts todos as the server: `created_at` is id order, and a missing reminder / completion goes
+ * Sorts actions as the server: `created_at` is id order, and a missing reminder / completion goes
  * last either way.
  */
-function compareTodos(sort: { key: string; direction: "asc" | "desc" }) {
+function compareActions(sort: { key: string; direction: "asc" | "desc" }) {
   const sign = sort.direction === "asc" ? 1 : -1;
   if (sort.key === "created_at") {
-    return (a: MockTodo, b: MockTodo) => sign * (a.id - b.id);
+    return (a: MockAction, b: MockAction) => sign * (a.id - b.id);
   }
-  const valueOf = (todo: MockTodo) =>
-    sort.key === "reminder_at" ? todo.reminderAt : todo.completedAt;
-  return (a: MockTodo, b: MockTodo) => {
+  const valueOf = (action: MockAction) =>
+    sort.key === "reminder_at" ? action.reminderAt : action.completedAt;
+  return (a: MockAction, b: MockAction) => {
     const left = valueOf(a);
     const right = valueOf(b);
     if (left == null || right == null) return left == null ? (right == null ? 0 : 1) : -1;
@@ -595,7 +597,7 @@ function compareTodos(sort: { key: string; direction: "asc" | "desc" }) {
 
 /**
  * Signs the page in with a fake token and answers the API. Returns the mutable state, so a
- * test can change server data between requests (e.g. after a todo is completed).
+ * test can change server data between requests (e.g. after a action is completed).
  */
 async function mockApi(page: Page, options: MockApiOptions = {}) {
   const state = {
@@ -603,7 +605,7 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
     linkViews: options.linkViews ?? ({} as Record<number, string[]>),
     forgottenExclusions: new Set<number>(),
     details: options.details ?? {},
-    todos: options.todos ?? [],
+    actions: options.actions ?? [],
     notifications: options.notifications ?? [],
     folders: options.folders ?? DEFAULT_FOLDERS,
     folderMembers: options.folderMembers ?? {},
@@ -654,7 +656,7 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
       delete state.linkViews[id];
       state.forgottenExclusions.delete(id);
     }
-    state.todos = state.todos.filter((todo) => !ids.has(todo.linkId));
+    state.actions = state.actions.filter((action) => !ids.has(action.linkId));
   };
   /** `DELETE /api/folders/{id}` as #165: detach, `move` (own links) or `cascade`. */
   const deleteFolder = (id: number, onDelete: string | null, targetId: number | null) => {
@@ -798,7 +800,7 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
             linkCount: state.links.length,
             favoriteCount: state.links.filter((link) => link.isFavorite).length,
             recentLinkCount: state.links.filter((link) => isRecentLink(link, now)).length,
-            dueTodoCount: state.todos.filter((todo) => isDueTodo(todo, now)).length,
+            dueTodoCount: state.actions.filter((action) => isDueAction(action, now)).length,
             failedLinkCount: state.links.filter(
               (link) => link.status === "F" && isMockLinkOwner(link),
             ).length,
@@ -994,12 +996,12 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
         const forgotten = url.searchParams.getAll("isForgotten");
         const owner = url.searchParams.getAll("isOwner");
         const status = url.searchParams.getAll("status");
-        const includeTodos = url.searchParams.getAll("includeTodos");
+        const includeActions = url.searchParams.getAll("includeTodos");
         if (
           (isRecent != null && isRecent !== "true" && isRecent !== "false") ||
           status.length > 1 ||
           status.some((value) => !["G", "A", "C", "F"].includes(value.toUpperCase())) ||
-          [frequent, forgotten, owner, includeTodos].some(
+          [frequent, forgotten, owner, includeActions].some(
             (values) =>
               values.length > 1 || values.some((value) => value !== "true" && value !== "false"),
           )
@@ -1025,7 +1027,7 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
           .sort(compareLinks(sort));
         const page = paginate(sorted, url);
         const contents =
-          includeTodos[0] === "false"
+          includeActions[0] === "false"
             ? page.contents.map((link) => ({
                 ...link,
                 todoCounts: { open: 0, dueSoon: 0, overdue: 0, completed: 0 },
@@ -1244,10 +1246,10 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
         else state.forgottenExclusions.delete(id);
         return json(envelope(null));
       }
-      if (method === "GET" && path === "/api/todos/counts") {
-        return json(envelope(countTodoStatuses(state.todos)));
+      if (method === "GET" && path === "/api/actions/counts") {
+        return json(envelope(countActionStatuses(state.actions)));
       }
-      if (method === "GET" && path === "/api/todos") {
+      if (method === "GET" && path === "/api/actions") {
         const isCompleted = url.searchParams.get("isCompleted");
         const reminderAt = url.searchParams.get("reminderAt")?.toLowerCase() ?? null;
         const status = url.searchParams.get("status")?.toUpperCase() ?? null;
@@ -1262,41 +1264,44 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
           const error = errorJson("COMMON_INVALID_FILTER", 400);
           return json(error.body, error.status);
         }
-        const sort = readListSort(url, TODO_SORT_DEFAULTS);
+        const sort = readListSort(url, ACTION_SORT_DEFAULTS);
         if (!sort) {
           const error = errorJson("COMMON_INVALID_SORT_ORDER", 400);
           return json(error.body, error.status);
         }
         const now = Date.now();
-        const todos = state.todos
+        const actions = state.actions
           .filter(
-            (todo) => isCompleted == null || Boolean(todo.completedAt) === (isCompleted === "true"),
+            (action) =>
+              isCompleted == null || Boolean(action.completedAt) === (isCompleted === "true"),
           )
-          .filter((todo) => status == null || todoStatusOf(todo) === status)
-          .filter((todo) => reminderAt == null || matchesTodoReminder(todo, reminderAt, now))
-          .sort(compareTodos(sort))
-          .map((todo) => ({
-            ...todo,
-            createdAt: todo.createdAt ?? DEFAULT_TODO_CREATED_AT,
-            status: todoStatusOf(todo),
+          .filter((action) => status == null || actionStatusOf(action) === status)
+          .filter((action) => reminderAt == null || matchesActionReminder(action, reminderAt, now))
+          .sort(compareActions(sort))
+          .map((action) => ({
+            ...action,
+            createdAt: action.createdAt ?? DEFAULT_ACTION_CREATED_AT,
+            status: actionStatusOf(action),
           }));
-        if (reminderAt !== "due") return json(scroll(todos));
-        const page = paginate(todos, url);
+        if (reminderAt !== "due") return json(scroll(actions));
+        const page = paginate(actions, url);
         return json(scroll(page.contents, page.nextCursor));
       }
-      const completeMatch = path.match(/^\/api\/todos\/(\d+)\/completed$/);
+      const completeMatch = path.match(/^\/api\/actions\/(\d+)\/completed$/);
       if (completeMatch && method === "PUT") {
         const id = Number(completeMatch[1]);
         const done = Boolean((body as { isCompleted?: boolean })?.isCompleted);
         const completedAt = done ? new Date().toISOString() : null;
-        state.todos = state.todos.map((todo) => (todo.id === id ? { ...todo, completedAt } : todo));
+        state.actions = state.actions.map((action) =>
+          action.id === id ? { ...action, completedAt } : action,
+        );
         for (const detail of Object.values(state.details)) {
-          if (!detail.todos.some((todo) => todo.id === id)) continue;
-          detail.todos = detail.todos.map((todo) =>
-            todo.id === id ? { ...todo, completedAt } : todo,
+          if (!detail.todos.some((action) => action.id === id)) continue;
+          detail.todos = detail.todos.map((action) =>
+            action.id === id ? { ...action, completedAt } : action,
           );
           state.links = state.links.map((link) =>
-            link.id === detail.id ? { ...link, todoCounts: countTodos(detail.todos) } : link,
+            link.id === detail.id ? { ...link, todoCounts: countActions(detail.todos) } : link,
           );
         }
         return json(envelope({ completedAt }));
@@ -1316,8 +1321,8 @@ export {
   HOUR_MS,
   SLOW_IMAGE,
   TALL_IMAGE,
-  countTodoStatuses,
-  countTodos,
+  countActionStatuses,
+  countActions,
   envelope,
   iso,
   makeDetail,
@@ -1327,7 +1332,7 @@ export {
   readListSort,
   scroll,
   settingsHandler,
-  todoStatusOf,
+  actionStatusOf,
 };
 export type {
   FolderPageControl,
@@ -1338,8 +1343,8 @@ export type {
   MockFolderMembers,
   MockLink,
   MockNotification,
-  MockTodo,
-  MockTodoStatus,
-  TodoCounts,
-  TodoStatusCounts,
+  MockAction,
+  MockActionStatus,
+  ActionCounts,
+  ActionStatusCounts,
 };

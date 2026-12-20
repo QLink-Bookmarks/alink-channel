@@ -17,7 +17,7 @@ test("keeps the latest detail metadata in a full replacement", () => {
     faviconUrl: "https://example.com/favicon.ico",
     isVideo: true,
     sourceType: "QR",
-    todos: [],
+    actions: [],
     createdAt: "2026-12-16T01:00:00Z",
     isFavorite: false,
   };

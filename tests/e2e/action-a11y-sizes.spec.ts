@@ -10,17 +10,17 @@ import { type ApiHandler, mockSignedInApi } from "./support/mock-save-flow-api";
 
 const CARD_SCHEDULE = /^렌터카 예약 확인, \d{2}\/\d{2} \d{2}:\d{2}, 고치기$/;
 
-function todosRow(page: Page) {
-  return page.getByTestId("link-detail-todos");
+function actionsRow(page: Page) {
+  return page.getByTestId("link-detail-actions");
 }
 
 function editor(page: Page) {
-  return page.getByTestId("link-detail-todos-editor");
+  return page.getByTestId("link-detail-actions-editor");
 }
 
 function editorRow(page: Page, title: string) {
   return editor(page)
-    .getByTestId("todo-editor")
+    .getByTestId("action-editor")
     .filter({ has: page.locator(`input[value="${title}"]`) });
 }
 
@@ -29,7 +29,7 @@ async function openDetail(page: Page, id = 1) {
 }
 
 async function startEditing(page: Page) {
-  await todosRow(page).getByRole("button", { name: CARD_SCHEDULE }).click();
+  await actionsRow(page).getByRole("button", { name: CARD_SCHEDULE }).click();
   await expect(editor(page)).toBeVisible();
 }
 
@@ -42,8 +42,8 @@ async function clickOutside(page: Page, target: Locator, dx: number, dy: number)
 
 // Pressing a card opens its own schedule panel; open it when it is not.
 async function openPanel(row: Locator) {
-  const panel = row.getByTestId("todo-schedule-panel");
-  if ((await panel.count()) === 0) await row.getByTestId("todo-schedule-chip").click();
+  const panel = row.getByTestId("action-schedule-panel");
+  if ((await panel.count()) === 0) await row.getByTestId("action-schedule-chip").click();
   await expect(panel).toBeVisible();
   return panel;
 }
@@ -54,7 +54,7 @@ test.describe("action names and roles", () => {
   }) => {
     await setUpDetail(page);
     await openDetail(page);
-    const row = todosRow(page);
+    const row = actionsRow(page);
     await expect(row.getByRole("button", { name: CARD_SCHEDULE })).toBeVisible();
     await expect(
       row.getByRole("button", { name: "숙소 2박 결제, 고치기", exact: true }),
@@ -88,7 +88,7 @@ test.describe("action names and roles", () => {
     ).toBeVisible();
 
     await row.getByPlaceholder("액션 제목").fill("");
-    const blank = editor(page).getByTestId("todo-editor").first();
+    const blank = editor(page).getByTestId("action-editor").first();
     await expect(
       blank.getByRole("checkbox", { name: "완료 표시, 제목 없는 액션", exact: true }),
     ).toBeVisible();
@@ -99,7 +99,7 @@ test.describe("action names and roles", () => {
 
   test("the actions tab cards name their checkbox with the action's title", async ({ page }) => {
     await setUpDetail(page);
-    await page.goto("/todos");
+    await page.goto("/actions");
     await expect(
       page.getByRole("checkbox", { name: "완료 표시, 렌터카 예약 확인", exact: true }),
     ).toBeVisible();
@@ -251,7 +251,7 @@ test("Tab through the action editor: the controls show that ring and the title f
     await page.waitForTimeout(200);
     const read = await page.evaluate(() => {
       const active = document.activeElement as HTMLElement | null;
-      const editorRoot = document.querySelector('[data-testid="link-detail-todos"]');
+      const editorRoot = document.querySelector('[data-testid="link-detail-actions"]');
       if (!active || !editorRoot?.contains(active)) return null;
       const style = getComputedStyle(active);
       const match = style.boxShadow.match(/(rgba?\([^)]*\)) 0px 0px 0px 3px/);
@@ -294,14 +294,14 @@ test.describe("web mobile press areas", () => {
     test.skip(isWideProject(), "web mobile");
     await setUpDetail(page);
     await openDetail(page);
-    const checkbox = todosRow(page).getByRole("checkbox", {
+    const checkbox = actionsRow(page).getByRole("checkbox", {
       name: "완료 표시, 렌터카 예약 확인",
       exact: true,
     });
     await expect(checkbox).toHaveCSS("width", "16px");
     await clickOutside(page, checkbox, -11.5, 8);
     await expect(
-      todosRow(page).getByRole("checkbox", { name: "완료 취소, 렌터카 예약 확인", exact: true }),
+      actionsRow(page).getByRole("checkbox", { name: "완료 취소, 렌터카 예약 확인", exact: true }),
     ).toBeChecked();
     await expect(editor(page)).toHaveCount(0);
   });
@@ -334,16 +334,16 @@ test.describe("saving locks the open schedule panel", () => {
     page,
   }) => {
     test.skip(!isWideProject(), "web wide");
-    await setUpDetail(page, { todoWrites: { delayMs: 1500 } });
+    await setUpDetail(page, { actionWrites: { delayMs: 1500 } });
     await openDetail(page);
     await startEditing(page);
-    const row = editor(page).getByTestId("todo-editor").first();
+    const row = editor(page).getByTestId("action-editor").first();
     await row.getByPlaceholder("액션 제목").fill("렌터카 예약 다시 확인");
     const panel = await openPanel(row);
     await expect(panel).toHaveCSS("opacity", "1");
 
-    await page.getByTestId("link-detail-todos-save").click();
-    await expect(page.getByTestId("link-detail-todos-save").getByLabel("저장 중")).toBeVisible();
+    await page.getByTestId("link-detail-actions-save").click();
+    await expect(page.getByTestId("link-detail-actions-save").getByLabel("저장 중")).toBeVisible();
     await expect(panel).toHaveCSS("opacity", "0.5");
     await expect(panel).toHaveCSS("pointer-events", "none");
     for (const name of ["알림 없음", "한 번", "반복"]) {

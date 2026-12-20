@@ -1,5 +1,5 @@
 import type { AiProviderType } from "@/features/account/types";
-import type { ApiEnvelope, CreateLinkTodoRequest } from "@/features/links/types";
+import type { ApiEnvelope, CreateLinkActionRequest } from "@/features/links/types";
 
 type AiProviderModel = {
   id: number;
@@ -24,14 +24,14 @@ type AiSummaryRequest = {
   modelId: number;
   url: string;
   title?: string | null;
-  generateTodo?: boolean;
+  generateAction?: boolean;
   // Omitted values are stored as null / false, even for an existing link.
   thumbnailUrl?: string | null;
   faviconUrl?: string | null;
   isVideo?: boolean;
   // A new link only: the server refuses them when id is set.
   memo?: string | null;
-  todos?: CreateLinkTodoRequest[] | null;
+  actions?: CreateLinkActionRequest[] | null;
 };
 
 type AiSummaryResponseData = {

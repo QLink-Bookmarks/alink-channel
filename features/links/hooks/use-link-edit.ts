@@ -14,7 +14,7 @@ import type { LinkDetail, UpdateLinkRequest } from "../types";
 type LinkEditFields = Pick<UpdateLinkRequest, "url" | "title" | "summary" | "folderId">;
 type LinkFieldsOverride = Partial<Pick<UpdateLinkRequest, "memo" | "tags"> & LinkEditFields>;
 type LinkEditRequest = "save" | "ai";
-type LinkEditAiOptions = AiProviderRequestTarget & { generateTodo: boolean };
+type LinkEditAiOptions = AiProviderRequestTarget & { generateAction: boolean };
 
 function buildUpdateLinkPayload(
   detail: LinkDetail,

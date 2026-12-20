@@ -150,7 +150,7 @@ for (const reason of ["withdrawal", "session expiry"] as const) {
       await expect(page).toHaveURL("/");
     } else {
       await page.route(
-        (url) => url.pathname === "/api/todos",
+        (url) => url.pathname === "/api/actions",
         (route) =>
           route.fulfill({
             status: 401,

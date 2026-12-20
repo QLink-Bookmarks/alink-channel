@@ -11,7 +11,7 @@ type BadgeStoryProps = {
     | "default"
     | "tag"
     | "status"
-    | "todo"
+    | "action"
     | "public"
     | "private"
     | "folder"
@@ -51,7 +51,7 @@ const meta = {
         "default",
         "tag",
         "status",
-        "todo",
+        "action",
         "public",
         "private",
         "folder",

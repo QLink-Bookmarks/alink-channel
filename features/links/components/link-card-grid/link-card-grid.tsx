@@ -328,7 +328,7 @@ function LinkCardGrid({
               tags={mapped.tags}
               thumbnailUrl={mapped.thumbnailUrl}
               title={mapped.title}
-              todoCounts={mapped.todoCounts}
+              actionCounts={mapped.actionCounts}
               trailingHoverActions={trailingHoverActions}
               onImagePress={() => handleOpenOriginal(item)}
               onPress={() => onCardPress(item)}

@@ -145,7 +145,7 @@ test("opens details from home, the recent list, actions and notifications withou
   const state = await mockApi(page, {
     links: [link],
     details: { [link.id]: detail },
-    todos: [action],
+    actions: [action],
     notifications: [
       {
         id: 1,

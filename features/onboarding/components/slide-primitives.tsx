@@ -46,7 +46,7 @@ export const SHARE_SHEET = {
   folderEmoji: "🗂️",
   folderName: "미분류",
   model: "Gemini",
-  todoSummary: "액션 끔",
+  actionSummary: "액션 끔",
 } as const;
 
 // The Ask & Access slide: a word that is in neither title, only in the saved pages' bodies.

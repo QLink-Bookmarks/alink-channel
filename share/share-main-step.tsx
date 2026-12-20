@@ -36,13 +36,13 @@ type ShareMainStepProps = {
   folder: ShareFolderChoice;
   models: ShareModelOption[];
   model: ShareModelOption | null;
-  generateTodo: boolean;
+  generateAction: boolean;
   submitting: ShareSubmitKind | null;
   isProviderOpen: boolean;
   providerTriggerRef: React.RefObject<View | null>;
   onOpenFolder: () => void;
   onOpenProviders: () => void;
-  onGenerateTodoChange: (value: boolean) => void;
+  onGenerateActionChange: (value: boolean) => void;
   onSave: () => void;
   onAiSave: () => void;
 };
@@ -55,13 +55,13 @@ function ShareMainStep({
   folder,
   models,
   model,
-  generateTodo,
+  generateAction,
   submitting,
   isProviderOpen,
   providerTriggerRef,
   onOpenFolder,
   onOpenProviders,
-  onGenerateTodoChange,
+  onGenerateActionChange,
   onSave,
   onAiSave,
 }: ShareMainStepProps) {
@@ -144,13 +144,13 @@ function ShareMainStep({
         {failureToast}
         {hasAi || isLoading ? (
           <ShareAiOptions
-            generateTodo={generateTodo}
+            generateAction={generateAction}
             isDisabled={isRowLocked}
             isLoading={isLoading}
             isProviderOpen={isProviderOpen}
             model={model}
             providerTriggerRef={providerTriggerRef}
-            onGenerateTodoChange={onGenerateTodoChange}
+            onGenerateActionChange={onGenerateActionChange}
             onOpenProviders={onOpenProviders}
           />
         ) : null}

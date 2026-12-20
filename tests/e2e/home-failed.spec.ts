@@ -36,7 +36,7 @@ const fixtureLink = (id: number) =>
     createdAt: new Date(Date.now() - id * 60_000).toISOString(),
   });
 
-const dueTodo = () => ({
+const dueAction = () => ({
   id: 90,
   title: "오늘 할 일",
   reminderAt: new Date(Date.now() - 60_000).toISOString(),
@@ -73,12 +73,12 @@ function deferred() {
 test("pairs the visible sections on wide home, stacks at 1120 and moves below recent at 768", async ({
   page,
 }) => {
-  const todos = Array.from({ length: 6 }, (_, index) => ({
-    ...dueTodo(),
+  const dueActions = Array.from({ length: 6 }, (_, index) => ({
+    ...dueAction(),
     id: 90 + index,
     title: `오늘 할 일 ${index + 1}`,
   }));
-  await mockApi(page, { ...fixtureLinks(4), todos });
+  await mockApi(page, { ...fixtureLinks(4), actions: dueActions });
   await page.goto("/home");
   const actions = page.getByRole("region", { name: "오늘의 액션" });
   const recent = page.getByRole("region", { name: "최근에 저장한 링크" });
@@ -271,7 +271,7 @@ test("loads the exact link on demand, shows the form skeleton and restores focus
 test("isolates a failed preview and uses the list cursor without a count when summary is unavailable", async ({
   page,
 }) => {
-  const api = await mockApi(page, { ...fixtureLinks(4), todos: [dueTodo()] });
+  const api = await mockApi(page, { ...fixtureLinks(4), actions: [dueAction()] });
   let failPreview = true;
   let failSummary = false;
   await page.route(
@@ -371,7 +371,7 @@ test("keeps edits after a failed AI request, then removes and replenishes after 
 test("hides the review section after its last link is queued and focuses the adjacent heading", async ({
   page,
 }) => {
-  await mockApi(page, { ...fixtureLinks(1), todos: [dueTodo()], handlers: models });
+  await mockApi(page, { ...fixtureLinks(1), actions: [dueAction()], handlers: models });
   await page.goto("/home");
   await rows(page).first().click();
   await page

@@ -33,7 +33,7 @@ const FORGOTTEN_LINKS_PARAMS = { isForgotten: true, orderKey: "last_viewed_at" }
 const FORGOTTEN_LINKS_PREVIEW_PARAMS = {
   ...FORGOTTEN_LINKS_PARAMS,
   size: PAGE_LIMIT,
-  includeTodos: false,
+  includeActions: false,
 };
 const isWeb = process.env.EXPO_OS === "web";
 

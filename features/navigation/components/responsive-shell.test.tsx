@@ -265,7 +265,7 @@ describe.each([true, false])("ResponsiveShell add link header (wide: %s)", (isWi
     expect(screen.getByTestId("form-url")).toBeVisible();
   });
 
-  it.each(["/home/recent", "/folders", "/folders/1", "/todos", "/settings"])(
+  it.each(["/home/recent", "/folders", "/folders/1", "/actions", "/settings"])(
     "omits the header action on %s",
     (pathname) => {
       mockRoute.pathname = pathname;

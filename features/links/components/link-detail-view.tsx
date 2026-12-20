@@ -71,7 +71,7 @@ function mergeLinkDetail(base: LinkDetail, incoming: Partial<LinkDetail>): LinkD
     // PUT/PATCH responses carry no page body; keep the excerpt the detail already has.
     content: incoming.content ?? base.content ?? null,
     tags: incoming.tags ?? base.tags ?? [],
-    todos: incoming.todos ?? base.todos ?? [],
+    actions: incoming.actions ?? base.actions ?? [],
   };
 }
 
@@ -132,7 +132,7 @@ function LinkDetailView({
   const [isEditingActions, setIsEditingActions] = React.useState(false);
   const isRefreshingRef = React.useRef(false);
   const tags = React.useMemo(() => detail.tags ?? [], [detail.tags]);
-  const todos = React.useMemo(() => detail.todos ?? [], [detail.todos]);
+  const actions = React.useMemo(() => detail.actions ?? [], [detail.actions]);
   const [isFolderMoveOpen, setIsFolderMoveOpen] = React.useState(false);
   const [isCopyFolderOpen, setIsCopyFolderOpen] = React.useState(false);
   const [isEditOpen, setIsEditOpen] = React.useState(false);
@@ -492,7 +492,7 @@ function LinkDetailView({
               key={detail.id}
               linkId={detail.id}
               mode={mode}
-              todos={todos}
+              actions={actions}
               onEditingChange={setIsEditingActions}
             />
           </LinkDetailMyNotes>

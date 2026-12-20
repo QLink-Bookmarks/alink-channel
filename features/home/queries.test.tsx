@@ -15,7 +15,7 @@ jest.mock("@/lib/api-client", () => ({ api: { get: jest.fn() } }));
 jest.mock("@/stores/auth", () => ({ getAccessTokenFromStore: () => "test-token" }));
 
 const get = jest.mocked(api.get);
-const summary = { linkCount: 12, favoriteCount: 9, recentLinkCount: 4, dueTodoCount: 6 };
+const summary = { linkCount: 12, favoriteCount: 9, recentLinkCount: 4, dueActionCount: 6 };
 
 function setup() {
   const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });

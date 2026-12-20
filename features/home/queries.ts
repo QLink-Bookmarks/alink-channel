@@ -8,15 +8,15 @@ const homeQueryKeys = {
   summary: () => ["home", "summary"] as const,
 };
 
-const HOME_TODOS_PREVIEW = "home";
+const HOME_ACTIONS_PREVIEW = "home";
 
 function isHomeQuery({ queryKey: [domain, scope, params, preview] }: Query) {
   return (
     (domain === "home" && scope === "summary") ||
     (domain === "links" &&
       scope === "list" &&
-      (params as GetLinksParams | undefined)?.includeTodos === false) ||
-    (domain === "todos" && scope === "list" && preview === HOME_TODOS_PREVIEW)
+      (params as GetLinksParams | undefined)?.includeActions === false) ||
+    (domain === "actions" && scope === "list" && preview === HOME_ACTIONS_PREVIEW)
   );
 }
 
@@ -43,7 +43,7 @@ function useHomeSummaryQuery(isWideWeb = false) {
 }
 
 export {
-  HOME_TODOS_PREVIEW,
+  HOME_ACTIONS_PREVIEW,
   getHomePreviewStaleTime,
   homeQueryKeys,
   isHomeQuery,

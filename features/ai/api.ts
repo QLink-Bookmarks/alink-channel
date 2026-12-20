@@ -10,8 +10,23 @@ async function getAiProviderModels(isMine: boolean) {
   return api.get<GetAiProviderModelsResponse>(`/api/ai/providers/models?isMine=${isMine}`);
 }
 
+const GENERATE_ACTION_WIRE_KEY = "generateTodo";
+const ACTIONS_WIRE_KEY = "todos";
+
+function toWireRequest(payload: AiSummaryRequest) {
+  const { generateAction, actions, ...rest } = payload;
+  return {
+    ...rest,
+    ...(generateAction !== undefined && { [GENERATE_ACTION_WIRE_KEY]: generateAction }),
+    ...(actions !== undefined && { [ACTIONS_WIRE_KEY]: actions }),
+  };
+}
+
 async function requestAiSummary(payload: AiSummaryRequest) {
-  return api.put<AiSummaryResponse, AiSummaryRequest>("/api/links/ai", payload);
+  return api.put<AiSummaryResponse, ReturnType<typeof toWireRequest>>(
+    "/api/links/ai",
+    toWireRequest(payload),
+  );
 }
 
 export { getAiProviderModels, requestAiSummary };

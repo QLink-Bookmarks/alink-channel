@@ -65,7 +65,7 @@ test("액션 검색은 제목과 선택 상태를 함께 요청한다", async ({
   const sortedRequests: string[] = [];
   await mockApi(page, {
     handlers: {
-      "GET /api/todos": async (route, request) => {
+      "GET /api/actions": async (route, request) => {
         const params = new URL(request.url()).searchParams;
         requests.push(`${params.get("query") ?? ""}|${params.get("status") ?? ""}`);
         sortedRequests.push(
@@ -98,14 +98,14 @@ test("액션 검색은 제목과 선택 상태를 함께 요청한다", async ({
       },
     },
   });
-  await page.goto("/todos");
+  await page.goto("/actions");
   if (!isWideProject()) await page.getByRole("button", { name: "액션 검색" }).click();
   await page.getByPlaceholder("액션 검색").fill("발표");
   await expect(page.getByText("발표 준비")).toBeVisible();
   const statusResponse = page.waitForResponse((response) => {
     const url = new URL(response.url());
     return (
-      url.pathname === "/api/todos" &&
+      url.pathname === "/api/actions" &&
       url.searchParams.get("status") === "active" &&
       url.searchParams.get("query") === "발표"
     );
@@ -118,8 +118,11 @@ test("액션 검색은 제목과 선택 상태를 함께 요청한다", async ({
   await expect.poll(() => requests).toContain("발표|active");
   await expect(page.getByText("발표 준비")).toBeVisible();
   await page.getByPlaceholder("액션 검색").blur();
-  await page.getByTestId("todo-filter-row-button").click();
-  await expect(page.getByTestId("todo-filter-row-button")).toHaveAttribute("aria-expanded", "true");
+  await page.getByTestId("action-filter-row-button").click();
+  await expect(page.getByTestId("action-filter-row-button")).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
   await page
     .getByRole("radiogroup", { name: "정렬 기준" })
     .getByRole("radio", { name: "만든 날" })
@@ -136,7 +139,7 @@ test("액션 검색의 다음 페이지 실패는 이전 결과를 유지하고 
 }) => {
   let failures = 0;
   const requests: string[] = [];
-  const makeTodo = (id: number) => ({
+  const makeAction = (id: number) => ({
     id,
     title: `검색 결과 ${id}`,
     status: "ACTIVE",
@@ -149,7 +152,7 @@ test("액션 검색의 다음 페이지 실패는 이전 결과를 유지하고 
   });
   await mockApi(page, {
     handlers: {
-      "GET /api/todos": async (route, request) => {
+      "GET /api/actions": async (route, request) => {
         const params = new URL(request.url()).searchParams;
         const query = params.get("query");
         const cursor = params.get("cursor");
@@ -161,7 +164,7 @@ test("액션 검색의 다음 페이지 실패는 이전 결과를 유지하고 
           });
           return;
         }
-        const contents = query === "검색" ? [makeTodo(cursor ? 2 : 1)] : [];
+        const contents = query === "검색" ? [makeAction(cursor ? 2 : 1)] : [];
         await route.fulfill({
           json: {
             success: true,
@@ -177,7 +180,7 @@ test("액션 검색의 다음 페이지 실패는 이전 결과를 유지하고 
       },
     },
   });
-  await page.goto("/todos");
+  await page.goto("/actions");
   if (!isWideProject()) await page.getByRole("button", { name: "액션 검색" }).click();
   await page.getByPlaceholder("액션 검색").fill("검색");
   await expect(page.getByText("검색 결과 1")).toBeVisible();
@@ -196,7 +199,7 @@ test("액션 검색의 로딩과 오류 이후 X로 기본 목록을 복구한�
     releaseError = resolve;
   });
   await mockApi(page, {
-    todos: [
+    actions: [
       {
         id: 1,
         title: "기본 액션",
@@ -211,7 +214,7 @@ test("액션 검색의 로딩과 오류 이후 X로 기본 목록을 복구한�
     ],
   });
   await page.route(
-    (url) => url.pathname === "/api/todos" && url.searchParams.get("query") === "오류",
+    (url) => url.pathname === "/api/actions" && url.searchParams.get("query") === "오류",
     async (route) => {
       await pending;
       await route.fulfill({
@@ -220,7 +223,7 @@ test("액션 검색의 로딩과 오류 이후 X로 기본 목록을 복구한�
       });
     },
   );
-  await page.goto("/todos");
+  await page.goto("/actions");
   if (!isWideProject()) await page.getByRole("button", { name: "액션 검색" }).click();
   await expect(page.getByText("기본 액션")).toBeVisible();
   await page.getByPlaceholder("액션 검색").fill("오류");
@@ -244,7 +247,7 @@ test("모바일 검색은 동작 줄이기에서도 포커스를 옮기고 닫�
   test.skip(isWideProject());
   await page.emulateMedia({ reducedMotion: "reduce" });
   await mockApi(page);
-  await page.goto("/todos");
+  await page.goto("/actions");
   const open = page.getByRole("button", { name: "액션 검색" });
   await open.focus();
   await page.keyboard.press("Enter");
@@ -260,7 +263,7 @@ test("768과 769 경계 및 사이드바 접기 후 검색", async ({ page }) =>
   test.skip(!isWideProject());
   await mockApi(page);
   await page.setViewportSize({ width: 768, height: 800 });
-  await page.goto("/todos");
+  await page.goto("/actions");
   await page.getByRole("button", { name: "액션 검색" }).click();
   await expect(page.getByPlaceholder("액션 검색")).toBeVisible();
   await page.setViewportSize({ width: 769, height: 800 });
@@ -275,7 +278,7 @@ test("768과 769 경계 및 사이드바 접기 후 검색", async ({ page }) =>
 test("늦게 도착한 이전 액션 검색이 마지막 검색을 덮지 않는다", async ({ page }) => {
   await mockApi(page, {
     handlers: {
-      "GET /api/todos": async (route, request) => {
+      "GET /api/actions": async (route, request) => {
         const query = new URL(request.url()).searchParams.get("query");
         if (query === "이전") await new Promise((resolve) => setTimeout(resolve, 500));
         const contents = query
@@ -303,7 +306,7 @@ test("늦게 도착한 이전 액션 검색이 마지막 검색을 덮지 않는
       },
     },
   });
-  await page.goto("/todos");
+  await page.goto("/actions");
   if (!isWideProject()) await page.getByRole("button", { name: "액션 검색" }).click();
   const search = page.getByPlaceholder("액션 검색");
   const oldRequest = page.waitForRequest(
@@ -346,7 +349,7 @@ test("모바일 폴더 상세에서 돌아오면 검색어와 결과가 유지�
 test("모바일 액션 상세 복귀에서 검색어와 선택한 상태를 유지한다", async ({ page }) => {
   test.skip(isWideProject());
   const link = makeLink({ id: 1, title: "원본 링크" });
-  const todo = {
+  const action = {
     id: 1,
     title: "발표 준비",
     reminderAt: null,
@@ -359,8 +362,8 @@ test("모바일 액션 상세 복귀에서 검색어와 선택한 상태를 유�
     linkThumbnailUrl: null,
     linkFaviconUrl: null,
   };
-  await mockApi(page, { links: [link], details: { 1: makeDetail(link) }, todos: [todo] });
-  await page.goto("/todos");
+  await mockApi(page, { links: [link], details: { 1: makeDetail(link) }, actions: [action] });
+  await page.goto("/actions");
   await page.getByRole("button", { name: "액션 검색" }).click();
   await page.getByPlaceholder("액션 검색").fill("발표");
   const active = page
@@ -391,7 +394,7 @@ test("웹 와이드 검색바의 높이, 표면과 포커스가 목록에 맞는
       },
     ],
   });
-  await page.goto("/todos");
+  await page.goto("/actions");
   const activeChip = page.getByRole("radio", { name: /진행 중/ });
   const chipSurface = activeChip.locator(":scope > div").first();
   const folder = page.getByRole("button", { name: /여행 계획/ });
@@ -446,14 +449,14 @@ test("웹 와이드 검색바의 높이, 표면과 포커스가 목록에 맞는
     await expect(input).toBeFocused();
     await expect(input).toHaveValue("");
     await expect(activeChip).not.toBeChecked();
-    await expect(page).toHaveURL(/\/todos$/);
+    await expect(page).toHaveURL(/\/actions$/);
   }
 });
 
 test("모바일 목록 검색의 X와 닫기는 키보드와 터치에서 독립적으로 동작한다", async ({ page }) => {
   test.skip(isWideProject());
   await mockApi(page);
-  await page.goto("/todos");
+  await page.goto("/actions");
   const open = page.getByRole("button", { name: "액션 검색" });
   await open.tap();
   const input = page.getByPlaceholder("액션 검색");
@@ -623,7 +626,7 @@ test("모바일 목록마다 검색 열림과 검색어를 유지한다", async 
 test("와이드 액션 검색 뒤 모바일에서도 검색어를 볼 수 있다", async ({ page }) => {
   test.skip(!isWideProject());
   await mockApi(page);
-  await page.goto("/todos");
+  await page.goto("/actions");
   await page.getByPlaceholder("액션 검색").fill("발표");
   await page.setViewportSize({ width: 768, height: 800 });
   await expect(page.getByPlaceholder("액션 검색")).toHaveValue("발표");
@@ -632,7 +635,7 @@ test("와이드 액션 검색 뒤 모바일에서도 검색어를 볼 수 있다
 test("와이드 액션 검색에서 연속 입력해도 입력 인스턴스와 포커스가 유지된다", async ({ page }) => {
   test.skip(!isWideProject());
   await mockApi(page);
-  await page.goto("/todos");
+  await page.goto("/actions");
   const input = page.getByPlaceholder("액션 검색");
   await input.focus();
   const original = await input.elementHandle();
@@ -654,7 +657,7 @@ test("와이드 액션 검색에서 연속 입력해도 입력 인스턴스와 �
 test("열린 모바일 검색의 진입 버튼은 탭 순서에서 빠진다", async ({ page }) => {
   test.skip(isWideProject());
   await mockApi(page);
-  await page.goto("/todos");
+  await page.goto("/actions");
   await page.getByRole("button", { name: "액션 검색" }).click();
   const field = page.getByPlaceholder("액션 검색");
   await field.fill("발표");
@@ -717,7 +720,7 @@ test("다크 테마에서도 검색 필드와 선택한 액션 상태가 보인�
         }),
     },
   });
-  await page.goto("/todos");
+  await page.goto("/actions");
   if (!isWideProject()) await page.getByRole("button", { name: "액션 검색" }).click();
   await expect(page.locator("html")).toHaveClass(/dark/);
   await expect(page.getByPlaceholder("액션 검색")).toBeVisible();
@@ -751,7 +754,7 @@ test("다크 테마에서도 검색 필드와 선택한 액션 상태가 보인�
 test("이전에 여러 페이지를 본 액션 검색으로 돌아와도 첫 결과부터 보인다", async ({ page }) => {
   await mockApi(page, {
     handlers: {
-      "GET /api/todos": async (route, request) => {
+      "GET /api/actions": async (route, request) => {
         const params = new URL(request.url()).searchParams;
         const query = params.get("query") ?? "";
         const offset = Number(params.get("cursor") ?? 0);
@@ -786,7 +789,7 @@ test("이전에 여러 페이지를 본 액션 검색으로 돌아와도 첫 결
       },
     },
   });
-  await page.goto("/todos");
+  await page.goto("/actions");
   if (!isWideProject()) await page.getByRole("button", { name: "액션 검색" }).click();
   const search = page.getByPlaceholder("액션 검색");
   await search.fill("여행");
@@ -828,9 +831,12 @@ test("이전에 여러 페이지를 본 액션 검색으로 돌아와도 첫 결
   await expect(first).toBeInViewport();
   await scrollToEnd();
   await page
-    .getByTestId("todo-filter-row-button")
+    .getByTestId("action-filter-row-button")
     .evaluate((element: HTMLElement) => element.click());
-  await expect(page.getByTestId("todo-filter-row-button")).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByTestId("action-filter-row-button")).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
   const sorted = page.waitForResponse(
     (response) => new URL(response.url()).searchParams.get("orderKey") === "created_at",
   );
@@ -972,7 +978,7 @@ test("폴더 이름 수정 후 이전 이름과 새 이름으로 다시 검색�
 
 for (const [path, label] of [
   ["/folders", "폴더 검색"],
-  ["/todos", "액션 검색"],
+  ["/actions", "액션 검색"],
 ] as const) {
   test(`모바일 ${label} 돋보기가 이동하고 입력 바가 링크 탭과 같은 너비로 펼쳐진다`, async ({
     page,

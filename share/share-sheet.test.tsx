@@ -397,7 +397,7 @@ describe("ShareSheet", () => {
       folderId: 2,
       userProviderId: 101,
       modelId: 12,
-      generateTodo: false,
+      generateAction: false,
       thumbnailUrl: null,
     });
   });
@@ -460,7 +460,7 @@ describe("ShareSheet", () => {
         folderId: null,
         userProviderId: 201,
         modelId: 21,
-        generateTodo: true,
+        generateAction: true,
       }),
     );
   });
@@ -577,7 +577,7 @@ describe("ShareSheet", () => {
     await flush();
 
     expect(mockRequestSharedAiSummary).toHaveBeenLastCalledWith(
-      expect.objectContaining({ userProviderId: 201, modelId: 21, generateTodo: true }),
+      expect.objectContaining({ userProviderId: 201, modelId: 21, generateAction: true }),
     );
     expect(within(screen.getByTestId("share-sheet")).getByLabelText("저장됨")).toBeTruthy();
   });

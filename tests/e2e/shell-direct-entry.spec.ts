@@ -15,7 +15,7 @@ const SCREEN_MARKERS = {
   home: { label: "검색", testId: "home-content" },
   // The 정렬·필터 button sits on every list, so it also catches a flash of another list.
   links: { text: "1개 링크", label: "정렬·필터 열기" },
-  todos: { text: "진행 중" },
+  actions: { text: "진행 중" },
   settings: { text: "로그아웃" },
 } as const;
 
@@ -141,7 +141,7 @@ test.describe("signed in direct entry", () => {
 
   const mobileEntries: [string, ScreenName][] = [
     ["/links?linkId=7", "links"],
-    ["/todos?linkId=7", "todos"],
+    ["/actions?linkId=7", "actions"],
     ["/home?linkId=7", "home"],
   ];
 
@@ -184,11 +184,11 @@ test.describe("signed in direct entry", () => {
 
   test("mobile reload keeps the redirected detail", async ({ page }) => {
     await page.setViewportSize(MOBILE);
-    await page.goto("/todos?linkId=7");
+    await page.goto("/actions?linkId=7");
     await expectMobileDetail(page, 7);
     await page.reload();
     await expectMobileDetail(page, 7);
-    await expectNoDetour(page, "todos");
+    await expectNoDetour(page, "actions");
   });
 
   test("wide reload keeps the detail overlay", async ({ page }) => {
@@ -229,13 +229,13 @@ test.describe("signed in direct entry", () => {
       (response) =>
         new URL(response.url()).pathname === "/api/links/999" && response.status() === 404,
     );
-    await page.goto("/todos?linkId=999");
+    await page.goto("/actions?linkId=999");
     await missingLink;
     await expect(page).toHaveURL("/home");
     const toast = page.getByTestId("toast-card").filter({ has: notFound(page) });
     await expect(toast).toHaveCount(1);
     await expect(toast.getByText("찾으시는 링크가 없어요", { exact: true })).toBeVisible();
-    expect(await seenScreens(page)).not.toContain("todos");
+    expect(await seenScreens(page)).not.toContain("actions");
 
     await page.goBack();
     await expect(page).toHaveURL("/privacy");
@@ -292,7 +292,7 @@ test.describe("signed out direct entry", () => {
   test.skip(() => !isWideProject(), "widths are set per test");
 
   for (const [path, viewport] of [
-    ["/todos?linkId=7", MOBILE],
+    ["/actions?linkId=7", MOBILE],
     ["/settings?linkId=7", WIDE],
   ] as const) {
     test(`${viewport.width}px ${path} goes to login`, async ({ page }) => {

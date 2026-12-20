@@ -29,7 +29,7 @@ function renderRouteState(
 }
 
 describe("useShellRouteState back button on mobile", () => {
-  it.each(["/home", "/links", "/folders", "/todos", "/settings", "/folders/"])(
+  it.each(["/home", "/links", "/folders", "/actions", "/settings", "/folders/"])(
     "hides the back button on the tab root %s",
     (pathname) => {
       expect(renderRouteState(pathname).showBackButton).toBe(false);

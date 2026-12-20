@@ -569,7 +569,7 @@ for (const { entry, expectedReturn } of [
     expect(await getReturnDestination()).toBeNull();
     expect(state.requests.filter(({ path }) => path === "/api/auth/sign")).toHaveLength(0);
     const privateRequests = () =>
-      state.requests.filter(({ path }) => /^\/api\/(folders|links|todos)\b/.test(path));
+      state.requests.filter(({ path }) => /^\/api\/(folders|links|actions)\b/.test(path));
     expect(privateRequests()).toEqual([]);
 
     if (isMobile) await sidebarLogin.click();
@@ -601,7 +601,7 @@ for (const { entry, expectedReturn } of [
 for (const { label, href, fromLink } of [
   { label: "홈", href: "/home", fromLink: false },
   { label: "폴더", href: "/folders", fromLink: true },
-  { label: "액션", href: "/todos", fromLink: false },
+  { label: "액션", href: "/actions", fromLink: false },
   { label: "설정", href: "/settings", fromLink: true },
 ]) {
   test(`guest mobile tab ${label} passes through login and opens ${href}`, async ({

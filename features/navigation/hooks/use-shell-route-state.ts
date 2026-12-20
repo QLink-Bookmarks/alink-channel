@@ -44,7 +44,7 @@ function useShellRouteState() {
         pathname.startsWith("/announcements") ||
         pathname.startsWith("/feedbacks") ||
         pathname.startsWith("/notifications") ||
-        pathname.startsWith("/todos") ||
+        pathname.startsWith("/actions") ||
         pathname.startsWith("/settings"));
 
     return {

@@ -14,10 +14,10 @@ import type {
   GetLinksResponse,
   LinkDetail,
   LinkPreviewResponse,
+  PatchLinkActionsRequest,
+  PatchLinkActionsResponse,
   PatchLinkRequest,
   PatchLinkResponse,
-  PatchLinkTodosRequest,
-  PatchLinkTodosResponse,
   PublicLinkDetail,
   PublicLinkListItem,
   SetLinkFavoriteRequest,
@@ -27,21 +27,57 @@ import type {
   UpdateLinkResponse,
 } from "./types";
 
+const ACTIONS_WIRE_KEY = "todos";
+const ACTION_COUNTS_WIRE_KEY = "todoCounts";
+const INCLUDE_ACTIONS_WIRE_KEY = "includeTodos";
+const ACTIONS_TO_CREATE_WIRE_KEY = "todosToCreate";
+const ACTIONS_TO_UPDATE_WIRE_KEY = "todosToUpdate";
+const ACTION_IDS_TO_DELETE_WIRE_KEY = "todoIdsToDelete";
+
+const REQUEST_KEYS: Record<string, string> = {
+  actions: ACTIONS_WIRE_KEY,
+  actionsToCreate: ACTIONS_TO_CREATE_WIRE_KEY,
+  actionsToUpdate: ACTIONS_TO_UPDATE_WIRE_KEY,
+  actionIdsToDelete: ACTION_IDS_TO_DELETE_WIRE_KEY,
+  includeActions: INCLUDE_ACTIONS_WIRE_KEY,
+};
+
+const RESPONSE_KEYS: Record<string, string> = {
+  [ACTIONS_WIRE_KEY]: "actions",
+  [ACTION_COUNTS_WIRE_KEY]: "actionCounts",
+};
+
+function renameKeys<T>(source: T, keys: Record<string, string>): T {
+  if (!source || typeof source !== "object" || Array.isArray(source)) return source;
+  const renamed: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(source)) renamed[keys[key] ?? key] = value;
+  return renamed as T;
+}
+
+function mapEnvelopeData<T extends { data?: unknown }>(response: T): T {
+  return { ...response, data: renameKeys(response.data, RESPONSE_KEYS) };
+}
+
 async function createLink(payload: CreateLinkRequest) {
-  return api.post<CreateLinkResponse, CreateLinkRequest>("/api/links", payload);
+  return api.post<CreateLinkResponse, CreateLinkRequest>(
+    "/api/links",
+    renameKeys(payload, REQUEST_KEYS),
+  );
 }
 
 async function getLinkDetail(linkId: string | number) {
-  const response = await api.get<ApiEnvelope<LinkDetail | PublicLinkDetail>>(
-    `/api/links/${linkId}`,
+  const response = mapEnvelopeData(
+    await api.get<ApiEnvelope<LinkDetail | PublicLinkDetail>>(`/api/links/${linkId}`),
   );
   const detail = response.data;
   if (detail?.access !== "MEMBER") throw new LinkAccessDenied();
   return { ...response, data: detail };
 }
 
-function getLinkAccess(linkId: number, read: ApiRequestConfig) {
-  return api.get<ApiEnvelope<LinkDetail | PublicLinkDetail>>(`/api/links/${linkId}`, read);
+async function getLinkAccess(linkId: number, read: ApiRequestConfig) {
+  return mapEnvelopeData(
+    await api.get<ApiEnvelope<LinkDetail | PublicLinkDetail>>(`/api/links/${linkId}`, read),
+  );
 }
 
 function getPublicFolderLinks(
@@ -55,7 +91,15 @@ function getPublicFolderLinks(
 }
 
 async function getLinks(params: GetLinksParams = {}) {
-  return api.get<GetLinksResponse>("/api/links", { params });
+  const response = await api.get<GetLinksResponse>("/api/links", {
+    params: renameKeys(params, REQUEST_KEYS),
+  });
+  const page = response.data;
+  if (!page) return response;
+  return {
+    ...response,
+    data: { ...page, contents: page.contents.map((item) => renameKeys(item, RESPONSE_KEYS)) },
+  };
 }
 
 // The preview API may live on its own host, so the full URL comes from the
@@ -77,14 +121,19 @@ async function updateLink(linkId: string | number, payload: UpdateLinkRequest) {
 }
 
 async function patchLink(linkId: string | number, payload: PatchLinkRequest) {
-  return api.patch<PatchLinkResponse, PatchLinkRequest>(`/api/links/${linkId}`, payload);
+  const response = await api.patch<PatchLinkResponse, PatchLinkRequest>(
+    `/api/links/${linkId}`,
+    renameKeys(payload, REQUEST_KEYS),
+  );
+  return mapEnvelopeData(response);
 }
 
-function patchLinkTodos(linkId: number, payload: PatchLinkTodosRequest) {
-  return api.patch<PatchLinkTodosResponse, PatchLinkTodosRequest>(
-    `/api/links/${linkId}/todos`,
-    payload,
+async function patchLinkActions(linkId: number, payload: PatchLinkActionsRequest) {
+  const response = await api.patch<PatchLinkActionsResponse, PatchLinkActionsRequest>(
+    `/api/links/${linkId}/actions`,
+    renameKeys(payload, REQUEST_KEYS),
   );
+  return mapEnvelopeData(response);
 }
 
 async function deleteLink(linkId: string | number) {
@@ -139,7 +188,7 @@ export {
   getLinkPreview,
   getLinks,
   patchLink,
-  patchLinkTodos,
+  patchLinkActions,
   recordLinkView,
   setLinkFavorite,
   setLinkForgottenExclusion,

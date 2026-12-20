@@ -1,5 +1,5 @@
+import { actionQueryKeys } from "@/features/actions/queries";
 import { invalidateLinkListAndSearchQueries } from "@/features/links/queries";
-import { todoQueryKeys } from "@/features/todos/queries";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -46,7 +46,7 @@ function useInvalidateFolderWrites() {
         queryClient.invalidateQueries({ queryKey: ["links", "detail"] }),
         queryClient.invalidateQueries({ queryKey: ["resource-read", "links"] }),
         queryClient.invalidateQueries({ queryKey: ["folder-read", id] }),
-        queryClient.invalidateQueries({ queryKey: todoQueryKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: actionQueryKeys.lists() }),
       );
     }
     return Promise.all(invalidations);

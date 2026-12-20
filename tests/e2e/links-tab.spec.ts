@@ -144,7 +144,7 @@ test.describe("mobile links tab", () => {
 
   test("the actions tab has no fixed add button", async ({ page }) => {
     await mockApi(page, { links: [savedLink] });
-    await page.goto("/todos");
+    await page.goto("/actions");
     await expect(header(page)).toBeVisible();
     await expect(page.getByRole("button", { name: "새 링크", exact: true })).toHaveCount(0);
   });
@@ -191,7 +191,7 @@ test("the mobile home and links header add buttons reuse the header size and hav
     });
   }
 
-  for (const path of ["/home/recent", "/todos", "/settings"]) {
+  for (const path of ["/home/recent", "/actions", "/settings"]) {
     await page.goto(path);
     await expect(header(page)).toBeVisible();
     await expect(addLink(page)).toHaveCount(0);

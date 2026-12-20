@@ -33,7 +33,7 @@ async function mockPublicFolder(page: Page) {
     (url) =>
       url.pathname === API_PATH ||
       url.pathname === `/api/links/${LINK_ID}` ||
-      (["/api/links", "/api/todos"].includes(url.pathname) &&
+      (["/api/links", "/api/actions"].includes(url.pathname) &&
         url.searchParams.get("folderId") === String(FOLDER_ID)),
     async (route) => {
       const request = route.request();
@@ -74,7 +74,7 @@ async function mockPublicFolder(page: Page) {
           ...link,
         }));
         response = scroll(rows, !next && state.nextLinks.length ? "opaque-next" : null);
-      } else if (url.pathname.endsWith("/todos")) {
+      } else if (url.pathname.endsWith("/actions")) {
         status = 401;
       }
       if (state.personalRowsForAuthenticatedLists && token) {
@@ -87,7 +87,7 @@ async function mockPublicFolder(page: Page) {
               isFavorite: false,
             },
           ]);
-        if (url.pathname === "/api/todos")
+        if (url.pathname === "/api/actions")
           response = scroll([{ id: 701, title: "탈퇴 전 개인 액션", completedAt: null }]);
       }
       await route.fulfill({
@@ -235,7 +235,7 @@ for (const signedIn of [false, true]) {
     await expect(detail.getByText(/^(내 정리|보관 폴더)$/)).toHaveCount(0);
     await expect(detail.locator('[aria-label="내 정리"], [aria-label="보관 폴더"]')).toHaveCount(0);
     await expect(detail.getByRole("heading", { name: /^(내 정리|보관 폴더)$/ })).toHaveCount(0);
-    await expect(detail.getByTestId("link-detail-todos")).toHaveCount(0);
+    await expect(detail.getByTestId("link-detail-actions")).toHaveCount(0);
     await expect(detail.getByText("액션", { exact: true })).toHaveCount(0);
     await expect(detail.getByText("다음 산책 코스 고르기")).toHaveCount(0);
     await expect(detail.getByText("전시 예약하기")).toHaveCount(0);
@@ -263,9 +263,9 @@ for (const signedIn of [false, true]) {
     await folderRow.getByRole("link", { name: new RegExp(FOLDER_NAME) }).click();
     await expect(page).toHaveURL(WEB_PATH);
     await expect(heading).toBeVisible();
-    expect(state.requests.map(({ path }) => path)).not.toContain("/api/todos");
+    expect(state.requests.map(({ path }) => path)).not.toContain("/api/actions");
     expect(
-      account.requests.filter(({ path }) => /^\/api\/(folders|links|todos)\b/.test(path)),
+      account.requests.filter(({ path }) => /^\/api\/(folders|links|actions)\b/.test(path)),
     ).toEqual([]);
     for (const { path, token } of state.requests) {
       expect(token).toBe(
@@ -483,7 +483,7 @@ test("recovers from folder and link list failures, then shows the empty state", 
   state.linksStatus = 200;
   await page.getByRole("button", { name: "다시 시도" }).click();
   await expect(page.getByText("아직 공개한 링크가 없어요.")).toBeVisible();
-  expect(state.requests.map(({ path }) => path)).not.toContain("/api/todos");
+  expect(state.requests.map(({ path }) => path)).not.toContain("/api/actions");
 });
 
 test("retains rows on a paging failure and clears the whole view on withdrawal", async ({

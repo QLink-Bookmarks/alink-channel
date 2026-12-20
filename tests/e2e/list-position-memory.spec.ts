@@ -3,9 +3,9 @@ import { type Locator, type Page, type Route, expect, test } from "@playwright/t
 import { cssOf, isWideProject } from "./support/helpers";
 import {
   GOOD_IMAGE,
+  type MockAction,
   type MockLink,
   type MockNotification,
-  type MockTodo,
   envelope,
   iso,
   makeDetail,
@@ -36,7 +36,7 @@ function buildFixtures() {
   for (let id = 61; id <= 90; id += 1) {
     links.push(makeLink({ id, title: `미분류 링크 ${id}` }));
   }
-  const todos: MockTodo[] = Array.from({ length: 60 }, (_, index) => {
+  const actions: MockAction[] = Array.from({ length: 60 }, (_, index) => {
     const id = index + 1;
     return {
       id,
@@ -54,8 +54,8 @@ function buildFixtures() {
     links.map((link) => [
       link.id,
       makeDetail(link, {
-        todos: todos
-          .filter((todo) => todo.linkId === link.id)
+        todos: actions
+          .filter((action) => action.linkId === link.id)
           .map(({ id, title, reminderAt, completedAt }) => ({
             id,
             title,
@@ -67,22 +67,22 @@ function buildFixtures() {
   );
   const notifications: MockNotification[] = Array.from({ length: 30 }, (_, index) => {
     const id = index + 1;
-    const isTodo = id % 2 === 0;
+    const isAction = id % 2 === 0;
     return {
       id,
-      title: isTodo ? `할 일 알림 ${id}` : `공지 ${id}`,
+      title: isAction ? `할 일 알림 ${id}` : `공지 ${id}`,
       message: `알림 내용 ${id}`,
       firedAt: iso(-id * 60_000),
       readAt: null,
-      context: isTodo ? "TODO" : "ANNOUNCE",
+      context: isAction ? "TODO" : "ANNOUNCE",
       contextId: id,
     };
   });
-  return { links, details, todos, notifications };
+  return { links, details, actions, notifications };
 }
 
 async function mockScreens(page: Page) {
-  const { links, details, todos, notifications } = buildFixtures();
+  const { links, details, actions, notifications } = buildFixtures();
   const answerNotifications = async (route: Route) => {
     const type = new URL(route.request().url()).searchParams.get("type");
     const contents = type ? notifications.filter((item) => item.context === type) : notifications;
@@ -95,7 +95,7 @@ async function mockScreens(page: Page) {
   return mockApi(page, {
     links,
     details,
-    todos,
+    actions,
     handlers: {
       "GET /api/notifications": answerNotifications,
       "GET /api/notifications/unread": async (route) => {
@@ -128,8 +128,8 @@ function linkCards(page: Page) {
   return page.getByTestId("link-card");
 }
 
-function todoCards(page: Page) {
-  return page.getByTestId(/^todo-item(-overdue)?$/);
+function actionCards(page: Page) {
+  return page.getByTestId(/^action-item(-overdue)?$/);
 }
 
 function notificationCards(page: Page) {
@@ -250,23 +250,23 @@ async function maxScrollTopOf(anchor: Locator) {
 test.describe("mobile tabs", () => {
   test.skip(() => isWideProject(), "web mobile bottom tabs");
 
-  test("links and todos each come back where they were left", async ({ page }) => {
+  test("links and actions each come back where they were left", async ({ page }) => {
     await mockScreens(page);
     await page.goto("/links");
     await expect(linkCards(page)).toHaveCount(30);
     await scrollListTo(page, linkCards(page), 1500);
 
     await pressBottomTab(page, "액션");
-    await expect(page).toHaveURL(/\/todos$/);
-    await expect(todoCards(page).first()).toBeVisible();
-    await scrollListTo(page, todoCards(page), 900);
+    await expect(page).toHaveURL(/\/actions$/);
+    await expect(actionCards(page).first()).toBeVisible();
+    await scrollListTo(page, actionCards(page), 900);
 
     await pressBottomTab(page, "링크");
     await expect(page).toHaveURL(/\/links$/);
     await expectScrollTop(linkCards(page), 1500);
 
     await pressBottomTab(page, "액션");
-    await expectScrollTop(todoCards(page), 900);
+    await expectScrollTop(actionCards(page), 900);
   });
 
   test("pressing the current tab keeps the position", async ({ page }) => {
@@ -286,26 +286,26 @@ test.describe("mobile tabs", () => {
     await expect(linkCards(page)).toHaveCount(30);
 
     await pressBottomTab(page, "액션");
-    await expect(todoCards(page).first()).toBeVisible();
+    await expect(actionCards(page).first()).toBeVisible();
     await pressBottomTab(page, "링크");
     await expectScrollTop(linkCards(page), 0);
   });
 
-  test("the todo filter and its position are kept", async ({ page }) => {
+  test("the action filter and its position are kept", async ({ page }) => {
     await mockScreens(page);
-    await page.goto("/todos");
-    await expect(todoCards(page)).toHaveCount(60);
+    await page.goto("/actions");
+    await expect(actionCards(page)).toHaveCount(60);
     await statusChip(page, /^진행 중 \d+$/).click();
-    await expect(todoCards(page)).toHaveCount(45);
-    await scrollListTo(page, todoCards(page), 700);
+    await expect(actionCards(page)).toHaveCount(45);
+    await scrollListTo(page, actionCards(page), 700);
 
     await pressBottomTab(page, "링크");
     await expect(linkCards(page).first()).toBeVisible();
     await pressBottomTab(page, "액션");
 
-    await expect(todoCards(page)).toHaveCount(45);
+    await expect(actionCards(page)).toHaveCount(45);
     await expect(statusChip(page, /^진행 중 \d+$/)).toBeChecked();
-    await expectScrollTop(todoCards(page), 700);
+    await expectScrollTop(actionCards(page), 700);
   });
 
   test("the uncategorized folder comes back where it was when reopened from the folder list", async ({
@@ -458,11 +458,11 @@ test.describe("wide sidebar", () => {
     await expectScrollTop(linkCards(page), 800);
   });
 
-  test("todos and notifications come back where they were", async ({ page }) => {
+  test("actions and notifications come back where they were", async ({ page }) => {
     await mockScreens(page);
-    await page.goto("/todos");
-    await expect(todoCards(page)).toHaveCount(60);
-    await scrollListTo(page, todoCards(page), 600);
+    await page.goto("/actions");
+    await expect(actionCards(page)).toHaveCount(60);
+    await scrollListTo(page, actionCards(page), 600);
 
     await page.getByRole("button", { name: "알림", exact: true }).first().click();
     await expect(page).toHaveURL(/\/notifications$/);
@@ -470,8 +470,8 @@ test.describe("wide sidebar", () => {
     await scrollListTo(page, notificationCards(page), 500);
 
     await pressSidebar(page, "액션");
-    await expect(page).toHaveURL(/\/todos$/);
-    await expectScrollTop(todoCards(page), 600);
+    await expect(page).toHaveURL(/\/actions$/);
+    await expectScrollTop(actionCards(page), 600);
 
     await page.getByRole("button", { name: "알림", exact: true }).first().click();
     await expectScrollTop(notificationCards(page), 500);
@@ -539,26 +539,26 @@ test.describe("wide sidebar", () => {
 
 test("reloading the page starts lists at the top with default filters", async ({ page }) => {
   await mockScreens(page);
-  await page.goto("/todos");
-  await expect(todoCards(page)).toHaveCount(60);
+  await page.goto("/actions");
+  await expect(actionCards(page)).toHaveCount(60);
   await statusChip(page, /^진행 중 \d+$/).click();
-  await expect(todoCards(page)).toHaveCount(45);
-  await scrollListTo(page, todoCards(page), 500);
+  await expect(actionCards(page)).toHaveCount(45);
+  await scrollListTo(page, actionCards(page), 500);
 
   await page.reload();
 
-  await expect(todoCards(page)).toHaveCount(60);
+  await expect(actionCards(page)).toHaveCount(60);
   await expect(statusChip(page, /^전체 \d+$/)).toBeChecked();
-  await expectScrollTop(todoCards(page), 0);
+  await expectScrollTop(actionCards(page), 0);
 });
 
 test.describe("changes made elsewhere show up right away", () => {
-  test("completing a todo in the link detail shows on the todo tab", async ({ page }) => {
+  test("completing a action in the link detail shows on the action tab", async ({ page }) => {
     test.skip(isWideProject(), "mobile link detail screen");
     await mockScreens(page);
-    await page.goto("/todos");
-    await expect(todoCards(page)).toHaveCount(60);
-    const title = page.getByTestId("todo-item-title").filter({ hasText: /^할 일 1$/ });
+    await page.goto("/actions");
+    await expect(actionCards(page)).toHaveCount(60);
+    const title = page.getByTestId("action-item-title").filter({ hasText: /^할 일 1$/ });
     expect(await cssOf(title, "text-decoration-line")).toBe("none");
 
     await pressBottomTab(page, "링크");
@@ -568,23 +568,25 @@ test.describe("changes made elsewhere show up right away", () => {
       .getByTestId("link-card-title")
       .click();
     await expect(page).toHaveURL(/\/links\/1$/);
-    const detailTodo = page.getByTestId("link-detail-todos").getByText("할 일 1", { exact: true });
-    await expect(detailTodo).toBeVisible();
+    const detailAction = page
+      .getByTestId("link-detail-actions")
+      .getByText("할 일 1", { exact: true });
+    await expect(detailAction).toBeVisible();
     const completed = page.waitForResponse(
       (response) =>
         response.request().method() === "PUT" &&
-        new URL(response.url()).pathname === "/api/todos/1/completed",
+        new URL(response.url()).pathname === "/api/actions/1/completed",
     );
     await page
-      .getByTestId("link-detail-todos")
-      .getByTestId(/^todo-item(-overdue)?$/)
+      .getByTestId("link-detail-actions")
+      .getByTestId(/^action-item(-overdue)?$/)
       .filter({ has: page.getByText("할 일 1", { exact: true }) })
       .getByRole("checkbox")
       .click();
     await completed;
 
     await pressBottomTab(page, "액션");
-    await expect(page).toHaveURL(/\/todos$/);
+    await expect(page).toHaveURL(/\/actions$/);
     await expect.poll(() => cssOf(title, "text-decoration-line")).toBe("line-through");
   });
 

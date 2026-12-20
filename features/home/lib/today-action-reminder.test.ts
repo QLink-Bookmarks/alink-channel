@@ -1,10 +1,10 @@
-import type { TodoListItem } from "@/features/todos/types";
+import type { ActionListItem } from "@/features/actions/types";
 
 import { formatTodayActionReminder } from "./today-action-reminder";
 
 const now = new Date(2026, 11, 16, 12, 0);
 
-function format(reminderAt: string | null, repeatDays?: TodoListItem["repeatDays"]) {
+function format(reminderAt: string | null, repeatDays?: ActionListItem["repeatDays"]) {
   return formatTodayActionReminder({ reminderAt, repeatDays }, now);
 }
 

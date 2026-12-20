@@ -19,7 +19,7 @@ const link: LinkListItem = {
   isVideo: false,
   tags: [],
   createdAt: "2026-12-16T00:00:00Z",
-  todoCounts: { open: 0, dueSoon: 0, overdue: 0, completed: 0 },
+  actionCounts: { open: 0, dueSoon: 0, overdue: 0, completed: 0 },
 };
 
 it("limits favorites to eight and opens the original URL through the native link handler", () => {

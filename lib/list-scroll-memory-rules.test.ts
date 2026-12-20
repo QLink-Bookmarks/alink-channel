@@ -35,7 +35,7 @@ describe("getListMemoryKey", () => {
   });
 
   it("keeps filters under the screen key", () => {
-    const key = getListMemoryKey("/todos", "mobile");
+    const key = getListMemoryKey("/actions", "mobile");
     expect(getListFilterKey(key, "filter")).not.toBe(getListFilterKey(key, "order"));
     expect(getListFilterKey(key, "filter")).toContain(key);
   });

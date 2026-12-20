@@ -1,10 +1,10 @@
 import * as React from "react";
 
+import { actionQueryKeys } from "@/features/actions/queries";
 import { importQueryKeys } from "@/features/imports/queries";
 import { getLinkListsQueryKey, getLinkQueryKeyRoot } from "@/features/links/queries";
 import type { GetLinksParams } from "@/features/links/types";
 import { notificationQueryKeys } from "@/features/notifications/queries";
-import { todoQueryKeys } from "@/features/todos/queries";
 import { useToastStore } from "@/stores/toast-store";
 import { type Query, useQueryClient } from "@tanstack/react-query";
 
@@ -63,7 +63,7 @@ function useFolderRemovalSuccess({
         getLinkQueryKeyRoot(),
         SEARCH_QUERY_KEY_ROOT,
         importQueryKeys.all,
-        ...(hasDeletedLinks ? [todoQueryKeys.lists(), notificationQueryKeys.all] : []),
+        ...(hasDeletedLinks ? [actionQueryKeys.lists(), notificationQueryKeys.all] : []),
       ];
       for (const queryKey of queryKeys) {
         void queryClient.invalidateQueries({ queryKey });

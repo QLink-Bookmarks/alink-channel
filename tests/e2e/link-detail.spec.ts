@@ -9,16 +9,16 @@ import {
   type MockDetail,
   type MockLink,
   TALL_IMAGE,
-  countTodos,
+  countActions,
   iso,
   makeDetail,
   makeLink,
   mockApi,
 } from "./support/mock-api";
 
-// #5 link detail: order, image cell, icon actions, refresh, todos, closing.
+// #5 link detail: order, image cell, icon actions, refresh, actions, closing.
 
-const DETAIL_TODOS = [
+const DETAIL_ACTIONS = [
   { id: 11, title: "토요일 2시 방문", reminderAt: iso(-2 * HOUR_MS), completedAt: null },
   { id: 12, title: "예약 확인", reminderAt: iso(23 * HOUR_MS), completedAt: null },
   { id: 13, title: "사진 정리", reminderAt: null, completedAt: iso(-HOUR_MS) },
@@ -35,7 +35,7 @@ function buildFixtures() {
     folderName: "공부",
     folderEmoji: "📚",
     tags: ["React Native"],
-    todoCounts: countTodos(DETAIL_TODOS),
+    todoCounts: countActions(DETAIL_ACTIONS),
   });
   const tall = makeLink({
     id: 2,
@@ -70,7 +70,7 @@ function buildFixtures() {
   });
   const links: MockLink[] = [video, tall, noImage, broken, shared];
   const details: Record<number, MockDetail> = {
-    1: makeDetail(video, { memo: "12분부터 핵심 예제", todos: DETAIL_TODOS }),
+    1: makeDetail(video, { memo: "12분부터 핵심 예제", todos: DETAIL_ACTIONS }),
     2: makeDetail(tall),
     3: makeDetail(noImage, { summary: null }),
     4: makeDetail(broken),
@@ -149,7 +149,7 @@ test.describe("layout", () => {
       "link-detail-folder-row",
       "link-detail-tags",
       "link-detail-memo",
-      "link-detail-todos",
+      "link-detail-actions",
       "link-detail-delete",
     ];
     let previous = -Infinity;
@@ -346,7 +346,7 @@ test.describe("actions", () => {
     const deleteButton = page.getByRole("button", { name: "링크 삭제" });
     await expect(deleteButton).toHaveText("링크 삭제");
     expect((await boxOf(deleteButton)).y).toBeGreaterThan(
-      (await boxOf(page.getByTestId("link-detail-todos"))).y,
+      (await boxOf(page.getByTestId("link-detail-actions"))).y,
     );
     const color = await cssOf(deleteButton.locator("svg"), "color");
     const [red, green, blue] = color.match(/\d+/g)!.map(Number);
@@ -405,7 +405,7 @@ test.describe("actions", () => {
     await expect(memo.getByPlaceholder("메모를 입력해주세요")).toBeVisible();
     const addAction = page.getByRole("button", { name: "액션 추가" });
     await addAction.click();
-    await expect(page.getByTestId("link-detail-todos-editor")).toBeVisible();
+    await expect(page.getByTestId("link-detail-actions-editor")).toBeVisible();
 
     await openDetail(page, own.id);
     await expect(edit).toBeVisible();
@@ -507,20 +507,20 @@ test.describe("actions", () => {
   });
 });
 
-test.describe("todos in the detail", () => {
-  test("todos sit in one full-width column under the 액션 label with + 추가 at its right, without the link row", async ({
+test.describe("actions in the detail", () => {
+  test("actions sit in one full-width column under the 액션 label with + 추가 at its right, without the link row", async ({
     page,
   }) => {
     const { links, details } = buildFixtures();
     await mockApi(page, { links, details });
     await openDetail(page, 1);
-    const section = page.getByTestId("link-detail-todos");
-    const cards = section.getByTestId(/^todo-item(-overdue)?$/);
+    const section = page.getByTestId("link-detail-actions");
+    const cards = section.getByTestId(/^action-item(-overdue)?$/);
     await expect(cards).toHaveCount(3);
     await expect(section.getByText(/액션 \d+개/)).toHaveCount(0);
     await expect(section.getByText("+ 액션 추가 / 수정")).toHaveCount(0);
-    await expect(page.getByTestId("link-detail-todo-grid")).toHaveCount(0);
-    await expect(section.getByTestId("todo-item-link")).toHaveCount(0);
+    await expect(page.getByTestId("link-detail-action-grid")).toHaveCount(0);
+    await expect(section.getByTestId("action-item-link")).toHaveCount(0);
     const label = await boxOf(section.getByText("액션", { exact: true }));
     const add = await boxOf(section.getByRole("button", { name: "액션 추가" }));
     expect(Math.abs(add.y + add.height / 2 - (label.y + label.height / 2))).toBeLessThanOrEqual(2);
@@ -541,7 +541,7 @@ test.describe("todos in the detail", () => {
     }
   });
 
-  test("completing a todo in the detail updates the card's todo counts", async ({ page }) => {
+  test("completing a action in the detail updates the card's action counts", async ({ page }) => {
     test.skip(!isWideProject(), "the card stays visible behind the wide overlay");
     const { links, details } = buildFixtures();
     await mockApi(page, { links, details });
@@ -549,11 +549,11 @@ test.describe("todos in the detail", () => {
     const badge = page
       .getByTestId("link-card")
       .filter({ hasText: "Reanimated 3" })
-      .getByTestId("todo-count-badge");
+      .getByTestId("action-count-badge");
     await expect(badge).toHaveAttribute("aria-label", "임박 1개, 기한 지남 1개");
     await page
-      .getByTestId("link-detail-todos")
-      .getByTestId(/^todo-item(-overdue)?$/)
+      .getByTestId("link-detail-actions")
+      .getByTestId(/^action-item(-overdue)?$/)
       .filter({ hasText: "예약 확인" })
       .getByRole("checkbox")
       .click();
@@ -737,11 +737,11 @@ test.describe("open and close", () => {
   });
 });
 
-test.describe("todo cards and saving edits (#27)", () => {
-  test("a long todo title wraps inside its full-width card", async ({ page }) => {
+test.describe("action cards and saving edits (#27)", () => {
+  test("a long action title wraps inside its full-width card", async ({ page }) => {
     const { links, details } = buildFixtures();
     const link = links[0];
-    const longTodos = [
+    const longActions = [
       {
         id: 21,
         title: "토요일 2시 방문 전에 예약 확인하고 주차 가능 여부와 대기 시간까지 미리 알아보기",
@@ -752,11 +752,11 @@ test.describe("todo cards and saving edits (#27)", () => {
     ];
     await mockApi(page, {
       links,
-      details: { ...details, [link.id]: { ...details[link.id], todos: longTodos } },
+      details: { ...details, [link.id]: { ...details[link.id], todos: longActions } },
     });
     await openDetail(page, 1);
-    const section = page.getByTestId("link-detail-todos");
-    const cards = section.getByTestId(/^todo-item(-overdue)?$/);
+    const section = page.getByTestId("link-detail-actions");
+    const cards = section.getByTestId(/^action-item(-overdue)?$/);
     await expect(cards).toHaveCount(2);
     const sectionBox = await boxOf(section);
     const [first, second] = await cards.evaluateAll((nodes) =>

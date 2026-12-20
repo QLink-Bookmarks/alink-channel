@@ -666,7 +666,7 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
-test("keeps an explicit private link and its todo when the folder is reselected", async ({
+test("keeps an explicit private link and its action when the folder is reselected", async ({
   page,
 }) => {
   const [folder, privateFolder] = makeFolders(2);

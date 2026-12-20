@@ -492,7 +492,7 @@ test.describe("mobile", () => {
 
   for (const sheet of [
     { name: "link edit", button: "수정", handleTitle: "링크 수정" },
-    // #74: the todo editor is no longer a sheet; it opens in place.
+    // #74: the action editor is no longer a sheet; it opens in place.
     { name: "folder move", button: "폴더 이동" },
   ]) {
     test(`the ${sheet.name} sheet opens again after it was dragged down to close`, async ({

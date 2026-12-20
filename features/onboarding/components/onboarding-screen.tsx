@@ -68,7 +68,7 @@ function TaskSlide() {
         </View>
         <View className="gap-3 border-t border-dashed border-border-soft pt-4">
           <View className="flex-row items-center gap-2">
-            <Badge variant="todo">
+            <Badge variant="action">
               <Text className="text-xs font-semibold">액션 2/3 완료</Text>
             </Badge>
           </View>
@@ -157,7 +157,7 @@ function ShareSlide() {
           />
           <ShareSheetRow
             label="AI 옵션"
-            value={`${SHARE_SHEET.model} · ${SHARE_SHEET.todoSummary}`}
+            value={`${SHARE_SHEET.model} · ${SHARE_SHEET.actionSummary}`}
             hasDivider
             showsProviderLogo
           />

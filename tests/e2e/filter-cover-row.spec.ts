@@ -2,8 +2,8 @@ import { type Locator, type Page, expect, test } from "@playwright/test";
 
 import { isWideProject } from "./support/helpers";
 import {
+  type MockAction,
   type MockLink,
-  type MockTodo,
   makeDetail,
   makeFolders,
   makeLink,
@@ -13,7 +13,7 @@ import {
 
 // #79: the filter row's cover — how it opens and closes, the auto close, the pill, the keyboard,
 // the accessible names, the row at 320–769px and reduced motion. The sorting and filtering itself
-// is in link-sort-filter.spec.ts and todo-status-filter.spec.ts.
+// is in link-sort-filter.spec.ts and action-status-filter.spec.ts.
 
 const IDLE_MS = 1600;
 // The open animation is 240ms; this leaves room for it to end.
@@ -395,9 +395,9 @@ test.describe("accessible names", () => {
     await expect(sorts.getByRole("radio", { name: "제목", exact: true })).not.toBeChecked();
   });
 
-  test("the todo row names its status chips with their counts", async ({ page }) => {
+  test("the action row names its status chips with their counts", async ({ page }) => {
     await mockApi(page, {
-      todos: [
+      actions: [
         {
           id: 1,
           title: "할 일",
@@ -411,12 +411,14 @@ test.describe("accessible names", () => {
         },
       ],
     });
-    await page.goto("/todos");
+    await page.goto("/actions");
     const statuses = page.getByRole("radiogroup", { name: "액션 상태" });
     await expect(statuses.getByRole("radio", { name: "전체 1" })).toBeChecked();
     await expect(statuses.getByRole("radio", { name: "진행 중 1" })).toBeVisible();
     await expect(statuses.getByRole("radio", { name: "완료 0" })).toBeVisible();
-    await expect(page.getByTestId("todo-filter-row-button")).toHaveAccessibleName("정렬·필터 열기");
+    await expect(page.getByTestId("action-filter-row-button")).toHaveAccessibleName(
+      "정렬·필터 열기",
+    );
   });
 });
 
@@ -686,7 +688,7 @@ test.describe("#96 filter row regressions", () => {
     await expect(page.getByTestId(/link-filter-row-primary-fade-/)).toHaveCount(0);
   });
 
-  const todos: MockTodo[] = ["진행할 일", "기간 지난 일", "끝낸 일"].map((title, index) => ({
+  const actions: MockAction[] = ["진행할 일", "기간 지난 일", "끝낸 일"].map((title, index) => ({
     id: index + 1,
     title,
     reminderAt: index === 1 ? "2020-01-01T00:00:00Z" : null,
@@ -704,10 +706,10 @@ test.describe("#96 filter row regressions", () => {
         page,
       }) => {
         await mockApi(page, {
-          todos,
+          actions,
           handlers: { "GET /api/users/me/settings": settingsHandler(theme, accent) },
         });
-        await page.goto("/todos");
+        await page.goto("/actions");
         await expect(page.locator("html")).toHaveAttribute("data-accent", accent);
         if (theme === "dark") {
           await expect(page.locator("html")).toHaveClass(/\bdark\b/);
@@ -715,7 +717,7 @@ test.describe("#96 filter row regressions", () => {
           await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
         }
         const all = page.getByRole("radio", { name: "전체 3", exact: true });
-        const button = page.getByTestId("todo-filter-row-button");
+        const button = page.getByTestId("action-filter-row-button");
         await expect(all).toBeChecked();
         await page.keyboard.press("Tab");
         await all.focus();
@@ -731,10 +733,10 @@ test.describe("#96 filter row regressions", () => {
   test("four action statuses fit after selecting a nondefault sort and 완료 works by pointer and keyboard", async ({
     page,
   }) => {
-    await mockApi(page, { todos });
-    await page.goto("/todos");
-    const button = page.getByTestId("todo-filter-row-button");
-    const scroll = page.getByTestId("todo-filter-row-primary-scroll");
+    await mockApi(page, { actions });
+    await page.goto("/actions");
+    const button = page.getByTestId("action-filter-row-button");
+    const scroll = page.getByTestId("action-filter-row-primary-scroll");
     const statuses = scroll.getByRole("radio");
     const completed = scroll.getByRole("radio", { name: "완료 1", exact: true });
     const all = scroll.getByRole("radio", { name: "전체 3", exact: true });
@@ -752,12 +754,12 @@ test.describe("#96 filter row regressions", () => {
       await expect(scroll.getByRole("radio", { name, exact: true })).toBeInViewport({ ratio: 1 });
     }
     await expect.poll(() => scroll.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
-    await expect(page.getByTestId(/todo-filter-row-primary-fade-/)).toHaveCount(0);
+    await expect(page.getByTestId(/action-filter-row-primary-fade-/)).toHaveCount(0);
     if (isWideProject()) {
       await expect(button.getByText("만든 날", { exact: true })).toBeVisible();
     } else {
       await expect(button.getByText("만든 날", { exact: true })).toHaveCount(0);
-      await expect(button.getByTestId("todo-filter-sort-direction")).toBeVisible();
+      await expect(button.getByTestId("action-filter-sort-direction")).toBeVisible();
     }
     for (const delta of [-21.5, 21.5]) {
       const buttonArea = await box(button);
@@ -770,7 +772,7 @@ test.describe("#96 filter row regressions", () => {
       const target = await box(completed);
       await page.mouse.click(target.x + target.width / 2, target.y + target.height / 2 + delta);
       await expect(completed).toBeChecked();
-      await expect(page.getByTestId("todo-item-title")).toHaveText(["끝낸 일"]);
+      await expect(page.getByTestId("action-item-title")).toHaveText(["끝낸 일"]);
       await all.click();
     }
     await all.focus();
@@ -780,6 +782,6 @@ test.describe("#96 filter row regressions", () => {
     await expect(completed).toBeFocused();
     await page.keyboard.press("Space");
     await expect(completed).toBeChecked();
-    await expect(page.getByTestId("todo-item-title")).toHaveText(["끝낸 일"]);
+    await expect(page.getByTestId("action-item-title")).toHaveText(["끝낸 일"]);
   });
 });

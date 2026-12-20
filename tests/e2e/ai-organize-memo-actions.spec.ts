@@ -1,6 +1,6 @@
 import { type Locator, type Page, expect, test } from "@playwright/test";
 
-import type { PatchLinkTodosRequest } from "../../features/links/types";
+import type { PatchLinkActionsRequest } from "../../features/links/types";
 import { isWideProject } from "./support/helpers";
 import { type MockDetail, makeDetail, makeLink } from "./support/mock-api";
 import { type ApiHandler, mockSignedInApi } from "./support/mock-save-flow-api";
@@ -12,10 +12,10 @@ const LINK_ID = 102;
 const LINK_URL = "https://example.com/plain";
 const PENDING_TITLE = "AI 생성 대기 중 - example.com";
 const MEMO = "다음 주 회의 전에 읽기";
-// The past-time error, kept in the app as PAST_REMINDER_ERROR in features/todos/lib/todo-schedule.ts.
+// The past-time error, kept in the app as PAST_REMINDER_ERROR in features/actions/lib/action-schedule.ts.
 const PAST_REMINDER_ERROR = "이미 지난 시간이에요";
 
-type StoredTodo = {
+type StoredAction = {
   id: number;
   title: string;
   reminderAt: string | null;
@@ -29,9 +29,9 @@ type AiServer = {
   aiRequests: Record<string, unknown>[];
   linkCreates: Record<string, unknown>[];
   memoPatches: Record<string, unknown>[];
-  todoPosts: Record<string, unknown>[];
-  todoPuts: Record<string, unknown>[];
-  todoPatches: PatchLinkTodosRequest[];
+  actionPosts: Record<string, unknown>[];
+  actionPuts: Record<string, unknown>[];
+  actionPatches: Record<string, PatchLinkActionsRequest["actionsToCreate"]>[];
   isAiRequestFailing: boolean;
   aiDelayMs: number;
   saveDelayMs: number;
@@ -39,7 +39,7 @@ type AiServer = {
   status: "G" | "A";
   summary: string | null;
   memo: string | null;
-  todos: StoredTodo[];
+  actions: StoredAction[];
 };
 
 function linkItem(server: AiServer) {
@@ -56,18 +56,18 @@ function detailOf(server: AiServer): MockDetail {
   return makeDetail(linkItem(server), {
     summary: server.summary,
     memo: server.memo,
-    todos: server.todos,
+    todos: server.actions,
   });
 }
 
-function storedTodos(todos: Omit<StoredTodo, "id" | "completedAt">[]): StoredTodo[] {
-  return todos.map((todo, index) => ({
+function storedActions(actions: Omit<StoredAction, "id" | "completedAt">[]): StoredAction[] {
+  return actions.map((action, index) => ({
     id: 500 + index,
-    title: todo.title,
-    reminderAt: todo.reminderAt ?? null,
-    repeatUntil: todo.repeatUntil ?? null,
-    repeatDays: todo.repeatDays ?? null,
-    repeatTime: todo.repeatTime ?? null,
+    title: action.title,
+    reminderAt: action.reminderAt ?? null,
+    repeatUntil: action.repeatUntil ?? null,
+    repeatDays: action.repeatDays ?? null,
+    repeatTime: action.repeatTime ?? null,
     completedAt: null,
   }));
 }
@@ -77,9 +77,9 @@ async function setUpAiServer(page: Page): Promise<AiServer> {
     aiRequests: [],
     linkCreates: [],
     memoPatches: [],
-    todoPosts: [],
-    todoPuts: [],
-    todoPatches: [],
+    actionPosts: [],
+    actionPuts: [],
+    actionPatches: [],
     isAiRequestFailing: false,
     aiDelayMs: 300,
     saveDelayMs: 0,
@@ -87,7 +87,7 @@ async function setUpAiServer(page: Page): Promise<AiServer> {
     status: "G",
     summary: null,
     memo: null,
-    todos: [],
+    actions: [],
   };
   const handler: ApiHandler = async ({ path, request, respond }) => {
     const method = request.method();
@@ -96,7 +96,7 @@ async function setUpAiServer(page: Page): Promise<AiServer> {
     if (path === "/api/links/ai" && method === "PUT") {
       const body = request.postDataJSON() as {
         memo?: string | null;
-        todos?: Omit<StoredTodo, "id" | "completedAt">[] | null;
+        todos?: Omit<StoredAction, "id" | "completedAt">[] | null;
       };
       server.aiRequests.push(body);
       await new Promise((resolve) => setTimeout(resolve, server.aiDelayMs));
@@ -106,20 +106,20 @@ async function setUpAiServer(page: Page): Promise<AiServer> {
       }
       server.isLinkCreated = true;
       server.memo = body.memo ?? null;
-      server.todos = storedTodos(body.todos ?? []);
+      server.actions = storedActions(body.todos ?? []);
       await respond({ id: LINK_ID });
       return true;
     }
     if (path === "/api/links" && method === "POST") {
       const body = request.postDataJSON() as {
         memo?: string;
-        todos: Omit<StoredTodo, "id" | "completedAt">[];
+        todos: Omit<StoredAction, "id" | "completedAt">[];
       };
       server.linkCreates.push(body);
       await new Promise((resolve) => setTimeout(resolve, server.saveDelayMs));
       server.isLinkCreated = true;
       server.memo = body.memo ?? null;
-      server.todos = storedTodos(body.todos);
+      server.actions = storedActions(body.todos);
       await respond({ id: LINK_ID }, 201);
       return true;
     }
@@ -135,42 +135,45 @@ async function setUpAiServer(page: Page): Promise<AiServer> {
     // AI 정리 must not save the memo or actions in follow-up calls; these only record.
     if (path === `/api/links/${LINK_ID}` && method === "PATCH") {
       server.memoPatches.push(request.postDataJSON() as Record<string, unknown>);
-      await respond({ folderId: null, memo: server.memo, tags: [], todos: server.todos });
+      await respond({ folderId: null, memo: server.memo, tags: [], todos: server.actions });
       return true;
     }
-    if (path === `/api/links/${LINK_ID}/todos` && method === "PATCH") {
-      const body = request.postDataJSON() as PatchLinkTodosRequest;
-      server.todoPatches.push(body);
-      server.todos.push(
-        ...storedTodos(
-          body.todosToCreate.map((todo) => ({
-            title: todo.title,
-            reminderAt: todo.reminderAt ?? null,
-            repeatUntil: todo.repeatUntil ?? null,
-            repeatDays: todo.repeatDays ?? null,
-            repeatTime: todo.repeatTime ?? null,
+    if (path === `/api/links/${LINK_ID}/actions` && method === "PATCH") {
+      const body = request.postDataJSON() as Record<
+        string,
+        PatchLinkActionsRequest["actionsToCreate"]
+      >;
+      server.actionPatches.push(body);
+      server.actions.push(
+        ...storedActions(
+          body.todosToCreate.map((action) => ({
+            title: action.title,
+            reminderAt: action.reminderAt ?? null,
+            repeatUntil: action.repeatUntil ?? null,
+            repeatDays: action.repeatDays ?? null,
+            repeatTime: action.repeatTime ?? null,
           })),
         ),
       );
-      await respond({ todos: server.todos });
+      await respond({ todos: server.actions });
       return true;
     }
-    if (path === "/api/todos" && method === "POST") {
-      server.todoPosts.push(request.postDataJSON() as Record<string, unknown>);
+    if (path === "/api/actions" && method === "POST") {
+      server.actionPosts.push(request.postDataJSON() as Record<string, unknown>);
       await respond({ id: 999 }, 201);
       return true;
     }
-    if (/^\/api\/todos\/\d+$/.test(path) && method === "PUT") {
-      server.todoPuts.push(request.postDataJSON() as Record<string, unknown>);
+    if (/^\/api\/actions\/\d+$/.test(path) && method === "PUT") {
+      server.actionPuts.push(request.postDataJSON() as Record<string, unknown>);
       await respond({ id: Number(path.split("/").pop()) });
       return true;
     }
-    if (path === "/api/todos" && method === "GET") {
-      const contents = server.todos.map((todo) => ({
-        id: todo.id,
-        title: todo.title,
-        reminderAt: todo.reminderAt,
-        completedAt: todo.completedAt,
+    if (path === "/api/actions" && method === "GET") {
+      const contents = server.actions.map((action) => ({
+        id: action.id,
+        title: action.title,
+        reminderAt: action.reminderAt,
+        completedAt: action.completedAt,
         linkId: LINK_ID,
         linkUrl: LINK_URL,
         linkTitle: linkItem(server).title,
@@ -188,13 +191,13 @@ async function setUpAiServer(page: Page): Promise<AiServer> {
 
 // What the AI worker does when it finishes: summary and status, and with 액션 생성 on,
 // its own actions appended. The memo and the typed actions are left alone.
-function finishAi(server: AiServer, aiTodoTitle?: string) {
+function finishAi(server: AiServer, aiActionTitle?: string) {
   server.status = "A";
   server.summary = "AI가 만든 요약";
-  if (aiTodoTitle) {
-    server.todos.push({
+  if (aiActionTitle) {
+    server.actions.push({
       id: 900,
-      title: aiTodoTitle,
+      title: aiActionTitle,
       reminderAt: null,
       repeatUntil: null,
       repeatDays: null,
@@ -248,11 +251,11 @@ async function addAction(
   container: Locator = form(page),
 ) {
   await container.getByText("액션 추가", { exact: true }).click();
-  const action = container.getByTestId("todo-editor").last();
+  const action = container.getByTestId("action-editor").last();
   await action.getByPlaceholder("액션 제목").fill(title);
   if (mode === "한 번") {
-    await action.getByTestId("todo-schedule-chip").click();
-    await action.getByTestId("todo-schedule-panel").getByText("한 번", { exact: true }).click();
+    await action.getByTestId("action-schedule-chip").click();
+    await action.getByTestId("action-schedule-panel").getByText("한 번", { exact: true }).click();
   }
 }
 
@@ -281,13 +284,13 @@ async function pickDateAndTime(page: Page, container: Locator = form(page)) {
 
 // The link detail's 액션 row: `+ 추가` opens the editor in place with a new row at the end.
 async function addDetailAction(page: Page, title: string, mode: "알림 없음" | "한 번") {
-  await page.getByTestId("link-detail-todos").getByRole("button", { name: "액션 추가" }).click();
-  const editor = page.getByTestId("link-detail-todos-editor");
-  const action = editor.getByTestId("todo-editor").last();
+  await page.getByTestId("link-detail-actions").getByRole("button", { name: "액션 추가" }).click();
+  const editor = page.getByTestId("link-detail-actions-editor");
+  const action = editor.getByTestId("action-editor").last();
   await action.getByPlaceholder("액션 제목").fill(title);
   if (mode === "한 번") {
-    await action.getByTestId("todo-schedule-chip").click();
-    await action.getByTestId("todo-schedule-panel").getByText("한 번", { exact: true }).click();
+    await action.getByTestId("action-schedule-chip").click();
+    await action.getByTestId("action-schedule-panel").getByText("한 번", { exact: true }).click();
   }
   return editor;
 }
@@ -298,7 +301,7 @@ async function openActionsTabFromSidebar(page: Page) {
     .filter({ has: page.getByText("액션", { exact: true }) })
     .first()
     .click();
-  await expect(page).toHaveURL(/\/todos$/);
+  await expect(page).toHaveURL(/\/actions$/);
 }
 
 function expectedReminderAt(page: Page) {
@@ -317,8 +320,8 @@ test.beforeEach(async ({ context }) => {
 
 function expectNoFollowUpSaves(server: AiServer) {
   expect(server.memoPatches).toHaveLength(0);
-  expect(server.todoPosts).toHaveLength(0);
-  expect(server.todoPatches).toHaveLength(0);
+  expect(server.actionPosts).toHaveLength(0);
+  expect(server.actionPatches).toHaveLength(0);
 }
 
 test.describe("AI 정리 sends the memo and actions typed in the wide form (#67)", () => {
@@ -367,12 +370,12 @@ test.describe("AI 정리 sends the memo and actions typed in the wide form (#67)
 
     const memo = page.getByTestId("link-detail-memo");
     await expect(memo.getByText(MEMO, { exact: true })).toBeVisible();
-    const actions = page.getByTestId("link-detail-todos");
+    const actions = page.getByTestId("link-detail-actions");
     await expect(actions.getByText("회의 자료 읽기", { exact: true })).toBeVisible();
     await expect(actions.getByText(PICKED_LABEL, { exact: true })).toBeVisible();
     await expect(actions.getByText("링크 공유하기", { exact: true })).toBeVisible();
 
-    await page.goto("/todos");
+    await page.goto("/actions");
     await expect(page.getByText("회의 자료 읽기", { exact: true }).first()).toBeVisible();
     await expect(page.getByText(PICKED_LABEL, { exact: true }).first()).toBeVisible();
   });
@@ -393,7 +396,7 @@ test.describe("AI 정리 sends the memo and actions typed in the wide form (#67)
       memo: MEMO,
       todos: [expect.objectContaining({ title: "직접 쓴 액션" })],
     });
-    await expect(page.getByTestId("link-detail-todos").getByText("직접 쓴 액션")).toBeVisible();
+    await expect(page.getByTestId("link-detail-actions").getByText("직접 쓴 액션")).toBeVisible();
 
     finishAi(server, "AI가 만든 액션");
     await page.reload();
@@ -401,7 +404,7 @@ test.describe("AI 정리 sends the memo and actions typed in the wide form (#67)
     await expect(
       page.getByTestId("link-detail-memo").getByText(MEMO, { exact: true }),
     ).toBeVisible();
-    const actions = page.getByTestId("link-detail-todos");
+    const actions = page.getByTestId("link-detail-actions");
     await expect(actions.getByText("직접 쓴 액션", { exact: true })).toBeVisible();
     await expect(actions.getByText("AI가 만든 액션", { exact: true })).toBeVisible();
     expectNoFollowUpSaves(server);
@@ -417,7 +420,7 @@ test.describe("AI 정리 sends the memo and actions typed in the wide form (#67)
     await addAction(page, "날짜 빠진 액션", "한 번");
     await aiButton(page).click();
 
-    const missingScheduleAction = form(page).getByTestId("todo-editor").last();
+    const missingScheduleAction = form(page).getByTestId("action-editor").last();
     await expect(missingScheduleAction.getByPlaceholder("액션 제목")).toHaveValue("날짜 빠진 액션");
     await expect(
       missingScheduleAction.getByText("날짜와 시간을 선택해주세요.", { exact: true }),
@@ -466,7 +469,7 @@ test.describe("AI 정리 sends the memo and actions typed in the wide form (#67)
 
     await expectOnNewLinkDetail(page);
     await expect(
-      page.getByTestId("link-detail-todos").getByText("한 번만", { exact: true }),
+      page.getByTestId("link-detail-actions").getByText("한 번만", { exact: true }),
     ).toHaveCount(1);
     expect(server.aiRequests).toHaveLength(1);
     expectNoFollowUpSaves(server);
@@ -508,7 +511,7 @@ test.describe("AI 정리 sends the memo and actions typed in the wide form (#67)
     page,
   }) => {
     const server = await setUpAiServer(page);
-    await openForm(page, "/todos");
+    await openForm(page, "/actions");
     await addAction(page, "탭에 바로 보일 액션", "알림 없음");
     await aiButton(page).click();
 
@@ -539,7 +542,7 @@ test.describe("AI 정리 sends the memo and actions typed in the wide form (#67)
 
       await (press === "AI 정리" ? aiButton(page) : saveButton(page)).click();
 
-      const pastAction = form(page).getByTestId("todo-editor").last();
+      const pastAction = form(page).getByTestId("action-editor").last();
       await expect(pastAction.getByPlaceholder("액션 제목")).toHaveValue("지난 시각 액션");
       await expect(pastAction.getByText(PAST_REMINDER_ERROR, { exact: true })).toBeVisible();
       await expect(form(page).getByText(PAST_REMINDER_ERROR, { exact: true })).toHaveCount(1);
@@ -561,13 +564,13 @@ test.describe("AI 정리 sends the memo and actions typed in the wide form (#67)
     await expect(page).toHaveURL(/linkId=102/);
     const editor = await addDetailAction(page, "상세에서 지난 시각", "한 번");
     await pickDateAndTime(page, editor);
-    await page.getByTestId("link-detail-todos-save").click();
+    await page.getByTestId("link-detail-actions-save").click();
 
     await expect(editor.getByText(PAST_REMINDER_ERROR, { exact: true })).toHaveCount(1);
     await expect(editor.getByText("필수 항목을 입력해주세요.", { exact: true })).toHaveCount(0);
     await expect(editor).toBeVisible();
-    expect(server.todoPosts).toHaveLength(0);
-    expect(server.todoPatches).toHaveLength(0);
+    expect(server.actionPosts).toHaveLength(0);
+    expect(server.actionPatches).toHaveLength(0);
   });
 
   test("a saved action whose reminder has passed does not stop the link detail's 저장: only the new action is sent (#74)", async ({
@@ -576,7 +579,7 @@ test.describe("AI 정리 sends the memo and actions typed in the wide form (#67)
     await page.clock.setFixedTime(new Date(NEXT_YEAR, 2, 15, 12, 0));
     const server = await setUpAiServer(page);
     server.isLinkCreated = true;
-    server.todos = [
+    server.actions = [
       {
         id: 700,
         title: "알림이 지난 액션",
@@ -592,12 +595,12 @@ test.describe("AI 정리 sends the memo and actions typed in the wide form (#67)
     await expect(page).toHaveURL(/linkId=102/);
     const editor = await addDetailAction(page, "새로 쓴 액션", "알림 없음");
     await expect(editor.getByText(PAST_REMINDER_ERROR, { exact: true })).toHaveCount(0);
-    await page.getByTestId("link-detail-todos-save").click();
+    await page.getByTestId("link-detail-actions-save").click();
 
     await expect(editor).toHaveCount(0);
-    expect(server.todoPuts).toHaveLength(0);
-    expect(server.todoPosts).toHaveLength(0);
-    expect(server.todoPatches).toEqual([
+    expect(server.actionPuts).toHaveLength(0);
+    expect(server.actionPosts).toHaveLength(0);
+    expect(server.actionPatches).toEqual([
       {
         todosToCreate: [expect.objectContaining({ title: "새로 쓴 액션" })],
         todosToUpdate: [],
@@ -605,7 +608,7 @@ test.describe("AI 정리 sends the memo and actions typed in the wide form (#67)
       },
     ]);
     await expect(
-      page.getByTestId("link-detail-todo-list").getByTestId("todo-item-title"),
+      page.getByTestId("link-detail-action-list").getByTestId("action-item-title"),
     ).toHaveText(["알림이 지난 액션", "새로 쓴 액션"]);
   });
 
@@ -613,7 +616,7 @@ test.describe("AI 정리 sends the memo and actions typed in the wide form (#67)
     page,
   }) => {
     const server = await setUpAiServer(page);
-    await openForm(page, "/todos");
+    await openForm(page, "/actions");
     await page.getByRole("textbox", { name: "제목", exact: true }).fill("직접 저장");
     await addAction(page, "저장 뒤 탭에 보일 액션", "알림 없음");
     await saveButton(page).click();

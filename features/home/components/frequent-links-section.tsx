@@ -13,7 +13,7 @@ const FREQUENT_LINKS_PARAMS = { isFrequent: true, orderKey: "recent_view_count" 
 const FREQUENT_LINKS_PREVIEW_PARAMS = {
   ...FREQUENT_LINKS_PARAMS,
   size: PAGE_LIMIT,
-  includeTodos: false,
+  includeActions: false,
 };
 
 function FrequentLinksSkeleton({ isWide }: { isWide: boolean }) {

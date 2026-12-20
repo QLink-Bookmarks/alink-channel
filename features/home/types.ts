@@ -4,7 +4,7 @@ type HomeSummary = {
   linkCount: number;
   favoriteCount: number;
   recentLinkCount: number;
-  dueTodoCount: number;
+  dueActionCount: number;
 };
 
 type GetHomeSummaryResponse = ApiEnvelope<HomeSummary>;

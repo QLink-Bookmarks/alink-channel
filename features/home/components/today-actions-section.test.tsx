@@ -1,5 +1,5 @@
-import { getTodos, toggleTodoCompleted } from "@/features/todos/api";
-import type { TodoListItem } from "@/features/todos/types";
+import { getActions, toggleActionCompleted } from "@/features/actions/api";
+import type { ActionListItem } from "@/features/actions/types";
 import { useToastStore } from "@/stores/toast-store";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
@@ -7,21 +7,21 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { homeQueryKeys } from "../queries";
 import { TodayActionsSection } from "./today-actions-section";
 
-jest.mock("@/features/todos/api", () => ({
-  getTodos: jest.fn(),
-  toggleTodoCompleted: jest.fn(),
+jest.mock("@/features/actions/api", () => ({
+  getActions: jest.fn(),
+  toggleActionCompleted: jest.fn(),
 }));
 jest.mock("expo-router", () => ({
   useFocusEffect: jest.fn(),
   useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
 }));
 
-const getList = jest.mocked(getTodos);
-const saveCompletion = jest.mocked(toggleTodoCompleted);
-const summary = { linkCount: 3, favoriteCount: 0, recentLinkCount: 0, dueTodoCount: 3 };
+const getList = jest.mocked(getActions);
+const saveCompletion = jest.mocked(toggleActionCompleted);
+const summary = { linkCount: 3, favoriteCount: 0, recentLinkCount: 0, dueActionCount: 3 };
 let client: QueryClient;
 
-function makeTodo(id: number): TodoListItem {
+function makeAction(id: number): ActionListItem {
   return {
     id,
     title: `액션 ${id}`,
@@ -36,10 +36,10 @@ function makeTodo(id: number): TodoListItem {
   };
 }
 
-function todoResponse(ids: number[]) {
+function actionResponse(ids: number[]) {
   return {
     success: true,
-    data: { contents: ids.map(makeTodo), isEmpty: !ids.length, hasNext: false, nextCursor: null },
+    data: { contents: ids.map(makeAction), isEmpty: !ids.length, hasNext: false, nextCursor: null },
     error: null,
   };
 }
@@ -68,7 +68,7 @@ beforeEach(() => {
   jest.resetAllMocks();
   client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
   client.setQueryData(homeQueryKeys.summary(), summary);
-  getList.mockResolvedValue(todoResponse([1, 2, 3]));
+  getList.mockResolvedValue(actionResponse([1, 2, 3]));
   saveCompletion.mockResolvedValue({ success: true, data: { completedAt: null }, error: null });
 });
 
@@ -90,7 +90,7 @@ it("requests a limited due list, keeps completed rows until refresh, and restore
   toggle(1);
   toggle(2);
   await waitFor(() => expect(titles()).toEqual(["액션 3", "액션 1", "액션 2"]));
-  expect(screen.getAllByTestId("todo-item-reminder")).toHaveLength(1);
+  expect(screen.getAllByTestId("action-item-reminder")).toHaveLength(1);
   expect(saveCompletion).toHaveBeenCalledTimes(2);
   toggle(1);
   await waitFor(() => expect(titles()).toEqual(["액션 1", "액션 3", "액션 2"]));
@@ -98,8 +98,8 @@ it("requests a limited due list, keeps completed rows until refresh, and restore
   expect(screen.queryByText("3개")).toBeNull();
   expect(getList).toHaveBeenCalledTimes(1);
 
-  getList.mockResolvedValue(todoResponse([1, 3]));
-  client.setQueryData(homeQueryKeys.summary(), { ...summary, dueTodoCount: 2 });
+  getList.mockResolvedValue(actionResponse([1, 3]));
+  client.setQueryData(homeQueryKeys.summary(), { ...summary, dueActionCount: 2 });
   rerender(view(2, true));
   expect(titles()).toEqual(["액션 1", "액션 3", "액션 2"]);
   expect(screen.getByText("오늘 확인해야할 액션이 3개 있어요!")).toBeTruthy();
@@ -124,7 +124,7 @@ it("ignores a second press during a pending save and rolls back a failed write",
   await waitFor(() => expect(saveCompletion).toHaveBeenCalledTimes(1));
   expect(titles()).toEqual(["액션 2", "액션 3", "액션 1"]);
   expect(
-    within(screen.getAllByTestId("today-action-row")[2]).queryByTestId("todo-item-reminder"),
+    within(screen.getAllByTestId("today-action-row")[2]).queryByTestId("action-item-reminder"),
   ).toBeNull();
   await act(async () => reject(new Error("failed")));
   await waitFor(() => expect(titles()).toEqual(["액션 1", "액션 2", "액션 3"]));
@@ -137,7 +137,7 @@ it("ignores a second press during a pending save and rolls back a failed write",
 it("does not fetch at zero and hides an empty result even when the summary had actions", async () => {
   const { rerender } = render(view(0));
   expect(getList).not.toHaveBeenCalled();
-  getList.mockResolvedValue(todoResponse([]));
+  getList.mockResolvedValue(actionResponse([]));
   rerender(view(3));
   expect(screen.getByText("오늘의 액션")).toBeTruthy();
   await waitFor(() => expect(screen.queryByText("오늘의 액션")).toBeNull());

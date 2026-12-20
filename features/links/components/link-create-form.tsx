@@ -13,6 +13,17 @@ import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
 import { type TimeValue } from "@/components/ui/time-picker";
+import { type ActionDraftEditorItem } from "@/features/actions/components/action-draft-list-editor";
+import {
+  type ActionEditorId,
+  type ActionEditorMode,
+  type WeekdayValue,
+} from "@/features/actions/components/action-editor/action-editor";
+import {
+  countActionDraftErrors,
+  validateActionDrafts,
+} from "@/features/actions/lib/action-schedule";
+import { actionQueryKeys } from "@/features/actions/queries";
 import {
   AiProviderPickerList,
   type AiProviderSelection,
@@ -27,14 +38,6 @@ import {
 } from "@/features/folders/components/folder-picker-list";
 import { VisibilityField } from "@/features/folders/components/visibility-field";
 import { toLinkTitle } from "@/features/imports/lib/build-import-candidates";
-import { type TodoDraftEditorItem } from "@/features/todos/components/todo-draft-list-editor";
-import {
-  type TodoEditorId,
-  type TodoEditorMode,
-  type WeekdayValue,
-} from "@/features/todos/components/todo-editor/todo-editor";
-import { countTodoDraftErrors, validateTodoDrafts } from "@/features/todos/lib/todo-schedule";
-import { todoQueryKeys } from "@/features/todos/queries";
 import { useClipboardFailureFeedback } from "@/lib/clipboard-feedback";
 import { reportError } from "@/lib/error-reporting";
 import { cn } from "@/lib/utils";
@@ -44,7 +47,7 @@ import { useToastStore } from "@/stores/toast-store";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { getLinkDetail } from "../api";
-import { buildAiMemoAndTodoFields, buildLinkTodoRequests } from "../lib/link-create-todos";
+import { buildAiMemoAndActionFields, buildLinkActionRequests } from "../lib/link-create-actions";
 import { getLinkPreviewRequestFields } from "../lib/link-preview/link-preview-result";
 import { useCreateLinkMutation } from "../mutations";
 import { useLinkPreviewQuery } from "../queries";
@@ -114,7 +117,7 @@ const TITLE_LABEL_TAIL = "· AI 정리는 비워도 돼요";
 const FOLDER_HELP = "비워 두면 AI 정리가 폴더를 골라요";
 const PREVIEW_LOADING_LABEL = "미리보기를 불러오는 중";
 
-function createInitialTodos(): TodoDraftEditorItem[] {
+function createInitialActions(): ActionDraftEditorItem[] {
   return [];
 }
 
@@ -244,8 +247,8 @@ function LinkCreateForm({
   const isPublic = folderIsPublic && (visibilityDraft ?? true);
   const requestVisibility = folderIsPublic ? visibilityDraft : false;
   const [aiProvider, setAiProvider] = React.useState<AiProviderSelection | null>(null);
-  const [todos, setTodos] = React.useState<TodoDraftEditorItem[]>(createInitialTodos);
-  const [generateTodo, setGenerateTodo] = React.useState(false);
+  const [actions, setActions] = React.useState<ActionDraftEditorItem[]>(createInitialActions);
+  const [generateAction, setGenerateAction] = React.useState(false);
   const [errors, setErrors] = React.useState<FieldErrors>({});
   const [isMemoActionsOpen, setIsMemoActionsOpen] = React.useState(false);
   // The action row to bring into view after a save stopped on its error.
@@ -407,9 +410,9 @@ function LinkCreateForm({
     [clearSaveError],
   );
 
-  const handleGenerateTodoChange = React.useCallback(
+  const handleGenerateActionChange = React.useCallback(
     (next: boolean) => {
-      setGenerateTodo(next);
+      setGenerateAction(next);
       clearSaveError();
     },
     [clearSaveError],
@@ -427,8 +430,8 @@ function LinkCreateForm({
     setVisibilityDraft(undefined);
     setPrivateAiLink(undefined);
     setAiProvider(null);
-    setTodos(createInitialTodos());
-    setGenerateTodo(false);
+    setActions(createInitialActions());
+    setGenerateAction(false);
     setErrors({});
     setIsMemoActionsOpen(false);
     setErrorScrollRequest(null);
@@ -466,21 +469,21 @@ function LinkCreateForm({
       });
   }, [fillUrlInstantly, handleClipboardReadFailure, initialUrl, open, resetForm]);
 
-  const updateTodo = React.useCallback(
-    (todoId: TodoEditorId, patch: Partial<TodoDraftEditorItem>) => {
-      setTodos((currentTodos) =>
-        currentTodos.map((todo) => (todo.id === todoId ? { ...todo, ...patch } : todo)),
+  const updateAction = React.useCallback(
+    (actionId: ActionEditorId, patch: Partial<ActionDraftEditorItem>) => {
+      setActions((currentActions) =>
+        currentActions.map((action) => (action.id === actionId ? { ...action, ...patch } : action)),
       );
       clearSaveError();
     },
     [clearSaveError],
   );
 
-  const handleAddTodo = React.useCallback(() => {
-    setTodos((currentTodos) => [
-      ...currentTodos,
+  const handleAddAction = React.useCallback(() => {
+    setActions((currentActions) => [
+      ...currentActions,
       {
-        id: `${Date.now()}-${currentTodos.length}`,
+        id: `${Date.now()}-${currentActions.length}`,
         title: "",
         mode: "none",
         selectedWeekdays: defaultWeekdays,
@@ -491,39 +494,39 @@ function LinkCreateForm({
     clearSaveError();
   }, [clearSaveError]);
 
-  const handleTodoTitleChange = React.useCallback(
-    (todoId: TodoEditorId, nextTitle: string) =>
-      updateTodo(todoId, { title: nextTitle, titleError: null }),
-    [updateTodo],
+  const handleActionTitleChange = React.useCallback(
+    (actionId: ActionEditorId, nextTitle: string) =>
+      updateAction(actionId, { title: nextTitle, titleError: null }),
+    [updateAction],
   );
 
-  const handleTodoModeChange = React.useCallback(
-    (todoId: TodoEditorId, nextMode: TodoEditorMode) =>
-      updateTodo(todoId, { mode: nextMode, validationError: null, titleError: null }),
-    [updateTodo],
+  const handleActionModeChange = React.useCallback(
+    (actionId: ActionEditorId, nextMode: ActionEditorMode) =>
+      updateAction(actionId, { mode: nextMode, validationError: null, titleError: null }),
+    [updateAction],
   );
 
-  const handleTodoWeekdaysChange = React.useCallback(
-    (todoId: TodoEditorId, nextWeekdays: WeekdayValue[]) =>
-      updateTodo(todoId, { selectedWeekdays: nextWeekdays, validationError: null }),
-    [updateTodo],
+  const handleActionWeekdaysChange = React.useCallback(
+    (actionId: ActionEditorId, nextWeekdays: WeekdayValue[]) =>
+      updateAction(actionId, { selectedWeekdays: nextWeekdays, validationError: null }),
+    [updateAction],
   );
 
-  const handleTodoDateChange = React.useCallback(
-    (todoId: TodoEditorId, nextDate: DateValue) =>
-      updateTodo(todoId, { date: nextDate, validationError: null }),
-    [updateTodo],
+  const handleActionDateChange = React.useCallback(
+    (actionId: ActionEditorId, nextDate: DateValue) =>
+      updateAction(actionId, { date: nextDate, validationError: null }),
+    [updateAction],
   );
 
-  const handleTodoTimeChange = React.useCallback(
-    (todoId: TodoEditorId, nextTime: TimeValue) =>
-      updateTodo(todoId, { time: nextTime, validationError: null }),
-    [updateTodo],
+  const handleActionTimeChange = React.useCallback(
+    (actionId: ActionEditorId, nextTime: TimeValue) =>
+      updateAction(actionId, { time: nextTime, validationError: null }),
+    [updateAction],
   );
 
-  const handleRemoveTodo = React.useCallback(
-    (todoId: TodoEditorId) => {
-      setTodos((currentTodos) => currentTodos.filter((todo) => todo.id !== todoId));
+  const handleRemoveAction = React.useCallback(
+    (actionId: ActionEditorId) => {
+      setActions((currentActions) => currentActions.filter((action) => action.id !== actionId));
       clearSaveError();
     },
     [clearSaveError],
@@ -565,17 +568,19 @@ function LinkCreateForm({
     (kind: SubmitKind): boolean => {
       resetMutation();
       const fieldErrors = getFieldErrors(kind, url, title);
-      const checkedTodos = validateTodoDrafts(todos);
+      const checkedActions = validateActionDrafts(actions);
       setErrors(fieldErrors);
-      setTodos(checkedTodos.todos);
-      if (checkedTodos.firstErrorId != null) {
-        const index = checkedTodos.todos.findIndex((todo) => todo.id === checkedTodos.firstErrorId);
+      setActions(checkedActions.actions);
+      if (checkedActions.firstErrorId != null) {
+        const index = checkedActions.actions.findIndex(
+          (action) => action.id === checkedActions.firstErrorId,
+        );
         setIsMemoActionsOpen(true);
         setErrorScrollRequest({ index });
       }
-      return Object.keys(fieldErrors).length === 0 && !checkedTodos.hasError;
+      return Object.keys(fieldErrors).length === 0 && !checkedActions.hasError;
     },
-    [resetMutation, title, todos, url],
+    [resetMutation, title, actions, url],
   );
 
   const handleAiOrganize = React.useCallback(async () => {
@@ -602,7 +607,7 @@ function LinkCreateForm({
     setIsAiSubmitting(true);
     let savedLink = privateAiLink;
     const folderId = folder.id ? Number(folder.id) : null;
-    const aiMemoAndTodoFields = buildAiMemoAndTodoFields(memo, todos);
+    const aiMemoAndActionFields = buildAiMemoAndActionFields(memo, actions);
     const previewFields = getLinkPreviewRequestFields(linkPreview);
 
     try {
@@ -610,18 +615,18 @@ function LinkCreateForm({
         const { data } = await createLinkMutation.mutateAsync({
           folderId,
           isPublic: false,
-          memo: aiMemoAndTodoFields.memo,
+          memo: aiMemoAndActionFields.memo,
           sourceType: "INPUT",
           tags: [],
           title: toLinkTitle(trimmedTitle, trimmedUrl),
-          todos: aiMemoAndTodoFields.todos ?? [],
+          actions: aiMemoAndActionFields.actions ?? [],
           url: trimmedUrl,
           ...previewFields,
         });
         savedLink = { id: data.id, uncertain: false };
         setPrivateAiLink(savedLink);
-        if (aiMemoAndTodoFields.todos) {
-          void queryClient.invalidateQueries({ queryKey: todoQueryKeys.lists() });
+        if (aiMemoAndActionFields.actions) {
+          void queryClient.invalidateQueries({ queryKey: actionQueryKeys.lists() });
         }
       }
 
@@ -639,13 +644,13 @@ function LinkCreateForm({
           const { data } = await requestAiSummaryMutation.mutateAsync({
             id: savedLink?.id,
             folderId,
-            generateTodo,
+            generateAction,
             modelId: target.modelId,
             title: trimmedTitle || null,
             url: trimmedUrl,
             userProviderId: target.userProviderId,
             ...previewFields,
-            ...(!savedLink ? aiMemoAndTodoFields : {}),
+            ...(!savedLink ? aiMemoAndActionFields : {}),
           });
           newLinkId = data?.id ?? newLinkId;
         } catch (error) {
@@ -672,8 +677,8 @@ function LinkCreateForm({
 
       invalidateLinkQueries();
       // The actions sent with the request now exist, so the 액션 lists are stale.
-      if (!savedLink && aiMemoAndTodoFields.todos) {
-        void queryClient.invalidateQueries({ queryKey: todoQueryKeys.lists() });
+      if (!savedLink && aiMemoAndActionFields.actions) {
+        void queryClient.invalidateQueries({ queryKey: actionQueryKeys.lists() });
       }
       resetForm();
       onCancel();
@@ -712,7 +717,7 @@ function LinkCreateForm({
     createLinkMutation,
     folder.id,
     myProviders,
-    generateTodo,
+    generateAction,
     invalidateLinkQueries,
     linkPreview,
     memo,
@@ -726,7 +731,7 @@ function LinkCreateForm({
     router,
     showToast,
     title,
-    todos,
+    actions,
     url,
     visibilityDraft,
   ]);
@@ -747,7 +752,7 @@ function LinkCreateForm({
 
     isSubmittingRef.current = true;
     try {
-      const todoPayload = buildLinkTodoRequests(todos);
+      const actionPayload = buildLinkActionRequests(actions);
 
       const response = await createLinkMutation.mutateAsync({
         url: url.trim(),
@@ -757,13 +762,13 @@ function LinkCreateForm({
         sourceType: "INPUT",
         folderId: folder.id ? Number(folder.id) : null,
         isPublic: requestVisibility,
-        todos: todoPayload,
+        actions: actionPayload,
         ...getLinkPreviewRequestFields(linkPreview),
       });
 
       invalidateLinkQueries();
-      if (todoPayload.length > 0) {
-        void queryClient.invalidateQueries({ queryKey: todoQueryKeys.lists() });
+      if (actionPayload.length > 0) {
+        void queryClient.invalidateQueries({ queryKey: actionQueryKeys.lists() });
       }
       resetForm();
       onSaved?.(response.data.id);
@@ -790,7 +795,7 @@ function LinkCreateForm({
     queryClient,
     resetForm,
     title,
-    todos,
+    actions,
     url,
   ]);
 
@@ -805,10 +810,10 @@ function LinkCreateForm({
     (url.trim() !== "" && url.trim() !== autoFilledUrl.trim()) ||
     (trimmedTitle !== "" && trimmedTitle !== (linkPreview?.title ?? "").trim()) ||
     memo.trim() !== "" ||
-    todos.some((todo) => todo.title.trim() !== "" || todo.mode !== "none") ||
+    actions.some((action) => action.title.trim() !== "" || action.mode !== "none") ||
     folder.id != null ||
     (aiProvider != null && aiProvider.providerId !== defaultProviderId) ||
-    generateTodo;
+    generateAction;
   const [isCloseConfirmOpen, setIsCloseConfirmOpen] = React.useState(false);
   const requestClose = React.useCallback(() => {
     if (isAiSubmitting && visibilityDraft === false) return false;
@@ -840,14 +845,14 @@ function LinkCreateForm({
   const bottomBar = (
     <LinkCreateBottomBar
       defaultProviderId={defaultProviderId}
-      generateTodo={generateTodo}
+      generateAction={generateAction}
       hasSaveError={hasSaveError}
       mode={mode}
       pendingRequest={pendingRequest}
       provider={providerState}
-      todoErrorCount={countTodoDraftErrors(todos)}
+      actionErrorCount={countActionDraftErrors(actions)}
       onAiOrganize={handleAiOrganize}
-      onGenerateTodoChange={handleGenerateTodoChange}
+      onGenerateActionChange={handleGenerateActionChange}
       onOpenProviderStep={() => setMobileSheetStep("ai-model-picker")}
       onProviderSelect={handleProviderSelect}
       onSave={handleSave}
@@ -862,16 +867,16 @@ function LinkCreateForm({
         memo={memo}
         mode={mode}
         open={isMemoActionsOpen}
-        todos={todos}
-        onAddTodo={handleAddTodo}
-        onChangeTodoDate={handleTodoDateChange}
-        onChangeTodoMode={handleTodoModeChange}
-        onChangeTodoTime={handleTodoTimeChange}
-        onChangeTodoTitle={handleTodoTitleChange}
-        onChangeTodoWeekdays={handleTodoWeekdaysChange}
+        actions={actions}
+        onAddAction={handleAddAction}
+        onChangeActionDate={handleActionDateChange}
+        onChangeActionMode={handleActionModeChange}
+        onChangeActionTime={handleActionTimeChange}
+        onChangeActionTitle={handleActionTitleChange}
+        onChangeActionWeekdays={handleActionWeekdaysChange}
         onMemoChange={handleMemoChange}
         onOpenChange={setIsMemoActionsOpen}
-        onRemoveTodo={handleRemoveTodo}
+        onRemoveAction={handleRemoveAction}
       />
     </View>
   );

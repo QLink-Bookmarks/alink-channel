@@ -1,12 +1,12 @@
-import type { TodoSchedule } from "@/features/todos/lib/todo-schedule-label";
-import type { TodoListItem } from "@/features/todos/types";
+import type { ActionSchedule } from "@/features/actions/lib/action-schedule-label";
+import type { ActionListItem } from "@/features/actions/types";
 
 function formatTodayActionReminder(
-  todo: Pick<TodoListItem, "reminderAt" | "repeatDays">,
+  action: Pick<ActionListItem, "reminderAt" | "repeatDays">,
   now: Date,
-): TodoSchedule | null {
-  if (!todo.reminderAt) return null;
-  const reminder = new Date(todo.reminderAt);
+): ActionSchedule | null {
+  if (!action.reminderAt) return null;
+  const reminder = new Date(action.reminderAt);
   const timestamp = reminder.getTime();
   if (!Number.isFinite(timestamp)) return null;
 
@@ -17,7 +17,7 @@ function formatTodayActionReminder(
   const label = reminder.toDateString() === now.toDateString() ? time : `${date} ${time}`;
   const overdue = timestamp < now.getTime();
   return {
-    kind: todo.repeatDays?.length ? "repeat" : "once",
+    kind: action.repeatDays?.length ? "repeat" : "once",
     label: overdue ? `${label} (지남)` : label,
     overdue,
   };

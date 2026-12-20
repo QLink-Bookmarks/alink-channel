@@ -57,7 +57,7 @@ for (const showOptionalSections of [true, false]) {
     const review = makeLink({ id: 3, title: "검토할 북마크", status: "F" });
     await mockApi(page, {
       links: [recent, forgotten, ...(showOptionalSections ? [review] : [])],
-      todos: [
+      actions: [
         {
           id: 1,
           title: "오늘 읽을 글",
@@ -337,11 +337,11 @@ test("omits action counts from home previews and keeps them on the full list", a
         .sort(),
     )
     .toEqual(filters.sort());
-  await expect(homeContent(page).getByTestId("todo-count-badge")).toHaveCount(0);
+  await expect(homeContent(page).getByTestId("action-count-badge")).toHaveCount(0);
 
   await page.getByRole("button", { name: "최근에 저장한 링크 더보기" }).click();
   await expect(page).toHaveURL(/\/home\/recent$/);
-  await expect(page.getByTestId("todo-count-badge")).toHaveCount(4);
+  await expect(page.getByTestId("action-count-badge")).toHaveCount(4);
   expect(
     state.requests.some(({ path, search }) => {
       const params = new URLSearchParams(search);
@@ -365,7 +365,7 @@ test("reuses wide home results for 30 seconds on return and refreshes on every s
   );
   const state = await mockApi(page, {
     links,
-    todos: [
+    actions: [
       {
         id: 1,
         title: "오늘 할 일",
@@ -384,7 +384,7 @@ test("reuses wide home results for 30 seconds on return and refreshes on every s
       .filter(
         ({ path, search }) =>
           path === summaryPath ||
-          (path === "/api/todos" && new URLSearchParams(search).get("reminderAt") === "due") ||
+          (path === "/api/actions" && new URLSearchParams(search).get("reminderAt") === "due") ||
           (path === "/api/links" && new URLSearchParams(search).get("includeTodos") === "false"),
       )
       .map(({ path, search }) => path + search);

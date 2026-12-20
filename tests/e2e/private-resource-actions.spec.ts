@@ -14,13 +14,19 @@ const folder = {
 };
 const folderPath = `/folders/${folder.id}`;
 const entries = [
-  { id: 229, title: "해안 산책 영상", ownerId: 1, todoId: 601, todoTitle: "소유자가 등록한 액션" },
+  {
+    id: 229,
+    title: "해안 산책 영상",
+    ownerId: 1,
+    actionId: 601,
+    actionTitle: "소유자가 등록한 액션",
+  },
   {
     id: 230,
     title: "버스 정류장 지도",
     ownerId: 2,
-    todoId: 602,
-    todoTitle: "협업자가 등록한 액션",
+    actionId: 602,
+    actionTitle: "협업자가 등록한 액션",
   },
 ];
 const folderFields = { folderId: folder.id, folderName: folder.name, folderEmoji: folder.emoji };
@@ -52,7 +58,7 @@ for (const [role, actorId] of [
         makeDetail(rows[index], {
           isOwner: actorId === entry.ownerId,
           todos: [
-            { id: entry.todoId, title: entry.todoTitle, completedAt: null, reminderAt: null },
+            { id: entry.actionId, title: entry.actionTitle, completedAt: null, reminderAt: null },
           ],
         }),
       ]),
@@ -76,12 +82,12 @@ for (const [role, actorId] of [
           }),
         ...Object.fromEntries(
           entries.map((entry) => [
-            `PATCH /api/links/${entry.id}/todos`,
+            `PATCH /api/links/${entry.id}/actions`,
             (route: Route) => {
-              const { todosToUpdate } = route.request().postDataJSON();
-              expect(todosToUpdate).toHaveLength(1);
-              const [{ id, title }] = todosToUpdate;
-              expect(id).toBe(entry.todoId);
+              const { todosToUpdate: actionsToUpdate } = route.request().postDataJSON();
+              expect(actionsToUpdate).toHaveLength(1);
+              const [{ id, title }] = actionsToUpdate;
+              expect(id).toBe(entry.actionId);
               writes.push(title);
               const updated = {
                 ...details[entry.id],
@@ -153,7 +159,7 @@ for (const [role, actorId] of [
     for (const entry of entries) {
       const isOwned = entry.ownerId === actorId;
       const card = list.getByTestId("link-card").filter({ hasText: entry.title });
-      const badge = card.getByTestId("todo-count-badge");
+      const badge = card.getByTestId("action-count-badge");
       await expect(badge).toHaveCount(isMember ? 1 : 0);
       if (isMember) await expect(badge).toHaveAttribute("aria-label", "액션 1개");
       await card.getByTestId("link-card-body").click();
@@ -161,20 +167,20 @@ for (const [role, actorId] of [
       await expect(page).toHaveURL(isMobile ? direct : `${folderPath}?linkId=${entry.id}`);
       const detail = page.getByTestId("link-detail");
       await expect(detail.getByTestId("link-detail-title")).toHaveText(entry.title);
-      const section = detail.getByTestId("link-detail-todos");
+      const section = detail.getByTestId("link-detail-actions");
       await expect(section).toHaveCount(isMember ? 1 : 0);
-      await expect(detail.getByTestId("todo-item-title")).toHaveCount(isMember ? 1 : 0);
+      await expect(detail.getByTestId("action-item-title")).toHaveCount(isMember ? 1 : 0);
       await expect(
-        detail.getByText(entries.find(({ id }) => id !== entry.id)!.todoTitle),
+        detail.getByText(entries.find(({ id }) => id !== entry.id)!.actionTitle),
       ).toHaveCount(0);
-      const title = isOwned ? `${entry.todoTitle} 수정` : entry.todoTitle;
+      const title = isOwned ? `${entry.actionTitle} 수정` : entry.actionTitle;
       if (isOwned) {
-        await section.getByText(entry.todoTitle).click();
+        await section.getByText(entry.actionTitle).click();
         await section.getByPlaceholder("액션 제목").fill(title);
-        await section.getByTestId("link-detail-todos-save").click();
-        await expect(section.getByTestId("todo-item-title")).toHaveText(title);
+        await section.getByTestId("link-detail-actions-save").click();
+        await expect(section.getByTestId("action-item-title")).toHaveText(title);
       } else if (isMember) {
-        await expect(section.getByTestId("todo-item-title")).toHaveText(title);
+        await expect(section.getByTestId("action-item-title")).toHaveText(title);
       } else {
         await expect(detail.getByText("액션", { exact: true })).toHaveCount(0);
         await expect(detail.getByRole("checkbox")).toHaveCount(0);
@@ -182,18 +188,18 @@ for (const [role, actorId] of [
 
       await page.goto(direct);
       await expect(detail.getByTestId("link-detail-title")).toHaveText(entry.title);
-      await expect(detail.getByTestId("todo-item-title")).toHaveCount(isMember ? 1 : 0);
-      if (isMember) await expect(detail.getByTestId("todo-item-title")).toHaveText(title);
+      await expect(detail.getByTestId("action-item-title")).toHaveCount(isMember ? 1 : 0);
+      if (isMember) await expect(detail.getByTestId("action-item-title")).toHaveText(title);
       await page.goto(folderPath);
     }
     expect(writes).toHaveLength(isMember ? 1 : 0);
     expect(
       state.requests.filter(
-        ({ method, path }) => method === "GET" && path.startsWith("/api/todos"),
+        ({ method, path }) => method === "GET" && path.startsWith("/api/actions"),
       ),
     ).toEqual([]);
     if (!isMember) {
-      expect(state.requests.filter(({ path }) => path.startsWith("/api/todos"))).toEqual([]);
+      expect(state.requests.filter(({ path }) => path.startsWith("/api/actions"))).toEqual([]);
       expect(
         state.requests.filter(({ path }) => /^\/api\/(?:folders|links)(?:\/|$)/.test(path)),
       ).toEqual([]);

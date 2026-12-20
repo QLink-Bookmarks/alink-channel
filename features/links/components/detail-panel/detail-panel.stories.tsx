@@ -68,7 +68,7 @@ const meta = {
       createdAt: "2026-05-24T00:00:00.000Z",
       folderId: 1,
       folderName: "레퍼런스",
-      todos: [
+      actions: [
         { id: 1, title: "레퍼런스 정리", reminderAt: "2026-05-20T09:00:00.000Z" },
         {
           id: 3,
@@ -135,7 +135,7 @@ export const NoImage: Story = {
       tags: [],
       sourceType: "INPUT",
       createdAt: "2026-05-24T00:00:00.000Z",
-      todos: [],
+      actions: [],
     },
   },
 };
@@ -163,7 +163,7 @@ export const PublicReadOnly: Story = {
       faviconUrl: null,
       isVideo: false,
       content: { excerpt: "일출을 볼 수 있는 전망대와 탐방로 시간표를 소개해요…" },
-      todos: null,
+      actions: null,
     },
   },
 };
@@ -194,7 +194,7 @@ export const AiInProgress: Story = {
       tags: [],
       sourceType: "INPUT",
       createdAt: "2026-05-24T00:00:00.000Z",
-      todos: [],
+      actions: [],
     },
   },
 };

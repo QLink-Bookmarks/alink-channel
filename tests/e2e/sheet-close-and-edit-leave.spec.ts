@@ -5,7 +5,7 @@ import { openDetailAt, setUpDetail } from "./support/link-detail-fixtures";
 import {
   GOOD_IMAGE,
   HOUR_MS,
-  type MockTodo,
+  type MockAction,
   iso,
   makeFolders,
   makeLink,
@@ -118,10 +118,10 @@ async function fillMemoAndActions(page: Page) {
     .click();
   await form(page).getByRole("textbox", { name: "메모", exact: true }).fill("연말에 갈 때 참고");
   for (const title of ["렌터카 예약 확인", "항공권 가격 확인"]) {
-    const index = await form(page).getByTestId("todo-editor").count();
+    const index = await form(page).getByTestId("action-editor").count();
     await form(page).getByText("액션 추가", { exact: true }).click();
     await form(page)
-      .getByTestId("todo-editor")
+      .getByTestId("action-editor")
       .nth(index)
       .getByRole("textbox", { name: "액션 제목" })
       .fill(title);
@@ -252,7 +252,7 @@ test.describe("closing the new link form with input (#88)", () => {
     await expect(form(page).getByRole("textbox", { name: "메모", exact: true })).toHaveValue(
       "연말에 갈 때 참고",
     );
-    await expect(form(page).getByTestId("todo-editor")).toHaveCount(2);
+    await expect(form(page).getByTestId("action-editor")).toHaveCount(2);
 
     await closeButton(page).click();
     await confirmDialog(page).getByRole("button", { name: "저장 안 함", exact: true }).click();
@@ -390,17 +390,17 @@ test.describe("closing the new link form with input (#88)", () => {
 const EDITED = "렌터카 반납 확인";
 
 function editorTitle(page: Page, value: string) {
-  return page.getByTestId("link-detail-todos-editor").locator(`input[value="${value}"]`);
+  return page.getByTestId("link-detail-actions-editor").locator(`input[value="${value}"]`);
 }
 
 async function editFirstAction(page: Page) {
   await page
-    .getByTestId("link-detail-todo-list")
-    .getByTestId(/^todo-item(-overdue)?$/)
+    .getByTestId("link-detail-action-list")
+    .getByTestId(/^action-item(-overdue)?$/)
     .filter({ hasText: "렌터카 예약 확인" })
-    .getByTestId("todo-item-title")
+    .getByTestId("action-item-title")
     .click();
-  await expect(page.getByTestId("link-detail-todos-editor")).toBeVisible();
+  await expect(page.getByTestId("link-detail-actions-editor")).toBeVisible();
 }
 
 async function changeFirstAction(page: Page) {
@@ -409,16 +409,16 @@ async function changeFirstAction(page: Page) {
 }
 
 async function expectViewWithOriginal(page: Page) {
-  await expect(page.getByTestId("link-detail-todos-editor")).toHaveCount(0);
+  await expect(page.getByTestId("link-detail-actions-editor")).toHaveCount(0);
   await expect(
-    page.getByTestId("link-detail-todo-list").getByText("렌터카 예약 확인", { exact: true }),
+    page.getByTestId("link-detail-action-list").getByText("렌터카 예약 확인", { exact: true }),
   ).toBeVisible();
 }
 
 function writes(state: Awaited<ReturnType<typeof setUpDetail>>["state"]) {
   return state.requests.filter(
     ({ path, method }) =>
-      (path.startsWith("/api/todos") || /^\/api\/links\/\d+\/todos$/.test(path)) &&
+      (path.startsWith("/api/actions") || /^\/api\/links\/\d+\/actions$/.test(path)) &&
       method !== "GET",
   );
 }
@@ -462,7 +462,7 @@ test.describe("leaving the detail action editor, wide (#88)", () => {
     expect(writes(state)).toEqual([
       expect.objectContaining({
         method: "PATCH",
-        path: "/api/links/1/todos",
+        path: "/api/links/1/actions",
         body: {
           todosToCreate: [],
           todosToUpdate: [expect.objectContaining({ id: 21, title: EDITED })],
@@ -472,7 +472,7 @@ test.describe("leaving the detail action editor, wide (#88)", () => {
     ]);
     await openDetailAt(page, 1, true);
     await expect(
-      page.getByTestId("link-detail-todo-list").getByText(EDITED, { exact: true }),
+      page.getByTestId("link-detail-action-list").getByText(EDITED, { exact: true }),
     ).toBeVisible();
   });
 
@@ -573,7 +573,7 @@ test.describe("actions tab 지남 for repeats (#88)", () => {
       linkTitle: LINK.title,
       linkThumbnailUrl: GOOD_IMAGE,
       linkFaviconUrl: null,
-    } as MockTodo;
+    } as MockAction;
   }
 
   test("a repeat past its end date is a red (지남) card in the 진행 중 section; one still running and a done one are plain", async ({
@@ -581,21 +581,21 @@ test.describe("actions tab 지남 for repeats (#88)", () => {
   }) => {
     await mockApi(page, {
       links: [LINK],
-      todos: [
+      actions: [
         repeat(1, "끝난 반복", -2 * DAY_MS),
         repeat(2, "이어지는 반복", 30 * DAY_MS),
         repeat(3, "끝낸 반복", -2 * DAY_MS, iso(-3 * DAY_MS)),
       ],
     });
-    await page.goto("/todos");
+    await page.goto("/actions");
 
     const card = (title: string) =>
-      page.getByTestId(/^todo-item(-overdue)?$/).filter({ hasText: title });
-    await expect(card("끝난 반복")).toHaveAttribute("data-testid", "todo-item-overdue");
+      page.getByTestId(/^action-item(-overdue)?$/).filter({ hasText: title });
+    await expect(card("끝난 반복")).toHaveAttribute("data-testid", "action-item-overdue");
     await expect(card("끝난 반복")).toContainText("(지남)");
-    await expect(card("이어지는 반복")).toHaveAttribute("data-testid", "todo-item");
+    await expect(card("이어지는 반복")).toHaveAttribute("data-testid", "action-item");
     await expect(card("이어지는 반복")).not.toContainText("(지남)");
-    await expect(card("끝낸 반복")).toHaveAttribute("data-testid", "todo-item");
+    await expect(card("끝낸 반복")).toHaveAttribute("data-testid", "action-item");
 
     // The sections still follow the server's status: the ended repeat is ACTIVE there.
     const sectionOf = (title: string) =>

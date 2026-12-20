@@ -1,12 +1,11 @@
 import type {
   AiProviderWithModels,
-  AiSummaryRequest,
   AiSummaryResponse,
   GetAiProviderModelsResponse,
 } from "@/features/ai/types";
 import type { Folder, GetFoldersResponse } from "@/features/folders/types";
 import type { NativeImageFile, UploadImageResponse } from "@/features/images/types";
-import type { CreateLinkRequest, CreateLinkResponse } from "@/features/links/types";
+import type { CreateLinkResponse } from "@/features/links/types";
 import { REQUESTER_HEADERS } from "@/lib/requester-header";
 import { KEYCHAIN_OPTIONS } from "@/lib/session-storage";
 
@@ -145,7 +144,7 @@ async function createSharedLink(input: {
   folderId: number | null;
   thumbnailUrl: string | null;
 }): Promise<CreateLinkResponse> {
-  const body: CreateLinkRequest = {
+  const body = {
     url: input.url,
     title: input.title,
     thumbnailUrl: input.thumbnailUrl,
@@ -163,17 +162,17 @@ async function requestSharedAiSummary(input: {
   folderId: number | null;
   userProviderId: number;
   modelId: number;
-  generateTodo: boolean;
+  generateAction: boolean;
   thumbnailUrl: string | null;
 }): Promise<AiSummaryResponse> {
-  const body: AiSummaryRequest = {
+  const body = {
     url: input.url,
     thumbnailUrl: input.thumbnailUrl,
     title: input.title || null,
     folderId: input.folderId,
     userProviderId: input.userProviderId,
     modelId: input.modelId,
-    generateTodo: input.generateTodo,
+    generateTodo: input.generateAction,
   };
   return authed<AiSummaryResponse>({ method: "put", url: "/api/links/ai", data: body });
 }

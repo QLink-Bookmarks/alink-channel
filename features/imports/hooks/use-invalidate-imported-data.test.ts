@@ -29,27 +29,27 @@ describe("invalidateImportedData", () => {
     expect(keys()).toEqual([["imports"], ["links"], ["folders"], ["search"]]);
   });
 
-  it("also invalidates todo lists after a reversal", async () => {
+  it("also invalidates action lists after a reversal", async () => {
     const client = createClient();
     const keys = invalidatedKeys(client);
 
-    await invalidateImportedData(client, { includeTodos: true });
+    await invalidateImportedData(client, { includeActions: true });
 
-    expect(keys()).toEqual([["imports"], ["links"], ["folders"], ["search"], ["todos", "list"]]);
+    expect(keys()).toEqual([["imports"], ["links"], ["folders"], ["search"], ["actions", "list"]]);
   });
 
   it("marks cached import detail and reversal preview queries stale", async () => {
     const client = createClient();
     client.setQueryData(["imports", "detail", 1], { id: 1 });
     client.setQueryData(["imports", "reversal-preview", 1], { folders: [] });
-    client.setQueryData(["todos", "list", { orderKey: "reminder_at", order: "asc" }], []);
+    client.setQueryData(["actions", "list", { orderKey: "reminder_at", order: "asc" }], []);
 
-    await invalidateImportedData(client, { includeTodos: true });
+    await invalidateImportedData(client, { includeActions: true });
 
     expect(client.getQueryState(["imports", "detail", 1])?.isInvalidated).toBe(true);
     expect(client.getQueryState(["imports", "reversal-preview", 1])?.isInvalidated).toBe(true);
     expect(
-      client.getQueryState(["todos", "list", { orderKey: "reminder_at", order: "asc" }])
+      client.getQueryState(["actions", "list", { orderKey: "reminder_at", order: "asc" }])
         ?.isInvalidated,
     ).toBe(true);
   });
