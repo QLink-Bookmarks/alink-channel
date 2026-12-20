@@ -144,7 +144,7 @@ test.describe("settings row", () => {
     expect(await storedSize(page)).toBeNull();
   });
 
-  test("wide: a new 화면 표시 section under 프로필 holds only 링크 카드 크기, with 작게 selected at first", async ({
+  test("wide: 화면 표시 under 프로필 includes 링크 카드 크기 with 작게 selected at first", async ({
     page,
   }) => {
     test.skip(!isWideProject(), "wide settings");
@@ -167,7 +167,7 @@ test.describe("settings row", () => {
     // Mode and accent stay in the sidebar palette, not in this section.
     await expect(page.getByRole("switch", { name: "다크 모드" })).toHaveCount(0);
     const displayCard = row.locator("xpath=..");
-    await expect(displayCard.locator("> *")).toHaveCount(1);
+    await expect(displayCard.getByTestId("settings-entry-screen")).toBeVisible();
   });
 
   test("pressing a size selects only that one and saves it on this device", async ({ page }) => {
@@ -640,20 +640,20 @@ test.describe("keeping the choice", () => {
     await expect(sizeOption(next, "작게")).toHaveAttribute("aria-checked", "true");
   });
 
-  test("signing out and back in on this device keeps the chosen size", async ({ page }) => {
+  test("signing out resets the device choice to the layout default", async ({ page }) => {
     await setup(page);
     await page.goto("/settings");
     await pickSize(page, isWideProject() ? "크게" : "작게");
     await page.getByRole("button", { name: "로그아웃", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "로그아웃" }).click();
     await expect(page.getByTestId("toast-card").getByText("로그아웃 되었어요")).toBeVisible();
-    expect(await storedSize(page)).toBe(isWideProject() ? "large" : "small");
+    expect(await storedSize(page)).toBeNull();
 
     // The mock signs the page back in on the next load.
     await page.goto("/links");
-    await expectColumns(page, 2);
+    await expectColumns(page, isWideProject() ? 4 : 1);
     await page.goto("/settings");
-    await expect(sizeOption(page, isWideProject() ? "크게" : "작게")).toHaveAttribute(
+    await expect(sizeOption(page, isWideProject() ? "작게" : "크게")).toHaveAttribute(
       "aria-checked",
       "true",
     );

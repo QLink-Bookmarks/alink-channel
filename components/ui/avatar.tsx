@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import * as AvatarPrimitive from "@rn-primitives/avatar";
 
 import { type VariantProps, cva } from "class-variance-authority";
-import { Image as ExpoImage, type ImageProps as ExpoImageProps } from "expo-image";
+import { Image as ExpoImage } from "expo-image";
 
 const avatarVariants = cva("relative flex shrink-0 overflow-hidden rounded-full", {
   variants: {
@@ -44,10 +44,7 @@ function AvatarImage({
     source && typeof source === "object" && !Array.isArray(source) && "uri" in source
       ? (source as { uri?: string }).uri
       : undefined;
-  const stableSource = React.useMemo<ExpoImageProps["source"]>(
-    () => (uri ? { uri } : undefined),
-    [uri],
-  );
+  const stableSource = React.useMemo(() => (uri ? { uri } : undefined), [uri]);
   return (
     <AvatarPrimitive.Image
       asChild

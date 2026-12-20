@@ -2,6 +2,7 @@ import type { Page, Route } from "@playwright/test";
 
 import type { UserEntryScreen } from "../../../features/account/types";
 import { FOLDER_API_ERROR_CODES } from "../../../features/folders/lib/folder-api-errors";
+import type { AiFailure, LinkStatus } from "../../../features/links/types";
 
 /**
  * Controlled API responses for web e2e tests. Every request to an `/api/` path on the API
@@ -19,7 +20,7 @@ type MockLink = {
   faviconUrl: string | null;
   isVideo: boolean;
   tags: string[];
-  status: "G" | "A" | "F" | "C";
+  status: LinkStatus;
   workModel: string | null;
   isFavorite: boolean;
   isPublic?: boolean;
@@ -46,6 +47,7 @@ type MockDetailTodo = {
 type MockDetail = Omit<MockLink, "todoCounts"> & {
   access: "MEMBER";
   isOwner?: boolean;
+  aiFailure?: AiFailure | null;
   summary: string | null;
   memo: string | null;
   sourceType: "INPUT" | "QR";
@@ -166,6 +168,7 @@ type LinkMutationControl = {
 
 type MockApiOptions = {
   links?: MockLink[];
+  linkViews?: Record<number, string[]>;
   linkMutations?: Partial<LinkMutationControl>;
   folders?: MockFolder[];
   folderPages?: Partial<FolderPageControl>;
@@ -174,6 +177,7 @@ type MockApiOptions = {
   notifications?: MockNotification[];
   folderMembers?: Record<number, MockFolderMembers>;
   entryScreen?: UserEntryScreen;
+  isForgottenExclusionConfirmSkipped?: boolean;
   /** Custom handlers checked first, keyed by `METHOD /api/path` (path without query). */
   handlers?: Record<string, Handler>;
   /** Seed the tab's `qlink-auth` record before every load (default true). */
@@ -205,10 +209,15 @@ function settingsData(
   theme: "light" | "dark",
   accent: "gray" | "pink" | "blue",
   entryScreen: UserEntryScreen,
+  isForgottenExclusionConfirmSkipped = false,
 ) {
   return {
     display: { theme, accent },
-    behavior: { allowsReminderNotification: false, entryScreen },
+    behavior: {
+      allowsReminderNotification: false,
+      entryScreen,
+      isForgottenExclusionConfirmSkipped,
+    },
     ai: { defaultProvider: null, defaultModel: null },
     providers: [],
   };
@@ -292,6 +301,7 @@ function makeDetail(link: MockLink, overrides: Partial<MockDetail> = {}): MockDe
   return {
     ...rest,
     access: "MEMBER",
+    isOwner: isMockLinkOwner(link),
     summary: "요약 문장",
     memo: null,
     sourceType: "INPUT",
@@ -361,7 +371,36 @@ function isRecentLink(link: MockLink, now: number) {
   return Date.parse(link.createdAt) >= now - 96 * HOUR_MS;
 }
 
-function filterLinks(links: MockLink[], url: URL, createdAt: string | null) {
+const DAY_MS = 24 * HOUR_MS;
+
+function withLinkViews(link: MockLink, views: string[], now: number) {
+  return {
+    ...link,
+    recentViewCount: views.filter((viewedAt) => Date.parse(viewedAt) >= now - 14 * DAY_MS).length,
+    lastViewedAt: views.reduce<string | null>(
+      (latest, viewedAt) =>
+        latest === null || Date.parse(viewedAt) > Date.parse(latest) ? viewedAt : latest,
+      null,
+    ),
+  };
+}
+
+type LinkWithViews = ReturnType<typeof withLinkViews>;
+
+function isMockLinkOwner(link: Pick<MockLink, "ownerId">) {
+  return (link.ownerId ?? ME_ID) === ME_ID;
+}
+
+function isForgottenLink(link: LinkWithViews, exclusions: Set<number>, now: number) {
+  return (
+    isMockLinkOwner(link) &&
+    Date.parse(link.createdAt) <= now - 90 * DAY_MS &&
+    (link.lastViewedAt === null || Date.parse(link.lastViewedAt) <= now - 60 * DAY_MS) &&
+    !exclusions.has(link.id)
+  );
+}
+
+function filterLinks(links: MockLink[], url: URL, isRecent: boolean) {
   let result = links;
   const folderId = url.searchParams.get("folderId");
   if (folderId != null) {
@@ -374,7 +413,15 @@ function filterLinks(links: MockLink[], url: URL, createdAt: string | null) {
   if (isPublic === "true" || isPublic === "false") {
     result = result.filter((link) => link.isPublic === (isPublic === "true"));
   }
-  if (createdAt === "recent") {
+  const status = url.searchParams.get("status")?.toUpperCase();
+  if (status !== undefined) {
+    result = result.filter((link) => link.status === status);
+  }
+  const isOwner = url.searchParams.get("isOwner");
+  if (isOwner != null) {
+    result = result.filter((link) => isMockLinkOwner(link) === (isOwner === "true"));
+  }
+  if (isRecent) {
     const now = Date.now();
     result = result.filter((link) => isRecentLink(link, now));
   }
@@ -418,18 +465,29 @@ function readListSort(
 
 const LINK_SORT_DEFAULTS = {
   key: "created_at",
-  directions: { created_at: "desc", title: "asc", similarity: "desc" } as Record<
-    string,
-    "asc" | "desc"
-  >,
+  directions: {
+    created_at: "desc",
+    title: "asc",
+    similarity: "desc",
+    recent_view_count: "desc",
+    last_viewed_at: "asc",
+  } as Record<string, "asc" | "desc">,
 };
 
 /** Sorts links as the server; equal values keep the fixture order. */
 function compareLinks(sort: { key: string; direction: "asc" | "desc" }) {
   const sign = sort.direction === "asc" ? 1 : -1;
-  return (a: MockLink, b: MockLink) => {
+  return (a: LinkWithViews, b: LinkWithViews) => {
     if (sort.key === "title") return sign * a.title.localeCompare(b.title, "ko");
     if (sort.key === "created_at") return sign * a.createdAt.localeCompare(b.createdAt);
+    if (sort.key === "recent_view_count") {
+      return sign * (a.recentViewCount - b.recentViewCount || a.id - b.id);
+    }
+    if (sort.key === "last_viewed_at") {
+      const difference =
+        Date.parse(a.lastViewedAt ?? a.createdAt) - Date.parse(b.lastViewedAt ?? b.createdAt);
+      return sign * (difference || a.id - b.id);
+    }
     return 0;
   };
 }
@@ -542,12 +600,15 @@ function compareTodos(sort: { key: string; direction: "asc" | "desc" }) {
 async function mockApi(page: Page, options: MockApiOptions = {}) {
   const state = {
     links: options.links ?? [],
+    linkViews: options.linkViews ?? ({} as Record<number, string[]>),
+    forgottenExclusions: new Set<number>(),
     details: options.details ?? {},
     todos: options.todos ?? [],
     notifications: options.notifications ?? [],
     folders: options.folders ?? DEFAULT_FOLDERS,
     folderMembers: options.folderMembers ?? {},
     entryScreen: options.entryScreen ?? "HOME",
+    isForgottenExclusionConfirmSkipped: options.isForgottenExclusionConfirmSkipped ?? false,
     folderPages: {
       failPages: new Set<number>(),
       failAll: false,
@@ -588,7 +649,11 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
   };
   const removeLinks = (ids: Set<number>) => {
     state.links = state.links.filter((link) => !ids.has(link.id));
-    for (const id of ids) delete state.details[id];
+    for (const id of ids) {
+      delete state.details[id];
+      delete state.linkViews[id];
+      state.forgottenExclusions.delete(id);
+    }
     state.todos = state.todos.filter((todo) => !ids.has(todo.linkId));
   };
   /** `DELETE /api/folders/{id}` as #165: detach, `move` (own links) or `cascade`. */
@@ -687,10 +752,30 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
         );
       }
       if (method === "GET" && path === "/api/users/me/settings") {
-        return json(envelope(settingsData("light", "gray", state.entryScreen)));
+        return json(
+          envelope(
+            settingsData(
+              "light",
+              "gray",
+              state.entryScreen,
+              state.isForgottenExclusionConfirmSkipped,
+            ),
+          ),
+        );
       }
       if (method === "PATCH" && path === "/api/users/me/settings") {
-        const entryScreen = (body as { entryScreen?: unknown } | null)?.entryScreen;
+        const { entryScreen, isForgottenExclusionConfirmSkipped } =
+          (body as {
+            entryScreen?: unknown;
+            isForgottenExclusionConfirmSkipped?: unknown;
+          } | null) ?? {};
+        if (
+          isForgottenExclusionConfirmSkipped != null &&
+          typeof isForgottenExclusionConfirmSkipped !== "boolean"
+        ) {
+          const error = errorJson("COMMON_BAD_REQUEST", 400);
+          return json(error.body, error.status);
+        }
         if (entryScreen != null) {
           if (entryScreen !== "HOME" && entryScreen !== "LINKS") {
             const error = errorJson("USER_400_0010", 400);
@@ -698,16 +783,29 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
           }
           state.entryScreen = entryScreen;
         }
+        if (typeof isForgottenExclusionConfirmSkipped === "boolean") {
+          state.isForgottenExclusionConfirmSkipped = isForgottenExclusionConfirmSkipped;
+        }
         return json(envelope(null));
       }
       if (method === "GET" && path === "/api/users/me/home") {
         const now = Date.now();
+        const links = state.links.map((link) =>
+          withLinkViews(link, state.linkViews[link.id] ?? [], now),
+        );
         return json(
           envelope({
             linkCount: state.links.length,
             favoriteCount: state.links.filter((link) => link.isFavorite).length,
             recentLinkCount: state.links.filter((link) => isRecentLink(link, now)).length,
             dueTodoCount: state.todos.filter((todo) => isDueTodo(todo, now)).length,
+            failedLinkCount: state.links.filter(
+              (link) => link.status === "F" && isMockLinkOwner(link),
+            ).length,
+            frequentLinkCount: links.filter((link) => link.recentViewCount >= 3).length,
+            forgottenLinkCount: links.filter((link) =>
+              isForgottenLink(link, state.forgottenExclusions, now),
+            ).length,
           }),
         );
       }
@@ -891,19 +989,49 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
         return json(scroll([]));
       }
       if (method === "GET" && path === "/api/links") {
-        const createdAt = url.searchParams.get("createdAt")?.toLowerCase() ?? null;
-        if (createdAt != null && createdAt !== "recent") {
+        const isRecent = url.searchParams.get("isRecent");
+        const frequent = url.searchParams.getAll("isFrequent");
+        const forgotten = url.searchParams.getAll("isForgotten");
+        const owner = url.searchParams.getAll("isOwner");
+        const status = url.searchParams.getAll("status");
+        const includeTodos = url.searchParams.getAll("includeTodos");
+        if (
+          (isRecent != null && isRecent !== "true" && isRecent !== "false") ||
+          status.length > 1 ||
+          status.some((value) => !["G", "A", "C", "F"].includes(value.toUpperCase())) ||
+          [frequent, forgotten, owner, includeTodos].some(
+            (values) =>
+              values.length > 1 || values.some((value) => value !== "true" && value !== "false"),
+          )
+        ) {
           const error = errorJson("COMMON_INVALID_FILTER", 400);
           return json(error.body, error.status);
         }
         const sort = readListSort(url, LINK_SORT_DEFAULTS);
-        if (!sort) {
+        if (!sort || (sort.key === "recent_view_count" && sort.direction !== "desc")) {
           const error = errorJson("COMMON_INVALID_SORT_ORDER", 400);
           return json(error.body, error.status);
         }
-        const sorted = [...filterLinks(state.links, url, createdAt)].sort(compareLinks(sort));
+        const now = Date.now();
+        const sorted = filterLinks(state.links, url, isRecent === "true")
+          .map((link) => withLinkViews(link, state.linkViews[link.id] ?? [], now))
+          .filter(
+            (link) =>
+              (frequent.length === 0 || link.recentViewCount >= 3 === (frequent[0] === "true")) &&
+              (forgotten.length === 0 ||
+                isForgottenLink(link, state.forgottenExclusions, now) ===
+                  (forgotten[0] === "true")),
+          )
+          .sort(compareLinks(sort));
         const page = paginate(sorted, url);
-        return json(scroll(page.contents, page.nextCursor));
+        const contents =
+          includeTodos[0] === "false"
+            ? page.contents.map((link) => ({
+                ...link,
+                todoCounts: { open: 0, dueSoon: 0, overdue: 0, completed: 0 },
+              }))
+            : page.contents;
+        return json(scroll(contents, page.nextCursor));
       }
       if (method === "POST" && path === "/api/links") {
         const payload = (body ?? {}) as {
@@ -929,6 +1057,29 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
         shiftFolderCount(link.folderId, 1);
         return json(envelope({ id }), 201);
       }
+      if (method === "PUT" && path === "/api/links/ai") {
+        const id = (body as { id?: number } | null)?.id;
+        if (id != null) {
+          const detail = state.details[id];
+          const link = state.links.find((item) => item.id === id);
+          if (!detail && !link) {
+            const error = errorJson("LINK_404_0001", 404);
+            return json(error.body, error.status);
+          }
+          const isOwner = detail?.isOwner ?? (link ? isMockLinkOwner(link) : false);
+          if (!isOwner) {
+            const error = errorJson("LINK_403_0001", 403);
+            return json(error.body, error.status);
+          }
+          if (detail) {
+            state.details[id] = { ...detail, status: "G", aiFailure: null };
+          }
+          state.links = state.links.map((item) =>
+            item.id === id ? { ...item, status: "G" } : item,
+          );
+          return json(envelope({ id }));
+        }
+      }
       const detailMatch = path.match(/^\/api\/links\/(\d+)$/);
       if (detailMatch) {
         const id = Number(detailMatch[1]);
@@ -944,7 +1095,15 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
               404,
             );
           }
-          return json(envelope(detail));
+          return json(
+            envelope({
+              ...detail,
+              aiFailure:
+                detail.status === "F"
+                  ? (detail.aiFailure ?? { reason: "LEGACY", providerId: null })
+                  : null,
+            }),
+          );
         }
         if (method === "DELETE") {
           removeLinks(new Set([id]));
@@ -1049,6 +1208,40 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
         if (state.details[id]) {
           state.details[id] = { ...state.details[id], isFavorite: next };
         }
+        return json(envelope(null));
+      }
+      const viewMatch = path.match(/^\/api\/links\/(\d+)\/views$/);
+      if (viewMatch && method === "POST") {
+        const id = Number(viewMatch[1]);
+        if (
+          !request.headers().authorization ||
+          !(state.details[id] || state.links.some((link) => link.id === id))
+        ) {
+          const error = errorJson("LINK_NOT_FOUND", 404);
+          return json(error.body, error.status);
+        }
+        (state.linkViews[id] ??= []).push(new Date().toISOString());
+        return json(envelope(null), 201);
+      }
+      const exclusionMatch = path.match(/^\/api\/links\/(\d+)\/forgotten-exclusion$/);
+      if (exclusionMatch && method === "PUT") {
+        const id = Number(exclusionMatch[1]);
+        const link = state.links.find((item) => item.id === id);
+        const isExcluded = (body as { isExcluded?: unknown } | null)?.isExcluded;
+        if (!request.headers().authorization || !link) {
+          const error = errorJson("LINK_NOT_FOUND", 404);
+          return json(error.body, error.status);
+        }
+        if ((link.ownerId ?? ME_ID) !== ME_ID) {
+          const error = errorJson("LINK_DIFFERENT_OWNER", 403);
+          return json(error.body, error.status);
+        }
+        if (typeof isExcluded !== "boolean") {
+          const error = errorJson("COMMON_BAD_REQUEST", 400);
+          return json(error.body, error.status);
+        }
+        if (isExcluded) state.forgottenExclusions.add(id);
+        else state.forgottenExclusions.delete(id);
         return json(envelope(null));
       }
       if (method === "GET" && path === "/api/todos/counts") {

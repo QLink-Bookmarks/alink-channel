@@ -1072,18 +1072,24 @@ test.describe("bulk remove, removed links and undo steps (#49)", () => {
     const scope = await openProposal(page);
     await openFolder(scope, "미분류");
     await linkHandle(scope, "팀 캘린더").click();
-    const picker = isWideProject() ? page.getByRole("dialog", { name: "폴더 이동" }) : page;
+    const picker = isWideProject()
+      ? page.getByRole("dialog", { name: "폴더 이동" })
+      : page.getByRole("slider", { name: "Bottom Sheet" }).filter({
+          has: page.getByRole("heading", { name: "폴더 이동", exact: true }),
+        });
     await picker.getByRole("button", { name: "새 폴더에 폴더 추가" }).click();
     await picker.getByLabel("새 폴더 이름").fill("참고 자료");
     await picker.getByLabel("새 폴더 이름").press("Enter");
-    await picker.getByRole("button", { name: "확인", exact: true }).last().click();
+    await picker.getByRole("button", { name: "확인", exact: true }).click();
+    await expect(picker).toBeHidden();
     await backToFolders(page);
     await openFolder(scope, "새 폴더 참고 자료");
     await pressButton(linkRemove(scope, "팀 캘린더"));
     await backToFolders(page);
     await openFolder(scope, "미분류");
     await linkHandle(scope, "오늘의 뉴스").click();
-    await picker.getByRole("button", { name: "취소", exact: true }).last().click();
+    await picker.getByRole("button", { name: "취소", exact: true }).click();
+    await expect(picker).toBeHidden();
     await backToFolders(page);
     await expect(folderRow(scope, /^새 폴더 참고 자료/)).toHaveCount(0);
 

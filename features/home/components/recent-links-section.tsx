@@ -1,23 +1,21 @@
 import * as React from "react";
-import { View } from "react-native";
 
-import { Skeleton } from "@/components/ui/skeleton";
 import { Text } from "@/components/ui/text";
 import { getLinkDetail, getLinks } from "@/features/links/api";
 import { getLinksQueryKey } from "@/features/links/queries";
 import { useQuery } from "@tanstack/react-query";
 
 import { savedAgo } from "../lib/saved-ago";
+import { getHomePreviewStaleTime } from "../queries";
 import { CardPager, PAGE_LIMIT } from "./card-pager";
-import { HomeLinkCard } from "./home-link-card";
-import { HomeSection } from "./home-section";
+import { HomeLinkCard, HomeLinkCardsSkeleton } from "./home-link-card";
+import { HomeSection, type HomeSectionProps } from "./home-section";
 
 import { useRouter } from "expo-router";
 
 const RECENT_LINKS_TITLE = "최근에 저장한 링크";
-const RECENT_LINKS_INTRODUCTION = "최근 4일 이내에 저장한 링크에요";
-const RECENT_LINKS_PARAMS = { createdAt: "recent", orderKey: "created_at", order: "desc" } as const;
-const PREVIEW_PARAMS = { ...RECENT_LINKS_PARAMS, size: PAGE_LIMIT };
+const RECENT_LINKS_PARAMS = { isRecent: true, orderKey: "created_at", order: "desc" } as const;
+const PREVIEW_PARAMS = { ...RECENT_LINKS_PARAMS, size: PAGE_LIMIT, includeTodos: false };
 
 async function getRecentPreview() {
   const { success, data } = await getLinks(PREVIEW_PARAMS);
@@ -43,10 +41,12 @@ async function getRecentPreview() {
 
 function RecentLinksSection({
   count,
+  titleRef,
   isWide,
   isRefreshing,
 }: {
   count?: number;
+  titleRef?: HomeSectionProps["titleRef"];
   isWide: boolean;
   isRefreshing: boolean;
 }) {
@@ -57,7 +57,7 @@ function RecentLinksSection({
     queryKey: [...getLinksQueryKey(PREVIEW_PARAMS), "home-preview"],
     queryFn: getRecentPreview,
     retry: false,
-    staleTime: 0,
+    staleTime: getHomePreviewStaleTime(isWide),
     refetchOnReconnect: false,
     refetchOnWindowFocus: false,
   });
@@ -75,17 +75,11 @@ function RecentLinksSection({
     return (
       <HomeSection
         title={RECENT_LINKS_TITLE}
+        titleRef={titleRef}
         isError={showError}
       >
         {enabled && isPending ? (
-          <View className="flex-row gap-3">
-            {Array.from({ length: isWide ? PAGE_LIMIT : 1 }, (_, index) => (
-              <Skeleton
-                key={index}
-                className="h-44 flex-1 rounded-xl"
-              />
-            ))}
-          </View>
+          <HomeLinkCardsSkeleton isWide={isWide} />
         ) : (
           <Text className="text-sm text-muted-foreground">
             최근에 저장한 링크가 아직 없어요. 새로 북마크를 추가해보세요
@@ -99,7 +93,7 @@ function RecentLinksSection({
   return (
     <CardPager
       title={RECENT_LINKS_TITLE}
-      introduction={RECENT_LINKS_INTRODUCTION}
+      titleRef={titleRef}
       onMore={hasMore ? () => router.push("/home/recent") : undefined}
       isWide={isWide}
       isRefreshing={isRefreshing}
@@ -120,4 +114,4 @@ function RecentLinksSection({
   );
 }
 
-export { RecentLinksSection, RECENT_LINKS_TITLE, RECENT_LINKS_INTRODUCTION, RECENT_LINKS_PARAMS };
+export { RecentLinksSection, RECENT_LINKS_TITLE, RECENT_LINKS_PARAMS };

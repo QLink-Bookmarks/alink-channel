@@ -17,9 +17,10 @@ test.describe("settings 앱 정보", () => {
     await mockApi(page);
     await page.goto("/settings");
 
-    const feedback = page.getByText("피드백", { exact: true }).first();
-    const tips = page.getByText("에이링크 사용팁", { exact: true });
-    const privacy = page.getByText("개인정보처리방침", { exact: true });
+    const settings = page.getByRole("main");
+    const feedback = settings.getByText("피드백", { exact: true });
+    const tips = settings.getByText("에이링크 사용팁", { exact: true });
+    const privacy = settings.getByText("개인정보처리방침", { exact: true });
     await expect(tips).toBeVisible();
     expect((await boxOf(tips)).y).toBeGreaterThan((await boxOf(feedback)).y);
     expect((await boxOf(privacy)).y).toBeGreaterThan((await boxOf(tips)).y);

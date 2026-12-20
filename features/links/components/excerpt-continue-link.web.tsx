@@ -10,6 +10,7 @@ import { ExternalLink } from "lucide-react-native/icons";
 type ExcerptContinueLinkProps = {
   /** The original page, opened in a new tab. */
   url: string;
+  onOpenOriginal?: () => void;
 };
 
 type LinkTextProps = React.ComponentProps<typeof RNText> & {
@@ -22,11 +23,11 @@ const LinkText = RNText as unknown as React.ComponentType<LinkTextProps>;
 
 /**
  * Web: "이어 읽기" as a real link inside the excerpt paragraph, so Enter, ⌘-click and the
- * context menu work like any link. No onPress: the browser opens the one new tab. On mobile,
+ * context menu work like any link. The browser opens the new tab. On mobile,
  * inline vertical padding widens the press area to 44px without moving the line. The no-break
  * spaces keep "이어 읽기" and its icon together.
  */
-function ExcerptContinueLink({ url }: ExcerptContinueLinkProps) {
+function ExcerptContinueLink({ url, onOpenOriginal }: ExcerptContinueLinkProps) {
   const isWideView = useWideView();
   return (
     <LinkText
@@ -40,6 +41,7 @@ function ExcerptContinueLink({ url }: ExcerptContinueLinkProps) {
       )}
       href={url}
       hrefAttrs={{ target: "_blank", rel: "noopener noreferrer" }}
+      onPress={onOpenOriginal}
       testID="link-detail-continue"
     >
       {"이어\u00A0읽기\u00A0"}

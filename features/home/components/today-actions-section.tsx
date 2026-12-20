@@ -16,7 +16,7 @@ import { reportError } from "@/lib/error-reporting";
 import { useToastStore } from "@/stores/toast-store";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { homeQueryKeys } from "../queries";
+import { HOME_TODOS_PREVIEW, getHomePreviewStaleTime, homeQueryKeys } from "../queries";
 import type { HomeSummary } from "../types";
 import { HomeSection } from "./home-section";
 import { TodayActionRow } from "./today-action-row";
@@ -32,9 +32,8 @@ const DUE_TODOS = {
 } as const;
 const WIDE_TODOS = { ...DUE_TODOS, size: 5 };
 const MOBILE_TODOS = { ...DUE_TODOS, size: 3 };
-const HOME_PREVIEW = "home";
 const getPreviewKey = (params: GetTodosParams) =>
-  [...todoQueryKeys.list(params), HOME_PREVIEW] as const;
+  [...todoQueryKeys.list(params), HOME_TODOS_PREVIEW] as const;
 
 type ActionsPreview = {
   page: GetTodosResponse["data"];
@@ -47,15 +46,16 @@ function TodayActionsSection({
   count,
   isWide,
   isRefreshing,
-  aiReview,
+  renderAiReview,
 }: {
   count?: number;
   isWide: boolean;
   isRefreshing: boolean;
-  aiReview?: React.ReactNode;
+  renderAiReview?: (inlineHeader: boolean) => React.ReactNode;
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const isWideWeb = process.env.EXPO_OS === "web" && isWide;
   const mutation = useMutation({
     mutationFn: async ({ todoId, payload }: { todoId: number; payload: CompleteTodoRequest }) => {
       const response = await toggleTodoCompleted(todoId, payload);
@@ -64,17 +64,18 @@ function TodayActionsSection({
     onSuccess: () => {
       void queryClient.invalidateQueries({
         queryKey: todoQueryKeys.lists(),
-        predicate: ({ queryKey }) => queryKey.at(-1) !== HOME_PREVIEW,
+        predicate: ({ queryKey }) => queryKey.at(-1) !== HOME_TODOS_PREVIEW,
       });
     },
   });
   const pendingWrites = React.useRef(new Map<number, Promise<void>>());
   const params = isWide ? WIDE_TODOS : MOBILE_TODOS;
   const { data, isError, isFetching, refetch } = useQuery<ActionsPreview>({
-    enabled: false,
+    enabled: isWideWeb && count !== 0,
     gcTime: Infinity,
     queryKey: getPreviewKey(params),
     queryFn: async () => {
+      await Promise.allSettled(pendingWrites.current.values());
       const response = await getTodos(params);
       if (!response.success || !response.data) throw new Error("Today’s actions are unavailable");
       const summary = queryClient.getQueryState<HomeSummary>(homeQueryKeys.summary());
@@ -85,7 +86,10 @@ function TodayActionsSection({
         doneIds: [],
       };
     },
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
     retry: false,
+    staleTime: getHomePreviewStaleTime(isWide),
   });
 
   const loadActions = React.useCallback(
@@ -103,13 +107,14 @@ function TodayActionsSection({
     isRefreshing: false,
   });
   React.useEffect(() => {
+    if (isWideWeb) return;
     const shouldRefresh =
       previous.current.isRefreshing || (isWide && previous.current.params !== params);
     previous.current = { isRefreshing, params };
     if (isRefreshing) return;
     const hasPreview = queryClient.getQueryData(getPreviewKey(params)) !== undefined;
     if (shouldRefresh || (!hasPreview && count !== 0)) void loadActions(count);
-  }, [count, isRefreshing, isWide, loadActions, params, queryClient]);
+  }, [count, isRefreshing, isWide, isWideWeb, loadActions, params, queryClient]);
 
   useFocusEffect(
     React.useCallback(() => {
@@ -124,13 +129,18 @@ function TodayActionsSection({
   );
 
   function setDone(id: number, done: boolean) {
-    queryClient.setQueryData<ActionsPreview>(getPreviewKey(params), (current) => {
-      if (!current) return current;
-      const doneIds = new Set(current.doneIds);
-      if (done) doneIds.add(id);
-      else doneIds.delete(id);
-      return { ...current, doneIds: [...doneIds] };
-    });
+    const queryKey = getPreviewKey(params);
+    queryClient.setQueryData<ActionsPreview>(
+      queryKey,
+      (current) => {
+        if (!current) return current;
+        const doneIds = new Set(current.doneIds);
+        if (done) doneIds.add(id);
+        else doneIds.delete(id);
+        return { ...current, doneIds: [...doneIds] };
+      },
+      { updatedAt: queryClient.getQueryState(queryKey)?.dataUpdatedAt },
+    );
   }
 
   function handleToggle(todo: TodoListItem, checked: boolean) {
@@ -157,9 +167,9 @@ function TodayActionsSection({
     pendingWrites.current.set(todo.id, write);
   }
 
-  const paired = isWide && Boolean(aiReview);
-  const todos = data?.page.contents ?? [];
-  const sectionCount = data?.count;
+  const paired = isWide && Boolean(renderAiReview);
+  const todos = isWideWeb && count === 0 ? [] : (data?.page.contents ?? []);
+  const sectionCount = isWideWeb ? count : data?.count;
   const hasMore = sectionCount === undefined ? data?.page.hasNext : sectionCount > params.size;
   const doneIds = new Set(data?.doneIds);
   const orderedRows = [
@@ -171,7 +181,6 @@ function TodayActionsSection({
     actions = (
       <HomeSection
         title={TITLE}
-        count={sectionCount}
         introduction={
           sectionCount === undefined ? undefined : (
             <>
@@ -183,6 +192,7 @@ function TodayActionsSection({
         moreLabel="액션 전체"
         onMore={hasMore ? () => router.push("/todos") : undefined}
         isError={isError}
+        inlineHeader={paired}
         showSeparator={!paired}
       >
         <View className="gap-2">
@@ -212,14 +222,12 @@ function TodayActionsSection({
       </HomeSection>
     );
   }
-  if (!paired) return actions;
-  if (!actions) return aiReview;
+  if (!isWide || !renderAiReview) return actions;
+  if (!actions) return renderAiReview(false);
   return (
-    <View className="gap-6 border-t border-border-soft pt-6 web:min-[1121px]:flex-row">
-      <View className="min-w-0 flex-[3] web:min-[1121px]:[&>[role=region]>div:first-child]:w-full web:min-[1121px]:[&>[role=region]]:flex-col">
-        {actions}
-      </View>
-      <View className="min-w-0 flex-[2]">{aiReview}</View>
+    <View className="gap-8 border-t border-border-soft pt-8 web:min-[1121px]:flex-row web:min-[1121px]:gap-9">
+      <View className="min-w-0 web:min-[1121px]:flex-[1.16]">{actions}</View>
+      <View className="min-w-0 web:min-[1121px]:flex-1">{renderAiReview(true)}</View>
     </View>
   );
 }

@@ -169,18 +169,11 @@ test.describe("new link shortcut", () => {
 
       await page.getByRole("button", { name: "홈", exact: true }).click();
       await expect(page).toHaveURL(/\/home$/);
-      await expect(page.getByRole("main").getByText(label, { exact: true })).toHaveCount(1);
+      await expect(sidebarButton).toContainText(label);
       await expect(page.getByText(HELPER_LABEL)).toHaveCount(0);
       expect(await countBareN(page)).toBe(0);
     });
   }
-
-  test("the 새 링크 pill on the wide home opens the new link dialog", async ({ page }) => {
-    await mockApi(page, { folders: makeFolders(3, 0), links: [makeLink({ id: 1 })] });
-    await page.goto("/home");
-    await page.getByRole("main").getByText("새 링크", { exact: true }).first().click();
-    await expect(newLinkDialogTitle(page)).toBeVisible();
-  });
 });
 
 function countBareN(page: Page) {

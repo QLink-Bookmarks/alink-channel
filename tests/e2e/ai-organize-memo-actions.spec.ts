@@ -1,5 +1,6 @@
 import { type Locator, type Page, expect, test } from "@playwright/test";
 
+import type { PatchLinkTodosRequest } from "../../features/links/types";
 import { isWideProject } from "./support/helpers";
 import { type MockDetail, makeDetail, makeLink } from "./support/mock-api";
 import { type ApiHandler, mockSignedInApi } from "./support/mock-save-flow-api";
@@ -30,6 +31,7 @@ type AiServer = {
   memoPatches: Record<string, unknown>[];
   todoPosts: Record<string, unknown>[];
   todoPuts: Record<string, unknown>[];
+  todoPatches: PatchLinkTodosRequest[];
   isAiRequestFailing: boolean;
   aiDelayMs: number;
   saveDelayMs: number;
@@ -77,6 +79,7 @@ async function setUpAiServer(page: Page): Promise<AiServer> {
     memoPatches: [],
     todoPosts: [],
     todoPuts: [],
+    todoPatches: [],
     isAiRequestFailing: false,
     aiDelayMs: 300,
     saveDelayMs: 0,
@@ -133,6 +136,23 @@ async function setUpAiServer(page: Page): Promise<AiServer> {
     if (path === `/api/links/${LINK_ID}` && method === "PATCH") {
       server.memoPatches.push(request.postDataJSON() as Record<string, unknown>);
       await respond({ folderId: null, memo: server.memo, tags: [], todos: server.todos });
+      return true;
+    }
+    if (path === `/api/links/${LINK_ID}/todos` && method === "PATCH") {
+      const body = request.postDataJSON() as PatchLinkTodosRequest;
+      server.todoPatches.push(body);
+      server.todos.push(
+        ...storedTodos(
+          body.todosToCreate.map((todo) => ({
+            title: todo.title,
+            reminderAt: todo.reminderAt ?? null,
+            repeatUntil: todo.repeatUntil ?? null,
+            repeatDays: todo.repeatDays ?? null,
+            repeatTime: todo.repeatTime ?? null,
+          })),
+        ),
+      );
+      await respond({ todos: server.todos });
       return true;
     }
     if (path === "/api/todos" && method === "POST") {
@@ -298,6 +318,7 @@ test.beforeEach(async ({ context }) => {
 function expectNoFollowUpSaves(server: AiServer) {
   expect(server.memoPatches).toHaveLength(0);
   expect(server.todoPosts).toHaveLength(0);
+  expect(server.todoPatches).toHaveLength(0);
 }
 
 test.describe("AI 정리 sends the memo and actions typed in the wide form (#67)", () => {
@@ -546,6 +567,7 @@ test.describe("AI 정리 sends the memo and actions typed in the wide form (#67)
     await expect(editor.getByText("필수 항목을 입력해주세요.", { exact: true })).toHaveCount(0);
     await expect(editor).toBeVisible();
     expect(server.todoPosts).toHaveLength(0);
+    expect(server.todoPatches).toHaveLength(0);
   });
 
   test("a saved action whose reminder has passed does not stop the link detail's 저장: only the new action is sent (#74)", async ({
@@ -574,7 +596,17 @@ test.describe("AI 정리 sends the memo and actions typed in the wide form (#67)
 
     await expect(editor).toHaveCount(0);
     expect(server.todoPuts).toHaveLength(0);
-    expect(server.todoPosts).toEqual([expect.objectContaining({ title: "새로 쓴 액션" })]);
+    expect(server.todoPosts).toHaveLength(0);
+    expect(server.todoPatches).toEqual([
+      {
+        todosToCreate: [expect.objectContaining({ title: "새로 쓴 액션" })],
+        todosToUpdate: [],
+        todoIdsToDelete: [],
+      },
+    ]);
+    await expect(
+      page.getByTestId("link-detail-todo-list").getByTestId("todo-item-title"),
+    ).toHaveText(["알림이 지난 액션", "새로 쓴 액션"]);
   });
 
   test("the 액션 tab already loaded before 저장 shows the new action without a reload", async ({

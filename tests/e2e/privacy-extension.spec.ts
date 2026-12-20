@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { textContrast } from "./support/color";
+import { mockApi, settingsHandler } from "./support/mock-api";
 
 const extensionTitle = "제9조 (크롬 익스텐션 「링크 메이트」)";
 const articleNumbers = Array.from({ length: 11 }, (_, index) => `제${index + 1}조`);
@@ -65,8 +66,8 @@ test("guests can read the extension privacy article after opening and reloading 
 test("the extension article title, numbering and body are readable in dark mode", async ({
   page,
 }) => {
-  await page.addInitScript(() => {
-    sessionStorage.setItem("qlink-settings", JSON.stringify({ display: { theme: "dark" } }));
+  await mockApi(page, {
+    handlers: { "GET /api/users/me/settings": settingsHandler("dark", "gray") },
   });
   await page.goto("/privacy");
 
