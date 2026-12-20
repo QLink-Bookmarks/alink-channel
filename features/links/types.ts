@@ -4,6 +4,11 @@ type SourceType = "INPUT" | "QR" | "IMPORT" | "COPY";
 
 type LinkStatus = "G" | "A" | "F" | "C";
 
+type AiFailure = {
+  reason: string;
+  providerId: number | null;
+};
+
 type RepeatDay = "MON" | "TUE" | "WED" | "THU" | "FRI" | "SAT" | "SUN";
 
 type CreateLinkTodoRequest = {
@@ -152,6 +157,7 @@ type LinkDetail = {
   todos: LinkTodo[];
   workModel?: string | null;
   status?: LinkStatus | null;
+  aiFailure?: AiFailure | null;
   isFavorite: boolean;
   /** null = no record (links saved before the feature); missing before the server ships it. */
   content?: LinkDetailContent | null;
@@ -263,6 +269,9 @@ type GetLinksParams = {
   isPublic?: boolean;
   isFrequent?: boolean;
   isForgotten?: boolean;
+  status?: LinkStatus;
+  isOwner?: boolean;
+  includeTodos?: boolean;
 };
 
 // A link preview holds at most one image: the stored main image (`thumbnailUrl`),
@@ -286,6 +295,7 @@ type LinkPreviewResponse = ApiEnvelope<{
 }>;
 
 export type {
+  AiFailure,
   PublicLinkDetail,
   PublicLinkListItem,
   ApiEnvelope,

@@ -42,13 +42,18 @@ it("reads the authenticated home summary and caches the counts", async () => {
   expect(client.getQueryData(homeQueryKeys.summary())).toEqual(summary);
 });
 
-it("exposes the view counts when the server provides them", async () => {
-  const summaryWithViews = { ...summary, frequentLinkCount: 3, forgottenLinkCount: 5 };
-  get.mockResolvedValueOnce({ success: true, data: summaryWithViews, error: null });
+it("exposes the additional counts when the server provides them", async () => {
+  const summaryWithCounts = {
+    ...summary,
+    frequentLinkCount: 3,
+    forgottenLinkCount: 5,
+    failedLinkCount: 2,
+  };
+  get.mockResolvedValueOnce({ success: true, data: summaryWithCounts, error: null });
   const { wrapper } = setup();
   const { result } = renderHook(useHomeSummaryQuery, { wrapper });
 
-  await waitFor(() => expect(result.current.data).toEqual(summaryWithViews));
+  await waitFor(() => expect(result.current.data).toEqual(summaryWithCounts));
 });
 
 it("exposes a failed request for the section fallback", async () => {
@@ -82,4 +87,35 @@ it("refreshes on return to home without refreshing on window focus or reconnect"
   unmount();
   renderHook(useHomeSummaryQuery, { wrapper });
   await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+});
+
+it("reuses a wide web summary until it is 30 seconds old and still refetches on invalidation", async () => {
+  const now = Date.now();
+  const clock = jest.spyOn(Date, "now").mockReturnValue(now);
+  const { client, wrapper } = setup();
+  const renderSummary = () => renderHook(() => useHomeSummaryQuery(true), { wrapper });
+  try {
+    const initial = renderSummary();
+    await waitFor(() => expect(initial.result.current.data).toEqual(summary));
+    initial.unmount();
+
+    clock.mockReturnValue(now + 29_999);
+    const fresh = renderSummary();
+    expect(fresh.result.current.isFetching).toBe(false);
+    expect(get).toHaveBeenCalledTimes(1);
+    fresh.unmount();
+
+    clock.mockReturnValue(now + 30_000);
+    const stale = renderSummary();
+    await waitFor(() => expect(stale.result.current.isFetching).toBe(false));
+    expect(get).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: homeQueryKeys.summary() });
+    });
+    expect(get).toHaveBeenCalledTimes(3);
+    stale.unmount();
+  } finally {
+    clock.mockRestore();
+  }
 });

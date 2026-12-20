@@ -15,6 +15,16 @@ function redirect(isWideView: boolean, pathname: string, searchParams: RoutePara
   return getRedirectHref({ isWideView, pathname, searchParams });
 }
 
+it("registers the failed links list under home on both layouts", () => {
+  const path = "/home/failed";
+  expect(isKnownShellPath(path)).toBe(true);
+  expect(getRouteTitle(path, {}, false)).toBe("리뷰가 필요한 AI 정리");
+  expect(getWideSidebarActiveItem(path)).toBe("home");
+  expect(getMobileTabActiveItem(path)).toBe("home");
+  expect(getOverlayLinkId(path, { linkId: "3" }, true)).toBe("3");
+  expect(getBackHref(path)).toBe("/home");
+});
+
 describe("getRedirectHref on mobile", () => {
   it("opens the link detail page for /links?linkId", () => {
     expect(redirect(false, "/links", { linkId: "5" })).toBe("/links/5");
