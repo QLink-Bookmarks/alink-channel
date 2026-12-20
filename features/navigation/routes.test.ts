@@ -15,6 +15,16 @@ function redirect(isWideView: boolean, pathname: string, searchParams: RoutePara
   return getRedirectHref({ isWideView, pathname, searchParams });
 }
 
+it("registers the failed links list under home on both layouts", () => {
+  const path = "/home/failed";
+  expect(isKnownShellPath(path)).toBe(true);
+  expect(getRouteTitle(path, {}, false)).toBe("리뷰가 필요한 AI 정리");
+  expect(getWideSidebarActiveItem(path)).toBe("home");
+  expect(getMobileTabActiveItem(path)).toBe("home");
+  expect(getOverlayLinkId(path, { linkId: "3" }, true)).toBe("3");
+  expect(getBackHref(path)).toBe("/home");
+});
+
 describe("getRedirectHref on mobile", () => {
   it("opens the link detail page for /links?linkId", () => {
     expect(redirect(false, "/links", { linkId: "5" })).toBe("/links/5");
@@ -126,12 +136,13 @@ describe("mobile links routes", () => {
   });
 });
 
-describe("frequent links route", () => {
-  const pathname = "/home/frequent";
-
+describe.each([
+  ["/home/frequent", "자주 찾는 링크"],
+  ["/home/forgotten", "잊고 있던 링크"],
+])("home list route %s", (pathname, title) => {
   it("stays in the home section and goes back to home", () => {
     expect(isKnownShellPath(pathname)).toBe(true);
-    expect(getRouteTitle(pathname, {}, false)).toBe("자주 찾는 링크");
+    expect(getRouteTitle(pathname, {}, false)).toBe(title);
     expect(getMobileTabActiveItem(pathname)).toBe("home");
     expect(getWideSidebarActiveItem(pathname)).toBe("home");
     expect(isMobileTabRootPath(pathname)).toBe(false);

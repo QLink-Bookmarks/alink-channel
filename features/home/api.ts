@@ -4,13 +4,14 @@ import { getAccessTokenFromStore } from "@/stores/auth";
 
 import type { HomeSummary } from "./types";
 
-type HomeSummaryWithViewCounts = HomeSummary & {
+type HomeSummaryResponse = HomeSummary & {
   frequentLinkCount?: number;
   forgottenLinkCount?: number;
+  failedLinkCount?: number;
 };
 
 async function getHomeSummary(signal?: AbortSignal) {
-  return api.get<ApiEnvelope<HomeSummaryWithViewCounts>>("/api/users/me/home", {
+  return api.get<ApiEnvelope<HomeSummaryResponse>>("/api/users/me/home", {
     authToken: getAccessTokenFromStore(),
     signal,
   });

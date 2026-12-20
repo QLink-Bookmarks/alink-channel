@@ -1,10 +1,8 @@
 import * as React from "react";
 import { AccessibilityInfo, ScrollView, View } from "react-native";
 
-import { Button } from "@/components/ui/button";
-import { Icon } from "@/components/ui/icon";
+import { IconButton } from "@/components/ui/icon-button";
 import { Text } from "@/components/ui/text";
-import { cn } from "@/lib/utils";
 
 import { HomeSection, type HomeSectionProps } from "./home-section";
 
@@ -20,13 +18,21 @@ type CardPage = {
   render: (isActive: boolean) => React.ReactNode;
 };
 
-type CardPagerProps = Pick<HomeSectionProps, "title" | "introduction" | "onMore"> & {
+type CardPagerProps = Pick<HomeSectionProps, "title" | "titleRef" | "introduction" | "onMore"> & {
   cards: CardPage[];
   isWide: boolean;
   isRefreshing: boolean;
 };
 
-function CardPager({ title, introduction, onMore, cards, isWide, isRefreshing }: CardPagerProps) {
+function CardPager({
+  title,
+  titleRef,
+  introduction,
+  onMore,
+  cards,
+  isWide,
+  isRefreshing,
+}: CardPagerProps) {
   const shown = cards.slice(0, PAGE_LIMIT);
   const moreMessage = `더보기를 눌러 ${title} 전체 목록을 확인해보세요`;
   const pages = isWide || !onMore ? shown : [...shown, { id: "more", title: moreMessage }];
@@ -95,28 +101,27 @@ function CardPager({ title, introduction, onMore, cards, isWide, isRefreshing }:
     <View
       role="group"
       accessibilityLabel={`${title} 넘기기`}
-      className="ml-auto flex-row gap-1"
+      className="flex-row gap-1"
     >
       {[
         { label: "이전", icon: ChevronLeft, delta: -1, atEnd: current === 0 },
         { label: "다음", icon: ChevronRight, delta: 1, atEnd: current === last },
       ].map(({ label, icon, delta, atEnd }) => (
-        <Button
+        <View
           key={label}
-          accessibilityLabel={label}
-          accessibilityHint={isWeb ? undefined : `${title} 넘기기`}
-          accessibilityState={{ disabled: atEnd }}
-          variant="ghost"
-          size="icon"
-          className={cn("size-11 border border-border", atEnd && "opacity-40")}
-          onPress={() => handleMove(delta)}
+          aria-disabled={isWeb && atEnd ? true : undefined}
+          className="shrink-0"
         >
-          <Icon
-            as={icon}
-            size={18}
-            className="text-foreground"
+          <IconButton
+            accessibilityLabel={label}
+            accessibilityHint={isWeb ? undefined : `${title} 넘기기`}
+            accessibilityState={{ disabled: atEnd }}
+            icon={icon}
+            variant="ghost"
+            className={atEnd ? "opacity-40 hover:bg-transparent active:bg-transparent" : undefined}
+            onPress={() => handleMove(delta)}
           />
-        </Button>
+        </View>
       ))}
     </View>
   );
@@ -124,27 +129,30 @@ function CardPager({ title, introduction, onMore, cards, isWide, isRefreshing }:
   return (
     <HomeSection
       title={title}
+      titleRef={titleRef}
       introduction={introduction}
       onMore={onMore}
       headerActions={controls}
     >
       {isWide ? (
-        <View className="flex-row gap-3">
+        <View className="native:items-start flex-row gap-3 web:min-[1121px]:gap-[18px]">
           {Array.from({ length: PAGE_LIMIT }, (_, column) => (
             <View
               key={shown[column]?.id ?? column}
-              className="min-w-0 flex-1"
+              className="native:flex-row native:items-start min-w-0 flex-1"
             >
               {shown[column]?.render(true)}
             </View>
           ))}
         </View>
       ) : pages.length === 1 ? (
-        shown[0]?.render(true)
+        <View className="native:flex-row">{shown[0]?.render(true)}</View>
       ) : (
         <ScrollView
           ref={viewport}
-          className="min-w-0 web:[scroll-snap-type:x_mandatory]"
+          testID="home-card-pager"
+          className="min-w-0 grow-0 web:[scroll-snap-type:x_mandatory]"
+          contentContainerClassName="items-stretch"
           horizontal
           pagingEnabled={!isWeb}
           disableIntervalMomentum={!isWeb}
@@ -171,7 +179,7 @@ function CardPager({ title, introduction, onMore, cards, isWide, isRefreshing }:
           {pages.map((page, pageIndex) => (
             <View
               key={page.id}
-              className="shrink-0 web:[scroll-snap-align:start] web:[scroll-snap-stop:always]"
+              className="native:flex-row shrink-0 web:[scroll-snap-align:start] web:[scroll-snap-stop:always]"
               style={{ width }}
               aria-hidden={pageIndex !== current}
               importantForAccessibility={pageIndex === current ? "auto" : "no-hide-descendants"}
@@ -179,7 +187,7 @@ function CardPager({ title, introduction, onMore, cards, isWide, isRefreshing }:
               {"render" in page ? (
                 page.render(pageIndex === current)
               ) : (
-                <View className="flex-1 items-center justify-center p-6">
+                <View className="absolute inset-0 items-center justify-center px-6">
                   <Text className="text-center text-sm text-muted-foreground">{page.title}</Text>
                 </View>
               )}
