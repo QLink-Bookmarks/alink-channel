@@ -73,7 +73,12 @@ function deferred() {
 test("pairs the visible sections on wide home, stacks at 1120 and moves below recent at 768", async ({
   page,
 }) => {
-  await mockApi(page, { ...fixtureLinks(3), todos: [dueTodo()] });
+  const todos = Array.from({ length: 6 }, (_, index) => ({
+    ...dueTodo(),
+    id: 90 + index,
+    title: `오늘 할 일 ${index + 1}`,
+  }));
+  await mockApi(page, { ...fixtureLinks(4), todos });
   await page.goto("/home");
   const actions = page.getByRole("region", { name: "오늘의 액션" });
   const recent = page.getByRole("region", { name: "최근에 저장한 링크" });
@@ -86,11 +91,27 @@ test("pairs the visible sections on wide home, stacks at 1120 and moves below re
     expect(failedBox.width).toBeLessThan(actionBox.width);
     expect(failedBox.x).toBeGreaterThan(actionBox.x + actionBox.width);
     expect((await boxOf(rows(page).first())).y).toBeGreaterThan(
-      (await boxOf(section(page).getByText(introduction(3)))).y,
+      (await boxOf(section(page).getByText(introduction(4)))).y,
     );
-    expect((await boxOf(actions.getByTestId("today-action-row"))).y).toBeGreaterThan(
+    const firstAction = actions.getByTestId("today-action-row").first();
+    expect((await boxOf(firstAction)).y).toBeGreaterThan(
       (await boxOf(actions.getByText(/오늘 확인해야할 액션이/))).y,
     );
+    for (const width of [1280, 1121]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const area of [actions, section(page)]) {
+        const headingBox = await boxOf(area.getByRole("heading"));
+        const moreBox = await boxOf(area.getByRole("button", { name: /더보기$/ }));
+        const chevron = await boxOf(area.getByRole("button", { name: /더보기$/ }).locator("svg"));
+        const region = await boxOf(area);
+        expect(headingBox.y).toBeGreaterThanOrEqual(moreBox.y);
+        expect(headingBox.y + headingBox.height).toBeLessThanOrEqual(moreBox.y + moreBox.height);
+        expect(Math.abs(chevron.x + chevron.width - (region.x + region.width))).toBeLessThanOrEqual(
+          1,
+        );
+      }
+      expect((await boxOf(firstAction)).y).toBe((await boxOf(rows(page).first())).y);
+    }
     for (const width of [1120, 769]) {
       await page.setViewportSize({ width, height: 800 });
       await expect

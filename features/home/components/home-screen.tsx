@@ -210,7 +210,7 @@ function HomeScreen({ isWide }: { isWide: boolean }) {
   return (
     <ScrollView
       className="flex-1"
-      contentContainerClassName={isWide ? "grow px-6 py-7" : "grow px-4 pt-4 pb-20"}
+      contentContainerClassName={isWide ? "grow px-6 py-7" : "grow px-[18px] pt-4 pb-20"}
       contentInsetAdjustmentBehavior="automatic"
       refreshControl={
         !isWide && !isMobileWeb ? (
@@ -270,7 +270,7 @@ function HomeScreen({ isWide }: { isWide: boolean }) {
             count={summary?.dueTodoCount}
             isWide={isWide}
             isRefreshing={isRefreshing}
-            aiReview={isWide ? failedLinks.section : undefined}
+            renderAiReview={isWide ? failedLinks.renderSection : undefined}
           />
           <View
             ref={followingSectionsRef}
@@ -310,7 +310,7 @@ function HomeScreen({ isWide }: { isWide: boolean }) {
               isRefreshing={isRefreshing}
             />
           </View>
-          {isWide ? null : failedLinks.section}
+          {isWide ? null : failedLinks.renderSection?.()}
         </View>
       )}
       {failedLinks.editor}

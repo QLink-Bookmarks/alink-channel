@@ -46,12 +46,12 @@ function TodayActionsSection({
   count,
   isWide,
   isRefreshing,
-  aiReview,
+  renderAiReview,
 }: {
   count?: number;
   isWide: boolean;
   isRefreshing: boolean;
-  aiReview?: React.ReactNode;
+  renderAiReview?: (inlineHeader: boolean) => React.ReactNode;
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -167,7 +167,7 @@ function TodayActionsSection({
     pendingWrites.current.set(todo.id, write);
   }
 
-  const paired = isWide && Boolean(aiReview);
+  const paired = isWide && Boolean(renderAiReview);
   const todos = isWideWeb && count === 0 ? [] : (data?.page.contents ?? []);
   const sectionCount = isWideWeb ? count : data?.count;
   const hasMore = sectionCount === undefined ? data?.page.hasNext : sectionCount > params.size;
@@ -193,6 +193,7 @@ function TodayActionsSection({
         moreLabel="액션 전체"
         onMore={hasMore ? () => router.push("/todos") : undefined}
         isError={isError}
+        inlineHeader={paired}
         showSeparator={!paired}
       >
         <View className="gap-2">
@@ -222,12 +223,12 @@ function TodayActionsSection({
       </HomeSection>
     );
   }
-  if (!paired) return actions;
-  if (!actions) return aiReview;
+  if (!isWide || !renderAiReview) return actions;
+  if (!actions) return renderAiReview(false);
   return (
-    <View className="gap-6 border-t border-border-soft pt-6 web:min-[1121px]:flex-row web:min-[1121px]:[&_[role=region]>div:first-child]:w-full web:min-[1121px]:[&_[role=region]]:flex-col">
+    <View className="gap-6 border-t border-border-soft pt-6 web:min-[1121px]:flex-row">
       <View className="min-w-0 flex-[3]">{actions}</View>
-      <View className="min-w-0 flex-[2]">{aiReview}</View>
+      <View className="min-w-0 flex-[2]">{renderAiReview(true)}</View>
     </View>
   );
 }

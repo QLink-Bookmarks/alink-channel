@@ -67,18 +67,18 @@ function HomeLinkCard({
       <View
         aria-hidden
         importantForAccessibility="no-hide-descendants"
-        className="h-24 flex-row items-center justify-center gap-2 overflow-hidden rounded-t-[11px] bg-accent px-3"
+        className="aspect-[2/1] items-center justify-center overflow-hidden rounded-t-[11px] bg-accent web:min-[769px]:aspect-auto web:min-[769px]:h-24"
         testID="home-link-preview"
       >
         {thumbnailUrl && failedThumbnail !== thumbnailUrl ? (
           <Image
-            className="absolute inset-0 size-full"
+            className="absolute inset-0"
             contentFit="cover"
             source={thumbnailUrl}
             onError={() => setFailedThumbnail(thumbnailUrl)}
           />
         ) : (
-          <>
+          <View className="min-w-0 flex-row items-center gap-2 px-3">
             <Favicon
               url={faviconUrl ?? undefined}
               fallback={domain[0]?.toUpperCase()}
@@ -90,7 +90,7 @@ function HomeLinkCard({
             >
               {domain}
             </Text>
-          </>
+          </View>
         )}
       </View>
       <View className="min-w-0 gap-1 p-3">

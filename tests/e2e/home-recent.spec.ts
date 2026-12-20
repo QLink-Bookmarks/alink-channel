@@ -1,6 +1,6 @@
 import { type Page, expect, test } from "@playwright/test";
 
-import { firstRowCount, isWideProject } from "./support/helpers";
+import { boxOf, firstRowCount, isWideProject } from "./support/helpers";
 import {
   BROKEN_IMAGE,
   GOOD_FAVICON,
@@ -87,6 +87,14 @@ for (const count of [1, 2, 3, 4]) {
         expect((await more(page).boundingBox())!.y).toBeGreaterThan(
           (await heading.boundingBox())!.y,
         );
+        const label = await boxOf(more(page).getByText("더보기", { exact: true }));
+        expect(Math.abs(label.x - (await boxOf(heading)).x)).toBeLessThanOrEqual(1);
+        await page.setViewportSize({ width: 1120, height: 800 });
+        const arrow = await boxOf(more(page).locator("svg"));
+        const content = await boxOf(section(page));
+        expect(Math.abs(arrow.x + arrow.width - (content.x + content.width))).toBeLessThanOrEqual(
+          1,
+        );
       }
       await expect(next(page)).toHaveCount(0);
       return;
@@ -99,7 +107,21 @@ for (const count of [1, 2, 3, 4]) {
     }
     await expect(section(page).getByRole("group", { name: `${title} 넘기기` })).toBeVisible();
     await expect(previous(page)).toBeDisabled();
+    const headingBox = await boxOf(heading);
+    const nextBox = await boxOf(next(page));
+    const cardBox = await boxOf(section(page).getByTestId("home-link-card").first());
+    expect(headingBox.y).toBeGreaterThanOrEqual(nextBox.y);
+    expect(headingBox.y + headingBox.height).toBeLessThanOrEqual(nextBox.y + nextBox.height);
     if (count > 3) {
+      const moreBox = await boxOf(more(page));
+      const moreLabel = await boxOf(more(page).getByText("더보기", { exact: true }));
+      const arrow = await boxOf(more(page).locator("svg"));
+      const gap = moreLabel.x - (nextBox.x + nextBox.width);
+      expect(gap).toBeGreaterThanOrEqual(4);
+      expect(gap).toBeLessThanOrEqual(8);
+      expect(Math.min(moreBox.width, moreBox.height)).toBeGreaterThanOrEqual(44);
+      expect(moreBox.y).toBe(nextBox.y);
+      expect(Math.abs(arrow.x + arrow.width - (cardBox.x + cardBox.width))).toBeLessThanOrEqual(1);
       for (const button of [previous(page), next(page)]) {
         await expect(button).toHaveCSS("width", "44px");
         await expect(button).toHaveCSS("height", "44px");
@@ -107,6 +129,8 @@ for (const count of [1, 2, 3, 4]) {
         await expect(button).toHaveCSS("border-top-width", "0px");
         await expect(button).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
       }
+    } else {
+      expect(nextBox.x + nextBox.width).toBeCloseTo(cardBox.x + cardBox.width, 0);
     }
     await previous(page).focus();
     await page.keyboard.press("Enter");
@@ -132,6 +156,71 @@ for (const count of [1, 2, 3, 4]) {
     await expect(card(page)).toContainText(links[Math.min(count - 2, 2)].title);
   });
 }
+
+test("mobile home thumbnails cover their cards and the pager fits each active page", async ({
+  page,
+}) => {
+  test.skip(isWideProject());
+  const links = recentLinks(4).map((link) => ({ ...link, thumbnailUrl: GOOD_IMAGE }));
+  const details = Object.fromEntries(
+    links.map((link, index) => [
+      link.id,
+      makeDetail(link, {
+        summary: index === 1 ? "두 줄에 걸쳐 표시되는 링크 요약 ".repeat(8) : null,
+      }),
+    ]),
+  );
+  await mockApi(page, { links, details });
+  await page.goto("/home");
+
+  const measureCard = async () => {
+    const activeCard = section(page)
+      .getByTestId("home-link-card")
+      .filter({ has: page.getByRole("link") });
+    const preview = activeCard.getByTestId("home-link-preview");
+    await expect(preview.locator(`img[src="${GOOD_IMAGE}"]`)).toBeVisible();
+    const [cardBox, mediaBox, imageBox] = await Promise.all([
+      boxOf(activeCard),
+      boxOf(preview),
+      boxOf(preview.locator("img")),
+    ]);
+    expect(cardBox.width).toBe(354);
+    expect(mediaBox.width / mediaBox.height).toBeCloseTo(2, 1);
+    expect(imageBox).toEqual(mediaBox);
+    expect(Math.abs(imageBox.x + imageBox.width - (cardBox.x + cardBox.width))).toBeLessThanOrEqual(
+      1,
+    );
+    await expect
+      .poll(async () => {
+        const [viewport, currentCard] = await Promise.all([
+          boxOf(section(page)),
+          boxOf(activeCard),
+        ]);
+        return Math.abs(viewport.y + viewport.height - (currentCard.y + currentCard.height));
+      })
+      .toBeLessThanOrEqual(1);
+    return cardBox.height;
+  };
+
+  await expect(card(page)).toContainText(links[0].title);
+  const shortHeight = await measureCard();
+  const headerHeight = (await boxOf(section(page))).height - shortHeight;
+  await next(page).click();
+  await expect(card(page)).toContainText(links[1].title);
+  const tallHeight = await measureCard();
+  expect(tallHeight).toBeGreaterThan(shortHeight);
+  await next(page).click();
+  await expect(card(page)).toContainText(links[2].title);
+  expect(await measureCard()).toBe(shortHeight);
+  await next(page).click();
+  await expect(section(page).getByText(hint)).toBeInViewport();
+  await expect
+    .poll(async () => Math.abs((await boxOf(section(page))).height - headerHeight - 160))
+    .toBeLessThanOrEqual(1);
+  await previous(page).click();
+  await expect(card(page)).toContainText(links[2].title);
+  expect(await measureCard()).toBe(shortHeight);
+});
 
 test("a swipe advances one card, and a pull refreshes and fills the preview after a removal", async ({
   page,
