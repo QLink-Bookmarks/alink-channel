@@ -150,9 +150,10 @@ test.describe("mobile links tab", () => {
   });
 });
 
-test("the home and links header add buttons reuse the header size and have a shadowless gradient", async ({
+test("the mobile home and links header add buttons reuse the header size and have a shadowless gradient", async ({
   page,
 }) => {
+  test.skip(isWideProject(), "mobile header add button");
   await mockApi(page, { links: [savedLink] });
   for (const path of ["/home", "/links"]) {
     await page.goto(path);
@@ -188,10 +189,6 @@ test("the home and links header add buttons reuse the header size and have a sha
       visibleShadow: false,
       hasGradient: true,
     });
-    if (isWideProject()) {
-      await button.click();
-      await expect(page.getByRole("dialog", { name: "새 링크 추가" })).toBeVisible();
-    }
   }
 
   for (const path of ["/home/recent", "/todos", "/settings"]) {
@@ -199,6 +196,31 @@ test("the home and links header add buttons reuse the header size and have a sha
     await expect(header(page)).toBeVisible();
     await expect(addLink(page)).toHaveCount(0);
   }
+});
+
+test("wide home and links use the sidebar and shortcut to open the add dialog", async ({
+  page,
+}) => {
+  test.skip(!isWideProject(), "wide sidebar and top bar");
+  await mockApi(page, { links: [savedLink] });
+  const sidebarAdd = page
+    .getByTestId("wide-sidebar-column")
+    .getByRole("button", { name: /새 링크/ });
+  const dialog = page.getByRole("dialog", { name: "새 링크 추가" });
+
+  await page.goto("/home");
+  await expect(header(page)).toBeVisible();
+  await expect(addLink(page)).toHaveCount(0);
+  await sidebarAdd.click();
+  await expect(dialog).toBeVisible();
+
+  await page.goto("/links");
+  await expect(header(page)).toBeVisible();
+  await expect(addLink(page)).toHaveCount(0);
+  await expect(sidebarAdd).toBeVisible();
+  await expect(page.getByTestId("link-card-title")).toHaveText([savedLink.title]);
+  await page.keyboard.press("Alt+KeyN");
+  await expect(dialog).toBeVisible();
 });
 
 test("wide sidebar link entry and top bar search still open saved links", async ({ page }) => {

@@ -202,7 +202,7 @@ test("orders updates and AI, blocks duplicate presses, and shows generating on t
   releaseAi();
 
   await expect(fields(page)).toHaveCount(0);
-  await expect(page.getByText("AI 생성 중...", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("link-detail-status")).toHaveText("AI 생성 중...");
   expect(writes().map(({ path }) => path)).toEqual([`/api/links/${id}`, "/api/links/ai"]);
   expect(writes()[1].body).toEqual({
     id,
