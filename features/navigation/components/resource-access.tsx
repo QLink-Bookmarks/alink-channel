@@ -199,7 +199,7 @@ function ResourceVisit({
 
   React.useLayoutEffect(() => {
     if (!isWeb || !focused || canUseApp) return;
-    document.title = publicTitle ? `${publicTitle} · ALink` : "ALink";
+    document.title = publicTitle ? `${publicTitle} · AkaLinki` : "AkaLinki";
   }, [canUseApp, focused, publicTitle]);
 
   React.useEffect(() => {

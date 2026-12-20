@@ -5,8 +5,8 @@ const path = require("path");
 // The share-sheet label users see is the extension appex's CFBundleDisplayName.
 // expo-share-extension hardcodes it to "$(PRODUCT_NAME) Share Extension"
 // (e.g. "QLinkShareExtension Share Extension"), which leaks the old QLink name.
-// Force it to the app's Korean display name so the share sheet reads "에이링크".
-const EXTENSION_DISPLAY_NAME = "에이링크";
+// Force it to the app's Korean display name so the share sheet reads "아카링키".
+const EXTENSION_DISPLAY_NAME = "아카링키";
 
 module.exports = function withShareExtensionName(config) {
   return withMod(config, {

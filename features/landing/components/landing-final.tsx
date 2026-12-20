@@ -63,7 +63,7 @@ function LandingFooter() {
         testID="landing-frame"
         className={cn(LANDING_FRAME, "items-center")}
       >
-        <Text className="text-sm font-semibold text-muted-foreground">에이링크 ALink</Text>
+        <Text className="text-sm font-semibold text-muted-foreground">아카링키 AkaLinki</Text>
         <LandingAnchor
           href={`mailto:${SUPPORT_EMAIL}`}
           accessibilityRole="link"

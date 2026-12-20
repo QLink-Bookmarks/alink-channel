@@ -550,7 +550,7 @@ for (const { entry, expectedReturn } of [
     const sidebarBody = sidebar.getByTestId("guest-sidebar-body");
     const signInGroup = sidebarBody.getByTestId("guest-sidebar-sign-in");
     await expect(
-      signInGroup.getByText("ALink에서 북마크 관리를 시작해보세요", { exact: true }),
+      signInGroup.getByText("AkaLinki에서 북마크 관리를 시작해보세요", { exact: true }),
     ).toBeVisible();
     await expect
       .poll(async () => {

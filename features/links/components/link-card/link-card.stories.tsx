@@ -9,7 +9,7 @@ import { LinkCardSkeleton } from "./link-card-skeleton";
 
 import { ExternalLink, FolderOpen, Star, Trash2 } from "lucide-react-native/icons";
 
-const SAMPLE_IMAGE = "https://picsum.photos/seed/alink-card/640/360";
+const SAMPLE_IMAGE = "https://picsum.photos/seed/akalinki-card/640/360";
 
 function HoverIconButton({
   icon,
@@ -94,7 +94,7 @@ export const NoImage: Story = {
   name: "이미지 없음 (파비콘·도메인)",
   args: {
     thumbnailUrl: null,
-    faviconUrl: "https://picsum.photos/seed/alink-favicon/64/64",
+    faviconUrl: "https://picsum.photos/seed/akalinki-favicon/64/64",
     todoCounts: null,
   },
 };

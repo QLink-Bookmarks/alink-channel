@@ -29,7 +29,7 @@ test.describe("folder detail lookup", () => {
     await page.goto(`/folders/${OLDEST_ID}`);
 
     await expectFolderOpened(page, `폴더 ${OLDEST_ID}`);
-    await expect(page).toHaveTitle(/폴더 1 · ALink/);
+    await expect(page).toHaveTitle(/폴더 1 · AkaLinki/);
     await expect(page.getByText("폴더를 찾을 수 없어요")).toHaveCount(0);
     expect(folderRequests(state).map((request) => request.search)).toEqual([
       "?orderKey=created_at&order=desc&size=20",
@@ -68,7 +68,7 @@ test.describe("folder detail lookup", () => {
 
     await page.reload();
     await expectFolderOpened(page, `폴더 ${LATE_ID}`);
-    await expect(page).toHaveTitle(/폴더 3 · ALink/);
+    await expect(page).toHaveTitle(/폴더 3 · AkaLinki/);
   });
 
   test("mobile header shows the folder name and the folder menu opens", async ({ page }) => {

@@ -126,7 +126,7 @@ function OrganizeSlide() {
   );
 }
 
-// Recreates the ALink iOS share-extension sheet (#72): link header, the 폴더 and AI 옵션
+// Recreates the AkaLinki iOS share-extension sheet (#72): link header, the 폴더 and AI 옵션
 // rows, then 저장 / AI 정리.
 function ShareSlide() {
   return (
@@ -270,7 +270,7 @@ const SLIDES: Slide[] = [
   {
     key: "organize",
     subject: "Archive",
-    title: "흩어진 링크,\n에이링크에서 하나로",
+    title: "흩어진 링크,\n아카링키에서 하나로",
     description:
       "각종 브라우저에, 폰에, 회사 PC에 두고 잊은 북마크.\n이제 폴더와 태그로 한곳에 모아요.",
     render: () => <OrganizeSlide />,
@@ -280,7 +280,7 @@ const SLIDES: Slide[] = [
     subject: "AI",
     title: "모바일에서\n간편하게, 스마트하게",
     description:
-      "보던 페이지를 에이링크로 공유하면 바로 저장,\nAI 정리로 요약·태그·폴더까지 한 번에.",
+      "보던 페이지를 아카링키로 공유하면 바로 저장,\nAI 정리로 요약·태그·폴더까지 한 번에.",
     footnote: "AI 정리 시 페이지의 서비스 정책에 따라 접근·내용 추출이 제한될 수 있어요.",
     render: () => <ShareSlide />,
   },

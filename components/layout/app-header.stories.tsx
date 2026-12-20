@@ -32,7 +32,7 @@ function AppHeaderStory({
       back={back}
       transparent={transparent}
       titleAlign={titleAlign}
-      leftSlot={showLeftSlot ? <Text className="font-semibold">ALINK</Text> : undefined}
+      leftSlot={showLeftSlot ? <Text className="font-semibold">AkaLinki</Text> : undefined}
       rightSlot={
         showRightSlot ? (
           <Button size="sm">
@@ -56,7 +56,7 @@ const meta = {
     },
   },
   args: {
-    title: "ALINK",
+    title: "AkaLinki",
     back: true,
     transparent: false,
     showLeftSlot: false,

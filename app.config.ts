@@ -56,7 +56,7 @@ if (naverUrlScheme) {
 }
 
 const config: ExpoConfig = {
-  name: "ALink",
+  name: "AkaLinki",
   slug: "qlink-channel",
   owner: "qlink1004",
   scheme: "qlinkchannel",
@@ -71,7 +71,7 @@ const config: ExpoConfig = {
     usesAppleSignIn: true,
     googleServicesFile: iosGoogleServicesFile,
     infoPlist: {
-      CFBundleDisplayName: "에이링크",
+      CFBundleDisplayName: "아카링키",
       ITSAppUsesNonExemptEncryption: false,
       NSCameraUsageDescription: "QR 코드를 스캔하려면 카메라 접근 권한이 필요해요.",
       UIBackgroundModes: ["remote-notification"],
@@ -106,7 +106,7 @@ const config: ExpoConfig = {
     favicon: "./assets/web_favicon.png",
     bundler: "metro",
     output: "static",
-    shortName: "ALink",
+    shortName: "AkaLinki",
     lang: "ko",
     display: "standalone",
     themeColor: "#6B7280",

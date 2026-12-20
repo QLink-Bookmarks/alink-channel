@@ -7,7 +7,7 @@ const TITLE = "Archive, Ask, Action";
 const SCENES = [
   [
     "Archive",
-    "흩어지는 링크, 어디서든 간단하게 에이링크로 아카이브",
+    "흩어지는 링크, 어디서든 간단하게 아카링키로 아카이브",
     "rgb(233, 236, 243)",
     "rgb(174, 184, 212)",
   ],
