@@ -125,7 +125,7 @@ function HomeLinkCard({
           accessibilityRole={isIOS && isActive ? "link" : undefined}
           accessibilityLabel={isIOS && isActive ? accessibilityLabel : undefined}
           onPress={isIOS ? handleOpen : undefined}
-          className="text-base font-semibold leading-snug web:min-[1121px]:text-[17px] web:min-[1121px]:leading-[23.8px] web:min-[1121px]:tracking-[-0.03em]"
+          className="text-base font-semibold leading-snug web:min-[1121px]:text-balance web:min-[1121px]:text-[17px] web:min-[1121px]:font-bold web:min-[1121px]:leading-[23.8px]"
           numberOfLines={2}
         >
           {title}
