@@ -4,6 +4,11 @@ type SourceType = "INPUT" | "QR" | "IMPORT" | "COPY";
 
 type LinkStatus = "G" | "A" | "F" | "C";
 
+type AiFailure = {
+  reason: string;
+  providerId: number | null;
+};
+
 type RepeatDay = "MON" | "TUE" | "WED" | "THU" | "FRI" | "SAT" | "SUN";
 
 type CreateLinkTodoRequest = {
@@ -50,6 +55,10 @@ type UpdateLinkRequest = {
 
 type SetLinkFavoriteRequest = {
   isFavorite: boolean;
+};
+
+type SetLinkForgottenExclusionRequest = {
+  isExcluded: boolean;
 };
 
 type CopyLinkRequest = {
@@ -148,6 +157,7 @@ type LinkDetail = {
   todos: LinkTodo[];
   workModel?: string | null;
   status?: LinkStatus | null;
+  aiFailure?: AiFailure | null;
   isFavorite: boolean;
   /** null = no record (links saved before the feature); missing before the server ships it. */
   content?: LinkDetailContent | null;
@@ -226,6 +236,8 @@ type LinkListItem = {
   workModel?: string | null;
   status?: LinkStatus | null;
   isFavorite: boolean;
+  recentViewCount?: number;
+  lastViewedAt?: string | null;
   /** Same excerpt as the detail; null when there is none. */
   contentExcerpt?: string | null;
   /** Empty without a search query. */
@@ -243,7 +255,7 @@ type LinkScrollResponse = {
 
 type GetLinksResponse = ApiEnvelope<LinkScrollResponse>;
 
-type LinkOrderKey = "created_at" | "title";
+type LinkOrderKey = "created_at" | "title" | "recent_view_count" | "last_viewed_at";
 
 type GetLinksParams = {
   orderKey?: LinkOrderKey;
@@ -255,6 +267,11 @@ type GetLinksParams = {
   size?: number;
   isFavorite?: boolean;
   isPublic?: boolean;
+  isFrequent?: boolean;
+  isForgotten?: boolean;
+  status?: LinkStatus;
+  isOwner?: boolean;
+  includeTodos?: boolean;
 };
 
 // A link preview holds at most one image: the stored main image (`thumbnailUrl`),
@@ -278,6 +295,7 @@ type LinkPreviewResponse = ApiEnvelope<{
 }>;
 
 export type {
+  AiFailure,
   PublicLinkDetail,
   PublicLinkListItem,
   ApiEnvelope,
@@ -310,6 +328,7 @@ export type {
   MatchedField,
   SetLinkFavoriteRequest,
   SetLinkFavoriteResponse,
+  SetLinkForgottenExclusionRequest,
   SourceType,
   UpdateLinkRequest,
   UpdateLinkResponse,

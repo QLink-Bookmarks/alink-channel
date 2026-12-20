@@ -1,6 +1,6 @@
 import { type Page, expect, test } from "@playwright/test";
 
-import { firstRowCount, isWideProject } from "./support/helpers";
+import { boxOf, firstRowCount, isWideProject } from "./support/helpers";
 import {
   BROKEN_IMAGE,
   GOOD_FAVICON,
@@ -40,22 +40,31 @@ const importedLink = () =>
     createdAt: new Date(Date.now() - 97 * 3600_000).toISOString(),
   });
 
-async function swipe(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
+async function swipe(
+  page: Page,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  duringSwipe?: () => Promise<void>,
+) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
-  for (let step = 1; step <= 10; step++) {
-    await cdp.send("Input.dispatchTouchEvent", {
-      type: "touchMove",
-      touchPoints: [
-        {
-          x: from.x + ((to.x - from.x) * step) / 10,
-          y: from.y + ((to.y - from.y) * step) / 10,
-        },
-      ],
-    });
+  try {
+    for (let step = 1; step <= 10; step++) {
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [
+          {
+            x: from.x + ((to.x - from.x) * step) / 10,
+            y: from.y + ((to.y - from.y) * step) / 10,
+          },
+        ],
+      });
+    }
+    await duringSwipe?.();
+  } finally {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await cdp.detach();
   }
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await cdp.detach();
 }
 
 for (const count of [1, 2, 3, 4]) {
@@ -69,6 +78,12 @@ for (const count of [1, 2, 3, 4]) {
     await expect(heading).toBeVisible();
     await expect(section(page).getByText(intro, { exact: true })).toHaveCount(0);
     await expect(more(page)).toHaveCount(count > 3 ? 1 : 0);
+    if (count > 3) {
+      const chevron = more(page).locator("svg");
+      await expect(chevron).toBeVisible();
+      await expect(chevron).toHaveAttribute("aria-hidden", "true");
+      await expect(more(page).getByText("더보기", { exact: true })).toHaveCSS("font-size", "13px");
+    }
     if (isWideProject()) {
       await expect(card(page)).toHaveCount(Math.min(count, 3));
       await expect.poll(() => firstRowCount(card(page))).toBe(Math.min(count, 3));
@@ -82,6 +97,20 @@ for (const count of [1, 2, 3, 4]) {
         expect((await more(page).boundingBox())!.y).toBeGreaterThan(
           (await heading.boundingBox())!.y,
         );
+        const label = await boxOf(more(page).getByText("더보기", { exact: true }));
+        expect(Math.abs(label.x - (await boxOf(heading)).x)).toBeLessThanOrEqual(1);
+        for (const width of [1121, 1120]) {
+          await page.setViewportSize({ width, height: 800 });
+          const preview = await boxOf(section(page).getByTestId("home-link-preview").first());
+          expect(preview.width / preview.height).toBeCloseTo(width === 1121 ? 1.55 : 2, 2);
+          if (width === 1120) {
+            const arrow = await boxOf(more(page).locator("svg"));
+            const content = await boxOf(section(page));
+            expect(
+              Math.abs(arrow.x + arrow.width - (content.x + content.width)),
+            ).toBeLessThanOrEqual(1);
+          }
+        }
       }
       await expect(next(page)).toHaveCount(0);
       return;
@@ -93,6 +122,31 @@ for (const count of [1, 2, 3, 4]) {
       return;
     }
     await expect(section(page).getByRole("group", { name: `${title} 넘기기` })).toBeVisible();
+    await expect(previous(page)).toBeDisabled();
+    const headingBox = await boxOf(heading);
+    const nextBox = await boxOf(next(page));
+    const cardBox = await boxOf(section(page).getByTestId("home-link-card").first());
+    expect(headingBox.y).toBeGreaterThanOrEqual(nextBox.y);
+    expect(headingBox.y + headingBox.height).toBeLessThanOrEqual(nextBox.y + nextBox.height);
+    if (count > 3) {
+      const moreBox = await boxOf(more(page));
+      const moreLabel = await boxOf(more(page).getByText("더보기", { exact: true }));
+      const arrow = await boxOf(more(page).locator("svg"));
+      const gap = moreLabel.x - (nextBox.x + nextBox.width);
+      expect(gap).toBeCloseTo(4, 1);
+      expect(Math.min(moreBox.width, moreBox.height)).toBeGreaterThanOrEqual(44);
+      expect(moreBox.y).toBe(nextBox.y);
+      expect(Math.abs(arrow.x + arrow.width - (cardBox.x + cardBox.width))).toBeLessThanOrEqual(1);
+      for (const button of [previous(page), next(page)]) {
+        await expect(button).toHaveCSS("width", "44px");
+        await expect(button).toHaveCSS("height", "44px");
+        await expect(button).toHaveCSS("border-radius", "12px");
+        await expect(button).toHaveCSS("border-top-width", "0px");
+        await expect(button).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      }
+    } else {
+      expect(nextBox.x + nextBox.width).toBeCloseTo(cardBox.x + cardBox.width, 0);
+    }
     await previous(page).focus();
     await page.keyboard.press("Enter");
     await expect(previous(page)).toBeFocused();
@@ -107,6 +161,7 @@ for (const count of [1, 2, 3, 4]) {
       await expect(section(page).getByText(hint)).toBeInViewport();
       await expect(card(page)).toHaveCount(0);
     }
+    await expect(next(page)).toBeDisabled();
     await next(page).focus();
     await page.keyboard.press("Enter");
     await expect(next(page)).toBeFocused();
@@ -116,6 +171,113 @@ for (const count of [1, 2, 3, 4]) {
     await expect(card(page)).toContainText(links[Math.min(count - 2, 2)].title);
   });
 }
+
+test("mobile home cards fill the tallest page without clipping or shifting the section below", async ({
+  page,
+}, testInfo) => {
+  test.skip(isWideProject());
+  const links = recentLinks(4).map((link) => ({ ...link, thumbnailUrl: GOOD_IMAGE }));
+  const details = Object.fromEntries(
+    links.map((link, index) => [
+      link.id,
+      makeDetail(link, {
+        summary: index === 1 ? "두 줄에 걸쳐 표시되는 링크 요약 ".repeat(8) : null,
+      }),
+    ]),
+  );
+  await mockApi(page, { links: [...links, { ...importedLink(), status: "F" }], details });
+  await page.goto("/home");
+
+  const recent = section(page);
+  const pager = recent.getByTestId("home-card-pager");
+  const cards = pager.getByTestId("home-link-card");
+  const review = page.getByRole("region", { name: "리뷰가 필요한 AI 정리" });
+  await expect(card(page)).toContainText(links[0].title);
+  await expect(review.getByRole("button", { name: /수정해서 다시 정리/ })).toBeVisible();
+  await pager.scrollIntoViewIfNeeded();
+  const initial = await boxOf(pager);
+  const reviewOffset = (await boxOf(review)).y - initial.y;
+  const bottom = (box: { y: number; height: number }) => box.y + box.height;
+  const evidence: {
+    stage: string;
+    pagerHeight: number;
+    reviewOffset: number;
+    sectionEndGap: number;
+    cardEndGap: number | null;
+  }[] = [];
+
+  async function expectFixedLayout(stage: string, index?: number) {
+    const [track, region, below] = await Promise.all([boxOf(pager), boxOf(recent), boxOf(review)]);
+    const current = index === undefined ? null : await boxOf(cards.nth(index));
+    const sectionEndGap = bottom(region) - bottom(track);
+    const cardEndGap = current && bottom(track) - bottom(current);
+    expect(track.height).toBe(initial.height);
+    expect(below.y - track.y).toBe(reviewOffset);
+    expect(below.y - bottom(region)).toBe(26);
+    expect(sectionEndGap).toBe(0);
+    if (current) expect(cardEndGap).toBe(0);
+    evidence.push({
+      stage,
+      pagerHeight: track.height,
+      reviewOffset: below.y - track.y,
+      sectionEndGap,
+      cardEndGap,
+    });
+  }
+
+  const firstCard = await boxOf(cards.first());
+  const tallCard = await boxOf(cards.nth(1));
+  expect(firstCard.height).toBe(tallCard.height);
+  expect(firstCard.width).toBe(354);
+  const preview = cards.first().getByTestId("home-link-preview");
+  const image = preview.locator(`img[src="${GOOD_IMAGE}"]`);
+  await expect(image).toBeVisible();
+  const [mediaBox, imageBox] = await Promise.all([boxOf(preview), boxOf(image)]);
+  expect(mediaBox.width / mediaBox.height).toBeCloseTo(2, 1);
+  expect(imageBox).toEqual(mediaBox);
+  expect(
+    Math.abs(imageBox.x + imageBox.width - (firstCard.x + firstCard.width)),
+  ).toBeLessThanOrEqual(1);
+  const firstBody = await boxOf(cards.first().getByRole("link").locator(":scope > :last-child"));
+  expect(bottom(firstCard) - bottom(firstBody)).toBe(1);
+  await expectFixedLayout("first card", 0);
+  await swipe(
+    page,
+    { x: initial.x + initial.width - 30, y: initial.y + 48 },
+    { x: initial.x + 42, y: initial.y + 48 },
+    async () => {
+      await expect.poll(() => pager.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
+      await expect(card(page)).toContainText(links[0].title);
+      const [track, incoming] = await Promise.all([boxOf(pager), boxOf(cards.nth(1))]);
+      expect(incoming.x).toBeGreaterThan(track.x);
+      expect(incoming.x).toBeLessThan(track.x + track.width);
+      await expectFixedLayout("taller card during swipe", 1);
+    },
+  );
+  await expect(card(page)).toContainText(links[1].title);
+  await expectFixedLayout("taller card after swipe", 1);
+  await next(page).click();
+  await expect(card(page)).toContainText(links[2].title);
+  await expectFixedLayout("third card", 2);
+  await next(page).click();
+  const message = recent.getByText(hint);
+  await expect(message).toBeInViewport();
+  const [track, messageBox] = await Promise.all([boxOf(pager), boxOf(message)]);
+  expect(
+    Math.abs(messageBox.y + messageBox.height / 2 - (track.y + track.height / 2)),
+  ).toBeLessThanOrEqual(1);
+  expect(
+    Math.abs(messageBox.x + messageBox.width / 2 - (track.x + track.width / 2)),
+  ).toBeLessThanOrEqual(1);
+  await expectFixedLayout("centered guidance page");
+  await previous(page).click();
+  await expect(card(page)).toContainText(links[2].title);
+  await expectFixedLayout("back from guidance", 2);
+  await testInfo.attach("fixed-home-pager", {
+    body: JSON.stringify(evidence, null, 2),
+    contentType: "application/json",
+  });
+});
 
 test("a swipe advances one card, and a pull refreshes and fills the preview after a removal", async ({
   page,
@@ -290,10 +452,17 @@ test("saving a link in a populated account puts it first on home and in the link
   await mockApi(page, { links: recentLinks(3) });
   await page.goto("/home");
   await expect(card(page).first()).toContainText("최근 문서 1");
-  await page
-    .getByTestId(isWideProject() ? "wide-app-header" : "app-header")
-    .getByRole("button", { name: "새 링크", exact: true })
-    .click();
+  if (isWideProject()) {
+    await page
+      .getByTestId("wide-sidebar-column")
+      .getByRole("button", { name: /새 링크/ })
+      .click();
+  } else {
+    await page
+      .getByTestId("app-header")
+      .getByRole("button", { name: "새 링크", exact: true })
+      .click();
+  }
   await page.getByRole("textbox", { name: "URL", exact: true }).fill("https://example.com/latest");
   await page.getByRole("textbox", { name: "제목", exact: true }).fill("새로 저장한 문서");
   await page.getByRole("button", { name: "저장", exact: true }).click();
