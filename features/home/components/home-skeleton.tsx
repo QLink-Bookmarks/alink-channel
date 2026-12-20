@@ -2,6 +2,8 @@ import { View } from "react-native";
 
 import { Skeleton } from "@/components/ui/skeleton";
 
+import { HomeLinkCardsSkeleton } from "./home-link-card";
+
 function FavoritesSkeleton({ isWide }: { isWide: boolean }) {
   const columns = isWide ? 8 : 4;
   return (
@@ -41,7 +43,7 @@ function HomeSkeleton({ isWide }: { isWide: boolean }) {
     <View
       aria-hidden
       importantForAccessibility="no-hide-descendants"
-      className="gap-8 web:min-[1121px]:pl-[23%]"
+      className="gap-8 web:min-[1121px]:pl-[25%]"
       testID="home-skeleton"
     >
       <FavoritesSkeleton isWide={isWide} />
@@ -53,14 +55,7 @@ function HomeSkeleton({ isWide }: { isWide: boolean }) {
           />
         ))}
       </View>
-      <View className="flex-row gap-3">
-        {Array.from({ length: isWide ? 3 : 1 }, (_, card) => (
-          <Skeleton
-            className="h-44 flex-1 rounded-xl"
-            key={card}
-          />
-        ))}
-      </View>
+      <HomeLinkCardsSkeleton isWide={isWide} />
     </View>
   );
 }

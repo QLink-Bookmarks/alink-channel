@@ -417,7 +417,9 @@ async function expectViewWithOriginal(page: Page) {
 
 function writes(state: Awaited<ReturnType<typeof setUpDetail>>["state"]) {
   return state.requests.filter(
-    (request) => request.path.startsWith("/api/todos") && request.method !== "GET",
+    ({ path, method }) =>
+      (path.startsWith("/api/todos") || /^\/api\/links\/\d+\/todos$/.test(path)) &&
+      method !== "GET",
   );
 }
 
@@ -457,9 +459,21 @@ test.describe("leaving the detail action editor, wide (#88)", () => {
     await expect(confirmDialog(page)).toBeVisible();
     await confirmDialog(page).getByRole("button", { name: "저장", exact: true }).click();
     await expect(page.getByTestId("detail-panel")).toHaveCount(0);
-    expect(writes(state).map((request) => `${request.method} ${request.path}`)).toEqual([
-      "PUT /api/todos/21",
+    expect(writes(state)).toEqual([
+      expect.objectContaining({
+        method: "PATCH",
+        path: "/api/links/1/todos",
+        body: {
+          todosToCreate: [],
+          todosToUpdate: [expect.objectContaining({ id: 21, title: EDITED })],
+          todoIdsToDelete: [],
+        },
+      }),
     ]);
+    await openDetailAt(page, 1, true);
+    await expect(
+      page.getByTestId("link-detail-todo-list").getByText(EDITED, { exact: true }),
+    ).toBeVisible();
   });
 
   test("Esc asks with an edit and goes back to the cards without one; a second Esc closes", async ({

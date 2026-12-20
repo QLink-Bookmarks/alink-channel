@@ -2,7 +2,7 @@ import { type Locator, type Page, expect, test } from "@playwright/test";
 
 import { contrast, over, parseColor, waitForSettledColors } from "./support/color";
 import { boxOf, isWideProject } from "./support/helpers";
-import { makeLink } from "./support/mock-api";
+import { type MockLink, makeDetail, makeLink } from "./support/mock-api";
 import { type ApiHandler, mockSignedInApi } from "./support/mock-save-flow-api";
 
 const PAGE_WITH_IMAGE = "https://example.com/article";
@@ -19,7 +19,7 @@ const CAPTION = "AI 정리는 요약·태그·폴더를 AI가 정해요";
 
 type FormServer = {
   linkCreates: Record<string, unknown>[];
-  savedLinks: Record<string, unknown>[];
+  savedLinks: MockLink[];
   aiRequests: Record<string, unknown>[];
   failNextCreates: number;
   failNextAi: number;
@@ -75,20 +75,26 @@ async function setUpFormServer(page: Page, display?: FormDisplay): Promise<FormS
     }
     if (path === "/api/links" && request.method() === "GET") {
       const folderId = new URL(request.url()).searchParams.get("folderId");
-      const contents = server.savedLinks
-        .map((payload, index) =>
-          makeLink({
-            id: 101 + index,
-            url: String(payload.url),
-            title: String(payload.title),
-            folderId: (payload.folderId as number | null) ?? null,
-            folderName: payload.folderId ? PICKABLE_FOLDER.name : null,
-            folderEmoji: payload.folderId ? PICKABLE_FOLDER.emoji : null,
-          }),
-        )
-        .filter((link) => folderId == null || String(link.folderId) === folderId);
+      const contents = server.savedLinks.filter(
+        (link) => folderId == null || String(link.folderId) === folderId,
+      );
       await respond({ isEmpty: contents.length === 0, contents, nextCursor: null, hasNext: false });
       return true;
+    }
+    if (request.method() === "GET") {
+      const link = server.savedLinks.find(({ id }) => path === `/api/links/${id}`);
+      if (link) {
+        await respond(makeDetail(link));
+        return true;
+      }
+      const folder = server.folders.find(({ id }) => path === `/api/folders/${id}`);
+      if (folder) {
+        const linkCounts = server.savedLinks.filter(
+          ({ folderId }) => folderId === folder.id,
+        ).length;
+        await respond({ ...folder, linkCounts });
+        return true;
+      }
     }
     if (path === "/api/links/ai" && request.method() === "PUT") {
       server.aiRequests.push(request.postDataJSON() as Record<string, unknown>);
@@ -126,8 +132,20 @@ async function setUpFormServer(page: Page, display?: FormDisplay): Promise<FormS
         await respond(null, 500);
         return true;
       }
-      server.savedLinks.push(server.linkCreates[server.linkCreates.length - 1]);
-      await respond({ id: 100 + server.savedLinks.length }, 201);
+      const payload = server.linkCreates[server.linkCreates.length - 1];
+      const folder = server.folders.find(({ id }) => id === payload.folderId);
+      const id = 101 + server.savedLinks.length;
+      server.savedLinks.push(
+        makeLink({
+          id,
+          url: String(payload.url),
+          title: String(payload.title),
+          folderId: folder?.id ?? null,
+          folderName: folder?.name ?? null,
+          folderEmoji: folder?.emoji ?? null,
+        }),
+      );
+      await respond({ id }, 201);
       return true;
     }
     return false;
@@ -149,8 +167,8 @@ function form(page: Page): Locator {
     : page.getByRole("slider", { name: "Bottom Sheet" });
 }
 
-async function openForm(page: Page) {
-  await page.goto("/home");
+async function openForm(page: Page, path = "/home") {
+  await page.goto(path);
   await page.evaluate(() => navigator.clipboard.writeText(""));
   if (isWide(page)) {
     await page.getByText("새 링크", { exact: true }).first().click();
@@ -431,7 +449,7 @@ test.describe("new link form actions and copy (#46)", () => {
 
   test("a saved link shows up in the list and in its folder without a reload", async ({ page }) => {
     const server = await setUpFormServer(page);
-    await openForm(page);
+    await openForm(page, "/links");
     await urlInput(page).fill("https://example.com/plain");
     await titleInput(page).fill("폴더에 저장한 새 링크");
     await folderTrigger(page).click();
@@ -441,25 +459,29 @@ test.describe("new link form actions and copy (#46)", () => {
     await expectClosed(page);
     expect(server.linkCreates[0]?.folderId).toBe(2);
 
+    await expect(page.getByTestId("link-detail-title")).toHaveText("폴더에 저장한 새 링크");
+    const sidebar = page.getByTestId("wide-sidebar-column");
+    const tabs = page.getByRole("navigation", { name: "하단 내비게이션" });
     if (isWide(page)) {
-      await page.keyboard.press("Escape");
-      await expect(page.getByText("폴더에 저장한 새 링크").first()).toBeVisible();
-      await page
-        .getByRole("button", { name: /가볼 곳, 링크/ })
-        .first()
-        .click();
+      await page.getByTestId("link-detail-close").click();
     } else {
-      await page.getByText("홈", { exact: true }).last().click();
-      await expect(page).toHaveURL(/\/home$/);
-      await expect(page.getByText("폴더에 저장한 새 링크").first()).toBeVisible();
-      await page.getByText("폴더", { exact: true }).last().click();
+      await page.getByRole("button", { name: "뒤로", exact: true }).click();
+    }
+    await expect(page).toHaveURL(/\/links$/);
+    const card = page.getByTestId("link-card").getByText("폴더에 저장한 새 링크", { exact: true });
+    await expect(card).toBeVisible();
+
+    if (isWide(page)) {
+      await sidebar.getByRole("button", { name: /가볼 곳, 링크/ }).click();
+    } else {
+      await tabs.getByRole("button", { name: "폴더", exact: true }).click();
       await page
+        .getByRole("main")
         .getByRole("button", { name: /가볼 곳, 링크/ })
-        .first()
         .click();
     }
-    await expect(page).toHaveURL(/\/folders\/2/);
-    await expect(page.getByText("폴더에 저장한 새 링크").first()).toBeVisible();
+    await expect(page).toHaveURL(/\/folders\/2$/);
+    await expect(card).toBeVisible();
   });
 
   test("a failed AI 정리 shows the failure notice and keeps the form and the input", async ({

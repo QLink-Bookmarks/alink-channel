@@ -62,7 +62,7 @@ test("starts on home, saves links in settings, and opens links next time on eith
       route.fulfill({ status: 401, json: { success: false } }),
     "POST /api/auth/sign": (route: Route) =>
       route.fulfill({ status: 201, json: envelope({ accessToken: "entry-screen-test" }) }),
-    "POST /api/auth/signout": (route: Route) => route.fulfill({ json: envelope(null) }),
+    "DELETE /api/auth/signout": (route: Route) => route.fulfill({ json: envelope(null) }),
   };
   const state = await mockApi(page, { seedSession: false, links: [link], handlers });
   await signIn(page);
@@ -78,6 +78,7 @@ test("starts on home, saves links in settings, and opens links next time on eith
   await expect(page).toHaveURL("/settings");
 
   await signOut(page);
+  expect(await storedEntryScreen(page)).toBeNull();
   await signIn(page);
   await expect(page).toHaveURL("/links");
   await expect(page.getByText(link.title, { exact: true }).first()).toBeVisible();
@@ -108,6 +109,79 @@ test("starts on home, saves links in settings, and opens links next time on eith
   await expect(page).toHaveURL("/home");
   await expect(page.getByText("인증 정보를 확인 중입니다…")).toBeHidden();
 });
+
+for (const reason of ["withdrawal", "session expiry"] as const) {
+  test(`${reason} removes cached settings and retains pending items`, async ({ page }) => {
+    await mockApi(page, {
+      entryScreen: "LINKS",
+      links: [link],
+      handlers: {
+        "DELETE /api/users/me": (route) => route.fulfill({ json: envelope(null) }),
+        "POST /api/auth/token/refresh/web": (route) =>
+          route.fulfill({ status: 401, json: { success: false } }),
+        [`GET ${SETTINGS_PATH}`]: (route) =>
+          route.fulfill({
+            json: envelope({
+              behavior: { entryScreen: "LINKS" },
+              display: { theme: "dark", accent: "blue" },
+              providers: [],
+            }),
+          }),
+      },
+    });
+    await page.addInitScript(() => {
+      localStorage.setItem("qlink-link-card-size", "small");
+      localStorage.setItem(
+        "qlink-folder-navigation",
+        JSON.stringify({ isSidebarCollapsed: false }),
+      );
+    });
+    await page.goto("/settings");
+    await expect(entryOption(page, "링크")).toBeChecked();
+    await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+    await page.evaluate(() => {
+      sessionStorage.setItem("qlink-pending-share", JSON.stringify({ url: "https://example.com" }));
+      sessionStorage.setItem("qlink-pending-invite", JSON.stringify({ token: "pending-invite" }));
+    });
+
+    if (reason === "withdrawal") {
+      await page.getByText("회원 탈퇴", { exact: true }).click();
+      await page.getByRole("button", { name: "탈퇴", exact: true }).click();
+      await expect(page).toHaveURL("/");
+    } else {
+      await page.route(
+        (url) => url.pathname === "/api/todos",
+        (route) =>
+          route.fulfill({
+            status: 401,
+            json: { success: false, error: { code: "AUTH_401_0001", message: "Expired" } },
+          }),
+      );
+      await page.getByRole("button", { name: "액션", exact: true }).click();
+      await expect(page).toHaveURL("/login");
+    }
+
+    await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
+    await expect(page.locator("html")).toHaveAttribute("data-accent", "gray");
+    expect(
+      await page.evaluate(() => ({
+        entryScreen: localStorage.getItem("qlink-entry-screen"),
+        linkCardSize: localStorage.getItem("qlink-link-card-size"),
+        folderNavigation: localStorage.getItem("qlink-folder-navigation"),
+        settings: sessionStorage.getItem("qlink-settings"),
+        share: sessionStorage.getItem("qlink-pending-share"),
+        invite: sessionStorage.getItem("qlink-pending-invite"),
+      })),
+    ).toEqual({
+      entryScreen: null,
+      linkCardSize: null,
+      folderNavigation: null,
+      settings: null,
+      share: JSON.stringify({ url: "https://example.com" }),
+      invite: JSON.stringify({ token: "pending-invite" }),
+    });
+  });
+}
 
 test("enters with the device copy while the settings response is unavailable", async ({ page }) => {
   let rejectSettings!: () => void;

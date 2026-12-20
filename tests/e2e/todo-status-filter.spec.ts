@@ -196,7 +196,13 @@ test.describe("sort", () => {
     await statusChip(page, /^진행 중/).click();
     await openCover(page);
     await sortChip(page, "알림일, 오름차순").click();
-    await expect(sortChip(page, "알림일, 내림차순")).toBeChecked();
+    if (isWideProject()) {
+      await closeCover(page);
+    }
+    await expect(coverButton(page)).toHaveAttribute("aria-expanded", "false");
+    await expect(coverButton(page)).toHaveAccessibleName(
+      "정렬·필터 열기, 적용 중: 알림일 내림차순",
+    );
     await expectTodoTitles(page, ["나중 알림", "곧 알림", "알림 없음"]);
   });
 
@@ -207,7 +213,10 @@ test.describe("sort", () => {
     await openCover(page);
     await sortChip(page, "만든 날").click();
     await expectTodoTitles(page, ["나중 알림", "알림 없음", "곧 알림"]);
-    await closeCover(page);
+    if (isWideProject()) {
+      await closeCover(page);
+    }
+    await expect(coverButton(page)).toHaveAttribute("aria-expanded", "false");
     await expect(coverButton(page)).toHaveAccessibleName(
       "정렬·필터 열기, 적용 중: 만든 날 내림차순",
     );
@@ -223,7 +232,10 @@ test.describe("sort", () => {
     await statusChip(page, /^완료/).click();
     await openCover(page);
     await sortChip(page, "완료일, 내림차순").click();
-    await closeCover(page);
+    if (isWideProject()) {
+      await closeCover(page);
+    }
+    await expect(coverButton(page)).toHaveAttribute("aria-expanded", "false");
     await expect(coverButton(page)).toHaveAccessibleName(
       "정렬·필터 열기, 적용 중: 완료일 오름차순",
     );
@@ -238,7 +250,10 @@ test.describe("sort", () => {
     await page.goto("/todos");
     await openCover(page);
     await sortChip(page, "만든 날").click();
-    await closeCover(page);
+    if (isWideProject()) {
+      await closeCover(page);
+    }
+    await expect(coverButton(page)).toHaveAttribute("aria-expanded", "false");
     await statusChip(page, /^기간지남/).click();
     await expect(coverButton(page)).toHaveAccessibleName(
       "정렬·필터 열기, 적용 중: 만든 날 내림차순",
@@ -438,7 +453,10 @@ test.describe("loading, errors and memory", () => {
     await statusChip(page, /^진행 중/).click();
     await openCover(page);
     await sortChip(page, "만든 날").click();
-    await closeCover(page);
+    if (isWideProject()) {
+      await closeCover(page);
+    }
+    await expect(coverButton(page)).toHaveAttribute("aria-expanded", "false");
     await expectTodoTitles(page, ["나중 알림", "알림 없음", "곧 알림"]);
 
     if (isWideProject()) {

@@ -23,6 +23,7 @@ const useEntryScreenStore = create<EntryScreenState>()(() => ({
 }));
 
 function applyStoredEntryScreen(value: string | null) {
+  if (useEntryScreenStore.getState().hasHydrated) return;
   useEntryScreenStore.setState((state) => ({
     savedEntryScreen: state.savedEntryScreen ?? normalizeEntryScreen(value),
     hasHydrated: true,
@@ -42,9 +43,19 @@ useEntryScreenStore.subscribe((state, previous) => {
   }
 });
 
+function clearEntryScreen() {
+  useEntryScreenStore.setState({
+    savedEntryScreen: null,
+    pendingEntryScreen: null,
+    hasHydrated: true,
+  });
+  void DeviceStorage.removeItem(ENTRY_SCREEN_STORAGE_KEY);
+}
+
 export {
   DEFAULT_ENTRY_SCREEN,
   ENTRY_SCREEN_STORAGE_KEY,
+  clearEntryScreen,
   normalizeEntryScreen,
   useEntryScreenStore,
 };

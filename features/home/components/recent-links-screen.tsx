@@ -15,18 +15,14 @@ import { getBackHref } from "@/features/navigation/routes";
 import { useCursorPagination } from "@/lib/hooks/use-cursor-pagination";
 import { usePullToRefresh } from "@/lib/hooks/use-pull-to-refresh";
 
-import {
-  RECENT_LINKS_INTRODUCTION,
-  RECENT_LINKS_PARAMS,
-  RECENT_LINKS_TITLE,
-} from "./recent-links-section";
+import { RECENT_LINKS_PARAMS, RECENT_LINKS_TITLE } from "./recent-links-section";
 
 import { type Href, useLocalSearchParams, useRouter } from "expo-router";
 import { ChevronLeft } from "lucide-react-native/icons";
 
 type HomeLinkListScreenProps = {
   title: string;
-  introduction: string;
+  introduction?: string;
   basePath: string;
   params: Omit<GetLinksParams, "cursor" | "size">;
 };
@@ -72,17 +68,21 @@ function HomeLinkListScreen({ title, introduction, basePath, params }: HomeLinkL
             variant="ghost"
             onPress={handleBack}
           />
-          <View className="min-w-0 flex-1 gap-1">
-            {isWideView ? (
-              <Text
-                variant="h1"
-                className="text-left text-3xl"
-              >
-                {title}
-              </Text>
-            ) : null}
-            <Text className="text-sm text-muted-foreground">{introduction}</Text>
-          </View>
+          {isWideView || introduction ? (
+            <View className="min-w-0 flex-1 gap-1">
+              {isWideView ? (
+                <Text
+                  variant="h1"
+                  className="text-left text-3xl"
+                >
+                  {title}
+                </Text>
+              ) : null}
+              {introduction ? (
+                <Text className="text-sm text-muted-foreground">{introduction}</Text>
+              ) : null}
+            </View>
+          ) : null}
         </View>
         {query.isError && !query.data ? (
           <LoadErrorState
@@ -122,7 +122,6 @@ function RecentLinksScreen() {
   return (
     <HomeLinkListScreen
       title={RECENT_LINKS_TITLE}
-      introduction={RECENT_LINKS_INTRODUCTION}
       basePath="/home/recent"
       params={RECENT_LINKS_PARAMS}
     />

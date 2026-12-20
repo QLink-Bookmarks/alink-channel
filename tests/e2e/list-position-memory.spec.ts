@@ -416,7 +416,7 @@ test.describe("wide sidebar", () => {
   test("all links, a folder and uncategorized come back where they were", async ({ page }) => {
     await mockScreens(page);
     await page.goto("/links");
-    await expect(linkCards(page)).toHaveCount(30);
+    await expect(linkCards(page)).toHaveCount(60);
     await scrollListTo(page, linkCards(page), 900);
 
     await pressSidebar(page, "공부");
@@ -480,7 +480,7 @@ test.describe("wide sidebar", () => {
   test("opening and closing the detail overlay keeps the list position", async ({ page }) => {
     await mockScreens(page);
     await page.goto("/links");
-    await expect(linkCards(page)).toHaveCount(30);
+    await expect(linkCards(page)).toHaveCount(60);
     await scrollListTo(page, linkCards(page), 900);
 
     await linkCards(page)

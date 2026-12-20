@@ -2,11 +2,17 @@ import * as React from "react";
 
 import { updateMySettings } from "@/features/account/api";
 import { useUpdateMySettingsMutation } from "@/features/account/mutations";
-import { accountQueryKeys } from "@/features/account/queries";
-import type { UpdateMySettingsRequest, UserEntryScreen } from "@/features/account/types";
+import { accountQueryKeys, useMySettingsQuery } from "@/features/account/queries";
+import type {
+  GetMySettingsResponseData,
+  UpdateMySettingsRequest,
+  UserEntryScreen,
+} from "@/features/account/types";
+import { isSignOutTransition } from "@/lib/session-tokens";
 import { useAuthStore } from "@/stores/auth";
 import { useDisplaySettings } from "@/stores/display-settings";
 import { DEFAULT_ENTRY_SCREEN, useEntryScreenStore } from "@/stores/entry-screen";
+import { useForgottenExclusionConfirmStore } from "@/stores/forgotten-exclusion-confirm";
 import { useToastStore } from "@/stores/toast-store";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -150,4 +156,108 @@ function useSaveEntryScreen() {
   return handleEntryScreenChange;
 }
 
-export { useSaveEntryScreen, useSettingsAutosave };
+function useForgottenExclusionConfirmSkipped() {
+  const { data, dataUpdatedAt } = useMySettingsQuery();
+  const hasPendingSave = useForgottenExclusionConfirmStore((state) => state.pending !== null);
+  const isSkipped = useForgottenExclusionConfirmStore(
+    (state) => state.pending?.value ?? state.saved ?? false,
+  );
+
+  React.useEffect(() => {
+    if (data && useAuthStore.getState().accessToken && !hasPendingSave) {
+      useForgottenExclusionConfirmStore.setState({
+        saved: data.behavior?.isForgottenExclusionConfirmSkipped === true,
+      });
+    }
+  }, [data, dataUpdatedAt, hasPendingSave]);
+
+  return isSkipped;
+}
+
+function useSaveForgottenExclusionConfirmSkipped() {
+  const queryClient = useQueryClient();
+  const { mutateAsync } = useMutation({
+    mutationFn: (isForgottenExclusionConfirmSkipped: boolean) =>
+      updateMySettings({ isForgottenExclusionConfirmSkipped }),
+  });
+
+  async function save(isSkipped: boolean, showSaveError: boolean) {
+    const store = useForgottenExclusionConfirmStore;
+    const { pending, saved } = store.getState();
+    if (!useAuthStore.getState().accessToken || isSkipped === (pending?.value ?? saved ?? false)) {
+      return;
+    }
+
+    const preference = { value: isSkipped, showSaveError };
+    store.setState({ pending: preference });
+    if (pending) return;
+
+    let signedOut = false;
+    const unsubscribe = useAuthStore.subscribe((state, previous) => {
+      if (isSignOutTransition(state, previous)) signedOut = true;
+    });
+
+    try {
+      let request: typeof pending | typeof preference = preference;
+      let didSave = false;
+
+      while (request) {
+        try {
+          const response = await mutateAsync(request.value);
+          if (!response.success)
+            throw new Error("Unable to save exclusion confirmation preference");
+          if (signedOut) return;
+          store.setState({ saved: request.value });
+          didSave = true;
+        } catch {
+          if (signedOut) return;
+          const latest = store.getState().pending;
+          if (latest?.value === request.value) {
+            if (latest.showSaveError) {
+              useToastStore.getState().showToast({
+                title: "설정을 저장하지 못했어요.",
+                variant: "error",
+              });
+            }
+            break;
+          }
+        }
+
+        const latest = store.getState();
+        request = latest.pending?.value === (latest.saved ?? false) ? null : latest.pending;
+      }
+
+      if (didSave) {
+        const queryKey = accountQueryKeys.mySettings();
+        void queryClient.cancelQueries({ queryKey });
+        queryClient.setQueryData<GetMySettingsResponseData>(
+          queryKey,
+          (data) =>
+            data && {
+              ...data,
+              behavior: {
+                ...data.behavior,
+                isForgottenExclusionConfirmSkipped: store.getState().saved ?? false,
+              },
+            },
+        );
+        void queryClient.invalidateQueries({ queryKey });
+      }
+      store.setState({ pending: null });
+    } finally {
+      unsubscribe();
+    }
+  }
+
+  return {
+    saveForgottenExclusionConfirmSkipped: (isSkipped: boolean) => save(isSkipped, true),
+    enableForgottenExclusionConfirmSkipped: () => save(true, false),
+  };
+}
+
+export {
+  useForgottenExclusionConfirmSkipped,
+  useSaveEntryScreen,
+  useSaveForgottenExclusionConfirmSkipped,
+  useSettingsAutosave,
+};

@@ -37,11 +37,11 @@ async function expectTheme(page: Page, theme: Theme, accent: Accent) {
     .toEqual({ dark: theme === "dark", accent });
 }
 
-/** The 3px focus ring drawn as a box-shadow, or null when no ring is visible. */
-async function ringColor(target: Locator): Promise<Rgba | null> {
+async function focusRing(target: Locator) {
   const shadow = await target.evaluate((node) => getComputedStyle(node).boxShadow);
   if (shadow === "none") return null;
   const layers = shadow.split(/,(?![^(]*\))/).map((layer) => layer.trim());
+  let ring: { color: Rgba; spread: number } | null = null;
   for (const layer of layers) {
     const color = layer.match(/rgba?\([^)]*\)/)?.[0];
     const lengths = layer
@@ -51,9 +51,11 @@ async function ringColor(target: Locator): Promise<Rgba | null> {
     if (!color || !lengths || lengths.length < 4 || layer.includes("inset")) continue;
     const [x, y, blur, spread] = lengths;
     const rgba = parseColor(color);
-    if (x === 0 && y === 0 && blur === 0 && spread > 0 && rgba.a > 0) return rgba;
+    if (x === 0 && y === 0 && blur === 0 && spread > (ring?.spread ?? 0) && rgba.a > 0) {
+      ring = { color: rgba, spread };
+    }
   }
-  return null;
+  return ring;
 }
 
 /** The colour of the surface behind the element, composited from its ancestors. */
@@ -93,45 +95,44 @@ function focusableWith(page: Page, label: string): Locator {
 }
 
 function filterChip(page: Page, wide: boolean) {
-  return wide
-    ? page.getByRole("radio", { name: "전체", exact: true })
-    : focusableWith(page, "📚 공부");
+  return page.getByRole("radio", { name: wide ? "전체" : "📚 공부", exact: true });
 }
 
-async function expectRingContrast(page: Page, target: Locator, name: string) {
+async function expectRingContrast(page: Page, target: Locator, name: string, ringTarget = target) {
   await tabTo(page, target);
-  const surface = await surfaceBehind(target);
+  expect(await target.evaluate((node) => node.matches(":focus-visible"))).toBe(true);
+  const surface = await surfaceBehind(ringTarget);
   // The ring fades in with the button's transition, so wait for it to settle.
   await expect
     .poll(
       async () => {
-        const ring = await ringColor(target);
-        return ring ? contrast(over(ring, surface), surface) : 0;
+        const ring = await focusRing(ringTarget);
+        return ring ? contrast(over(ring.color, surface), surface) : 0;
       },
       { message: `${name} ring vs surface` },
     )
     .toBeGreaterThanOrEqual(3);
 }
 
-/** Every scrolling or clipping ancestor leaves room for the 3px ring on all four sides. */
 async function expectRingNotClipped(target: Locator, name: string) {
-  const clipped = await target.evaluate((node) => {
-    const ring = 3;
+  const ring = await focusRing(target);
+  expect(ring, `${name} ring`).not.toBeNull();
+  const clipped = await target.evaluate((node, spread) => {
     const box = node.getBoundingClientRect();
     for (let element = node.parentElement; element; element = element.parentElement) {
       const style = getComputedStyle(element);
       if (style.overflowX === "visible" && style.overflowY === "visible") continue;
       const clip = element.getBoundingClientRect();
       if (
-        box.left - ring < clip.left - 0.5 ||
-        box.top - ring < clip.top - 0.5 ||
-        box.bottom + ring > clip.bottom + 0.5
+        box.left - spread < clip.left - 0.5 ||
+        box.top - spread < clip.top - 0.5 ||
+        box.bottom + spread > clip.bottom + 0.5
       ) {
         return true;
       }
     }
     return false;
-  });
+  }, ring!.spread);
   expect(clipped, `${name} ring clipped by a scroll container`).toBe(false);
 }
 
@@ -180,16 +181,19 @@ test.describe("keyboard focus ring", () => {
       const wide = isWideProject();
       await page.goto(wide ? "/notifications" : "/links");
       await expectTheme(page, theme, accent);
+      const chip = filterChip(page, wide);
       await expectRingContrast(
         page,
-        filterChip(page, wide),
+        chip,
         wide ? "알림 전체 chip" : "📚 공부 chip",
+        wide ? chip : chip.locator(":scope > :first-child"),
       );
       if (!wide) {
         // The folder chips sit in a horizontal scroll row that clips overflow.
-        const folderChip = focusableWith(page, "전체");
-        await expectRingContrast(page, folderChip, "전체 chip");
-        await expectRingNotClipped(folderChip, "전체 chip");
+        const folderChip = page.getByRole("radio", { name: "전체", exact: true });
+        const chipSurface = folderChip.locator(":scope > :first-child");
+        await expectRingContrast(page, folderChip, "전체 chip", chipSurface);
+        await expectRingNotClipped(chipSurface, "전체 chip");
       }
 
       await page.goto("/settings");
@@ -220,7 +224,7 @@ test.describe("keyboard focus ring", () => {
     await expect.poll(() => button.evaluate((node) => node === document.activeElement)).toBe(true);
     expect(await button.evaluate((node) => node.matches(":focus-visible"))).toBe(false);
     await expect.poll(() => button.evaluate((node) => node.getAnimations().length)).toBe(0);
-    expect(await ringColor(button)).toBeNull();
+    expect(await focusRing(button)).toBeNull();
     await page.mouse.up();
   });
 
@@ -238,8 +242,9 @@ test.describe("keyboard focus ring", () => {
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
     expect(await chip.evaluate((node) => node.matches(":focus-visible"))).toBe(false);
-    await expect.poll(() => chip.evaluate((node) => node.getAnimations().length)).toBe(0);
-    expect(await ringColor(chip)).toBeNull();
+    const ringTarget = wide ? chip : chip.locator(":scope > :first-child");
+    await expect.poll(() => ringTarget.evaluate((node) => node.getAnimations().length)).toBe(0);
+    expect(await focusRing(ringTarget)).toBeNull();
     await page.mouse.up();
   });
 });
