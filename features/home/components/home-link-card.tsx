@@ -62,7 +62,7 @@ function HomeLinkCard({
       accessibilityLabel={isIOS ? undefined : accessibilityLabel}
       tabIndex={isWeb ? (isActive ? 0 : -1) : undefined}
       onPress={isWeb ? undefined : handleOpen}
-      className="min-w-0 rounded-xl active:bg-muted web:flex-1 web:hover:bg-muted web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-[-2px] web:focus-visible:outline-ring"
+      className="native:grow min-w-0 rounded-xl active:bg-muted web:flex-1 web:hover:bg-muted web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-[-2px] web:focus-visible:outline-ring"
     >
       <View
         aria-hidden
@@ -93,7 +93,7 @@ function HomeLinkCard({
           </View>
         )}
       </View>
-      <View className="min-w-0 gap-1 p-3">
+      <View className="min-w-0 grow gap-1 p-3 web:min-[769px]:grow-0">
         <Text
           aria-hidden={isIOS}
           className="text-xs font-semibold text-primary"

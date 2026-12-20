@@ -41,12 +41,9 @@ function CardPager({
   const isTouching = React.useRef(false);
   const settleTimer = React.useRef<ReturnType<typeof setTimeout>>(null);
   const [width, setWidth] = React.useState(0);
-  const [pageHeights, setPageHeights] = React.useState<Partial<Record<CardPage["id"], number>>>({});
   const [index, setIndex] = React.useState(0);
   const last = pages.length - 1;
   const current = Math.max(0, Math.min(index, last));
-  const currentPage = pages[current];
-  const pageHeight = currentPage && pageHeights[currentPage.id];
   const previousLayout = React.useRef({ isRefreshing, isWide, width });
 
   function clearSettleTimer() {
@@ -74,7 +71,7 @@ function CardPager({
   }, [current, index, isRefreshing, isWide, width]);
 
   const lastAnnouncedPage = React.useRef(current);
-  const currentTitle = currentPage?.title;
+  const currentTitle = pages[current]?.title;
   React.useEffect(() => {
     if (lastAnnouncedPage.current === current) return;
     lastAnnouncedPage.current = current;
@@ -98,10 +95,6 @@ function CardPager({
     offset.current = next * width;
     viewport.current?.scrollTo({ x: offset.current, animated: false });
     setIndex(next);
-  }
-
-  function handlePageLayout(id: CardPage["id"], height: number) {
-    setPageHeights((heights) => (heights[id] === height ? heights : { ...heights, [id]: height }));
   }
 
   const controls = !isWide && last > 0 && (
@@ -157,9 +150,9 @@ function CardPager({
       ) : (
         <ScrollView
           ref={viewport}
+          testID="home-card-pager"
           className="min-w-0 grow-0 web:[scroll-snap-type:x_mandatory]"
-          contentContainerClassName="items-start"
-          style={{ height: pageHeight }}
+          contentContainerClassName="items-stretch"
           horizontal
           pagingEnabled={!isWeb}
           disableIntervalMomentum={!isWeb}
@@ -188,14 +181,13 @@ function CardPager({
               key={page.id}
               className="native:flex-row shrink-0 web:[scroll-snap-align:start] web:[scroll-snap-stop:always]"
               style={{ width }}
-              onLayout={(event) => handlePageLayout(page.id, event.nativeEvent.layout.height)}
               aria-hidden={pageIndex !== current}
               importantForAccessibility={pageIndex === current ? "auto" : "no-hide-descendants"}
             >
               {"render" in page ? (
                 page.render(pageIndex === current)
               ) : (
-                <View className="min-h-40 flex-1 items-center justify-center p-6">
+                <View className="absolute inset-0 items-center justify-center px-6">
                   <Text className="text-center text-sm text-muted-foreground">{page.title}</Text>
                 </View>
               )}

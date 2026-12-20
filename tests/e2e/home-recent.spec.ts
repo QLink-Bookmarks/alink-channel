@@ -40,22 +40,31 @@ const importedLink = () =>
     createdAt: new Date(Date.now() - 97 * 3600_000).toISOString(),
   });
 
-async function swipe(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
+async function swipe(
+  page: Page,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  duringSwipe?: () => Promise<void>,
+) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
-  for (let step = 1; step <= 10; step++) {
-    await cdp.send("Input.dispatchTouchEvent", {
-      type: "touchMove",
-      touchPoints: [
-        {
-          x: from.x + ((to.x - from.x) * step) / 10,
-          y: from.y + ((to.y - from.y) * step) / 10,
-        },
-      ],
-    });
+  try {
+    for (let step = 1; step <= 10; step++) {
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [
+          {
+            x: from.x + ((to.x - from.x) * step) / 10,
+            y: from.y + ((to.y - from.y) * step) / 10,
+          },
+        ],
+      });
+    }
+    await duringSwipe?.();
+  } finally {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await cdp.detach();
   }
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await cdp.detach();
 }
 
 for (const count of [1, 2, 3, 4]) {
@@ -157,9 +166,9 @@ for (const count of [1, 2, 3, 4]) {
   });
 }
 
-test("mobile home thumbnails cover their cards and the pager fits each active page", async ({
+test("mobile home cards fill the tallest page without clipping or shifting the section below", async ({
   page,
-}) => {
+}, testInfo) => {
   test.skip(isWideProject());
   const links = recentLinks(4).map((link) => ({ ...link, thumbnailUrl: GOOD_IMAGE }));
   const details = Object.fromEntries(
@@ -170,56 +179,98 @@ test("mobile home thumbnails cover their cards and the pager fits each active pa
       }),
     ]),
   );
-  await mockApi(page, { links, details });
+  await mockApi(page, { links: [...links, { ...importedLink(), status: "F" }], details });
   await page.goto("/home");
 
-  const measureCard = async () => {
-    const activeCard = section(page)
-      .getByTestId("home-link-card")
-      .filter({ has: page.getByRole("link") });
-    const preview = activeCard.getByTestId("home-link-preview");
-    await expect(preview.locator(`img[src="${GOOD_IMAGE}"]`)).toBeVisible();
-    const [cardBox, mediaBox, imageBox] = await Promise.all([
-      boxOf(activeCard),
-      boxOf(preview),
-      boxOf(preview.locator("img")),
-    ]);
-    expect(cardBox.width).toBe(354);
-    expect(mediaBox.width / mediaBox.height).toBeCloseTo(2, 1);
-    expect(imageBox).toEqual(mediaBox);
-    expect(Math.abs(imageBox.x + imageBox.width - (cardBox.x + cardBox.width))).toBeLessThanOrEqual(
-      1,
-    );
-    await expect
-      .poll(async () => {
-        const [viewport, currentCard] = await Promise.all([
-          boxOf(section(page)),
-          boxOf(activeCard),
-        ]);
-        return Math.abs(viewport.y + viewport.height - (currentCard.y + currentCard.height));
-      })
-      .toBeLessThanOrEqual(1);
-    return cardBox.height;
-  };
-
+  const recent = section(page);
+  const pager = recent.getByTestId("home-card-pager");
+  const cards = pager.getByTestId("home-link-card");
+  const review = page.getByRole("region", { name: "리뷰가 필요한 AI 정리" });
   await expect(card(page)).toContainText(links[0].title);
-  const shortHeight = await measureCard();
-  const headerHeight = (await boxOf(section(page))).height - shortHeight;
-  await next(page).click();
+  await expect(review.getByRole("button", { name: /수정해서 다시 정리/ })).toBeVisible();
+  await pager.scrollIntoViewIfNeeded();
+  const initial = await boxOf(pager);
+  const reviewOffset = (await boxOf(review)).y - initial.y;
+  const bottom = (box: { y: number; height: number }) => box.y + box.height;
+  const evidence: {
+    stage: string;
+    pagerHeight: number;
+    reviewOffset: number;
+    sectionEndGap: number;
+    cardEndGap: number | null;
+  }[] = [];
+
+  async function expectFixedLayout(stage: string, index?: number) {
+    const [track, region, below] = await Promise.all([boxOf(pager), boxOf(recent), boxOf(review)]);
+    const current = index === undefined ? null : await boxOf(cards.nth(index));
+    const sectionEndGap = bottom(region) - bottom(track);
+    const cardEndGap = current && bottom(track) - bottom(current);
+    expect(track.height).toBe(initial.height);
+    expect(below.y - track.y).toBe(reviewOffset);
+    expect(below.y - bottom(region)).toBe(24);
+    expect(sectionEndGap).toBe(0);
+    if (current) expect(cardEndGap).toBe(0);
+    evidence.push({
+      stage,
+      pagerHeight: track.height,
+      reviewOffset: below.y - track.y,
+      sectionEndGap,
+      cardEndGap,
+    });
+  }
+
+  const firstCard = await boxOf(cards.first());
+  const tallCard = await boxOf(cards.nth(1));
+  expect(firstCard.height).toBe(tallCard.height);
+  expect(firstCard.width).toBe(354);
+  const preview = cards.first().getByTestId("home-link-preview");
+  const image = preview.locator(`img[src="${GOOD_IMAGE}"]`);
+  await expect(image).toBeVisible();
+  const [mediaBox, imageBox] = await Promise.all([boxOf(preview), boxOf(image)]);
+  expect(mediaBox.width / mediaBox.height).toBeCloseTo(2, 1);
+  expect(imageBox).toEqual(mediaBox);
+  expect(
+    Math.abs(imageBox.x + imageBox.width - (firstCard.x + firstCard.width)),
+  ).toBeLessThanOrEqual(1);
+  const firstBody = await boxOf(cards.first().getByRole("link").locator(":scope > :last-child"));
+  expect(bottom(firstCard) - bottom(firstBody)).toBe(1);
+  await expectFixedLayout("first card", 0);
+  await swipe(
+    page,
+    { x: initial.x + initial.width - 30, y: initial.y + 48 },
+    { x: initial.x + 42, y: initial.y + 48 },
+    async () => {
+      await expect.poll(() => pager.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
+      await expect(card(page)).toContainText(links[0].title);
+      const [track, incoming] = await Promise.all([boxOf(pager), boxOf(cards.nth(1))]);
+      expect(incoming.x).toBeGreaterThan(track.x);
+      expect(incoming.x).toBeLessThan(track.x + track.width);
+      await expectFixedLayout("taller card during swipe", 1);
+    },
+  );
   await expect(card(page)).toContainText(links[1].title);
-  const tallHeight = await measureCard();
-  expect(tallHeight).toBeGreaterThan(shortHeight);
+  await expectFixedLayout("taller card after swipe", 1);
   await next(page).click();
   await expect(card(page)).toContainText(links[2].title);
-  expect(await measureCard()).toBe(shortHeight);
+  await expectFixedLayout("third card", 2);
   await next(page).click();
-  await expect(section(page).getByText(hint)).toBeInViewport();
-  await expect
-    .poll(async () => Math.abs((await boxOf(section(page))).height - headerHeight - 160))
-    .toBeLessThanOrEqual(1);
+  const message = recent.getByText(hint);
+  await expect(message).toBeInViewport();
+  const [track, messageBox] = await Promise.all([boxOf(pager), boxOf(message)]);
+  expect(
+    Math.abs(messageBox.y + messageBox.height / 2 - (track.y + track.height / 2)),
+  ).toBeLessThanOrEqual(1);
+  expect(
+    Math.abs(messageBox.x + messageBox.width / 2 - (track.x + track.width / 2)),
+  ).toBeLessThanOrEqual(1);
+  await expectFixedLayout("centered guidance page");
   await previous(page).click();
   await expect(card(page)).toContainText(links[2].title);
-  expect(await measureCard()).toBe(shortHeight);
+  await expectFixedLayout("back from guidance", 2);
+  await testInfo.attach("fixed-home-pager", {
+    body: JSON.stringify(evidence, null, 2),
+    contentType: "application/json",
+  });
 });
 
 test("a swipe advances one card, and a pull refreshes and fills the preview after a removal", async ({
