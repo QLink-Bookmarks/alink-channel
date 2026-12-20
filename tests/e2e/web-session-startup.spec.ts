@@ -84,9 +84,14 @@ async function storedAuthRecord(page: Page) {
 }
 
 /** A new tab: empty sessionStorage, the refresh endpoint answered by `reply`. */
-async function openNewTab(page: Page, reply: RefreshReply | ((route: Route) => Promise<void>)) {
+async function openNewTab(
+  page: Page,
+  reply: RefreshReply | ((route: Route) => Promise<void>),
+  entryScreen?: "HOME" | "LINKS",
+) {
   const state = await mockApi(page, {
     seedSession: false,
+    entryScreen,
     links: [link],
     details: { 7: makeDetail(link) },
     handlers: {
@@ -100,7 +105,7 @@ async function openNewTab(page: Page, reply: RefreshReply | ((route: Route) => P
 }
 
 function homeScreen(page: Page) {
-  return page.getByRole("textbox", { name: "링크 · 요약 · 태그 검색…" }).filter({ visible: true });
+  return page.getByTestId("home-content").or(page.getByTestId("home-empty-state"));
 }
 
 function landingScreen(page: Page) {
@@ -181,6 +186,17 @@ test.describe("new tab in a signed-in browser", () => {
 
     await expect(page).toHaveURL(/\/home$/);
     await expect(homeScreen(page)).toBeVisible();
+    expect(await seenTexts(page)).toEqual([]);
+  });
+
+  test("/login opens the server's links setting in a new tab", async ({ page }) => {
+    await openNewTab(page, "success", "LINKS");
+    await recordTexts(page, [LANDING, LOGIN]);
+
+    await page.goto("/login");
+
+    await expect(page).toHaveURL("/links");
+    await expect(page.getByText(link.title, { exact: true }).first()).toBeVisible();
     expect(await seenTexts(page)).toEqual([]);
   });
 
@@ -301,13 +317,23 @@ test.describe("new tab when the refresh does not succeed", () => {
     });
   }
 
-  test("a link detail address shows the login screen without an error notice", async ({ page }) => {
-    await openNewTab(page, "unauthorized");
+  test("an unavailable link after a rejected refresh shows landing with one link notice", async ({
+    page,
+  }) => {
+    const { refreshCalls } = await openNewTab(page, "unauthorized");
 
     await page.goto("/links/7");
 
-    await expect(page).toHaveURL(/\/login$/);
-    await expect(page.getByText(LOGIN).first()).toBeVisible();
+    await expect(page).toHaveURL("/");
+    await expect(landingScreen(page)).toBeVisible();
+    const toast = page.getByTestId("toast-card");
+    await expect(toast).toHaveCount(1);
+    await expect(toast.getByText("찾으시는 링크가 없어요", { exact: true })).toBeVisible();
+    await expect(
+      toast.getByText("삭제되었거나 접근 권한이 없어요.", { exact: true }),
+    ).toBeVisible();
+    expect(refreshCalls()).toBe(1);
+    expect(await storedAuthRecord(page)).toBeNull();
     await expectNoReloginToast(page);
   });
 
@@ -456,7 +482,9 @@ test.describe("sign out", () => {
     await page.getByRole("button", { name: "로그아웃" }).first().click();
     await page.getByRole("button", { name: "로그아웃" }).last().click();
 
-    await expect(page.getByText("로그아웃 되었어요")).toBeVisible();
+    await expect(
+      page.getByTestId("toast-card").getByText("로그아웃 되었어요", { exact: true }),
+    ).toBeVisible();
     await expect(landingScreen(page)).toBeVisible();
     const signOut = state.requests.find(
       (request) => request.method === "DELETE" && request.path === "/api/auth/signout",

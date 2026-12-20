@@ -16,12 +16,13 @@ const OPEN_ORIGINAL_ACTION = "이어 읽기";
  * Native: VoiceOver cannot reach an inline view inside a Text, so the excerpt paragraph
  * offers "이어 읽기" as a custom action that opens the original.
  */
-function getExcerptAccessibilityProps(url: string) {
+function getExcerptAccessibilityProps(url: string, onOpenOriginal?: () => void) {
   return {
     accessibilityActions: [{ name: OPEN_ORIGINAL_ACTION }],
     onAccessibilityAction: (event: AccessibilityActionEvent) => {
       if (event.nativeEvent.actionName === OPEN_ORIGINAL_ACTION) {
         openLinkUrl(url);
+        onOpenOriginal?.();
       }
     },
   };
@@ -74,16 +75,18 @@ function DetailExcerpt({
   excerpt,
   url,
   canOpenOriginal,
+  onOpenOriginal,
 }: {
   excerpt: string;
   url: string;
   canOpenOriginal: boolean;
+  onOpenOriginal?: () => void;
 }) {
   return (
     <Text
       selectable
       {...(process.env.EXPO_OS !== "web" && canOpenOriginal
-        ? getExcerptAccessibilityProps(url)
+        ? getExcerptAccessibilityProps(url, onOpenOriginal)
         : {})}
       // Native: the bottom padding (cancelled by the negative margin) lets the inline link's
       // hitSlop reach below the last line; touches outside the paragraph never reach it.
@@ -95,7 +98,10 @@ function DetailExcerpt({
       {canOpenOriginal ? (
         <>
           {" "}
-          <ExcerptContinueLink url={url} />
+          <ExcerptContinueLink
+            url={url}
+            onOpenOriginal={onOpenOriginal}
+          />
         </>
       ) : null}
     </Text>
@@ -109,6 +115,7 @@ type LinkDetailAiSurfaceProps = {
   status?: LinkStatus | null;
   workModel?: string | null;
   canOpenOriginal?: boolean;
+  onOpenOriginal?: () => void;
 };
 
 // What the link holds, on one soft face: the AI summary with its model, then the page
@@ -120,6 +127,7 @@ function LinkDetailAiSurfaceBase({
   status,
   workModel,
   canOpenOriginal = true,
+  onOpenOriginal,
 }: LinkDetailAiSurfaceProps) {
   const summaryText = summary?.trim() ? summary : null;
   const excerptText = excerpt?.trim() ? excerpt : null;
@@ -161,6 +169,7 @@ function LinkDetailAiSurfaceBase({
             canOpenOriginal={canOpenOriginal}
             excerpt={excerptText}
             url={url}
+            onOpenOriginal={onOpenOriginal}
           />
         </View>
       ) : null}

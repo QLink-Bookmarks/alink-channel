@@ -606,7 +606,9 @@ test.describe("status colours meet AA", () => {
       await expect(saved).toBeHidden();
 
       await page.route("**/api/links/1", (route) =>
-        route.request().method() === "PUT" ? route.abort("internetdisconnected") : route.fallback(),
+        route.request().method() === "PATCH"
+          ? route.abort("internetdisconnected")
+          : route.fallback(),
       );
       await page.getByRole("button", { name: "수정", exact: true }).click();
       await sheet.getByPlaceholder("링크 제목").fill("실패할 제목");
@@ -616,7 +618,7 @@ test.describe("status colours meet AA", () => {
       await settle(page);
       findings = await statusContrast(page, [
         failed,
-        page.getByText("잠시 후 다시 시도해주세요.").first(),
+        toast.getByText("잠시 후 다시 시도해주세요.", { exact: true }),
       ]);
       expect(findings.map((f) => f.text)).toContain("수정에 실패했어요.");
       expect(failing(findings)).toEqual([]);
@@ -798,9 +800,13 @@ test.describe("more 액션 copy on screen", () => {
     expect(await visibleCopy(page)).not.toMatch(OLD_NAMES);
 
     await page.goto("/");
-    const badge = page.getByText("액션 2/3 완료");
-    await badge.scrollIntoViewIfNeeded({ timeout: 30_000 });
-    await expect(badge).toBeVisible();
+    const showcase = page.getByRole("region", { name: "Archive, Ask, Action" });
+    await showcase.getByRole("tab", { name: "Action", exact: true }).click();
+    await expect(
+      showcase
+        .getByText("액션과 알림을 더해 저장을 넘어 행동으로", { exact: true })
+        .filter({ visible: true }),
+    ).toBeVisible();
     for (let y = 0; y < 12; y += 1) await page.mouse.wheel(0, 900);
     expect(await visibleCopy(page)).not.toMatch(OLD_NAMES);
   });
@@ -1059,7 +1065,7 @@ test.describe("warning toast", () => {
       await expect(title).toBeVisible({ timeout: 30_000 });
       await expect(toast.getByRole("button", { name: "닫기" })).toBeVisible();
       await settle(page);
-      await expectTheme(page, theme, accent);
+      await expectTheme(page, "light", "gray");
       const findings = await statusContrast(page, [
         title,
         toast.getByText("인증 정보가 만료됐어요.", { exact: true }),

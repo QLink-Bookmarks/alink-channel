@@ -170,7 +170,11 @@ test.describe("ownership transfer", () => {
 
     await cta(page).click();
     await expectFinishedAt(page);
-    await expect(page.getByText("서연님에게 위임하고 폴더에서 나왔어요.")).toBeVisible();
+    await expect(
+      page
+        .getByTestId("toast-card")
+        .getByText("서연님에게 위임하고 폴더에서 나왔어요.", { exact: true }),
+    ).toBeVisible();
     expect(transferRequests(state).map((request) => request.body)).toEqual([{ ownerId: 4 }]);
     // My link stays in the folder for the members.
     expect(state.links.find((link) => link.id === 401)?.folderId).toBe(TEAM.id);
@@ -313,7 +317,11 @@ test.describe("ownership transfer", () => {
     release();
 
     await expectFinishedAt(page);
-    await expect(page.getByText("도윤님에게 위임하고 폴더에서 나왔어요.")).toHaveCount(1);
+    await expect(
+      page
+        .getByTestId("toast-card")
+        .getByText("도윤님에게 위임하고 폴더에서 나왔어요.", { exact: true }),
+    ).toHaveCount(1);
     expect(transferRequests(state)).toHaveLength(1);
   });
 });
@@ -332,7 +340,9 @@ test.describe("leave a shared folder", () => {
 
     await cta(page).click();
     await expectFinishedAt(page);
-    await expect(page.getByText("공유 폴더에서 나왔어요.")).toBeVisible();
+    await expect(
+      page.getByTestId("toast-card").getByText("공유 폴더에서 나왔어요.", { exact: true }),
+    ).toBeVisible();
     expect(
       state.requests
         .filter((request) => request.method === "DELETE")
@@ -353,7 +363,9 @@ test.describe("leave a shared folder", () => {
     await cta(page).click();
 
     await expectFinishedAt(page);
-    await expect(page.getByText("공유 폴더에서 나왔어요.")).toBeVisible();
+    await expect(
+      page.getByTestId("toast-card").getByText("공유 폴더에서 나왔어요.", { exact: true }),
+    ).toBeVisible();
   });
 
   test("a failure keeps the confirm with the message and retries", async ({ page }) => {

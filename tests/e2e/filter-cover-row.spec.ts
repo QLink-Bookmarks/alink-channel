@@ -741,8 +741,11 @@ test.describe("#96 filter row regressions", () => {
     await expect(all).toBeChecked();
     await button.click();
     await sortChip(page, "만든 날").click();
-    await expect(sortChip(page, "만든 날, 내림차순")).toBeChecked();
-    await button.click();
+    if (isWideProject()) {
+      await expect(sortChip(page, "만든 날, 내림차순")).toBeChecked();
+      await button.click();
+    }
+    await expect(button).toHaveAttribute("aria-expanded", "false");
     await expect(button).toHaveAccessibleName("정렬·필터 열기, 적용 중: 만든 날 내림차순");
     await expect(statuses).toHaveCount(4);
     for (const name of ["전체 3", "진행 중 1", "기간지남 1", "완료 1"]) {

@@ -235,6 +235,13 @@ test("mobile search retries the current search term after an initial error", asy
   expect(requestsForSearch()).toHaveLength(failedAttempts + 1);
 });
 
+async function reconnect(page: Page) {
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
+    window.dispatchEvent(new Event("online"));
+  });
+}
+
 for (const route of ["/links", "/folders/0"]) {
   test(`an offline first visit stays loading until reconnecting on ${route}`, async ({ page }) => {
     const links = makePaginationLinks(1).map((link) => ({ ...link, folderId: 0 }));
@@ -252,19 +259,46 @@ for (const route of ["/links", "/folders/0"]) {
     });
 
     await page.goto(route);
-    await expect(page.getByTestId("link-card-skeleton").first()).toBeVisible();
+    const checking = page.getByText("인증 정보를 확인 중입니다…", { exact: true });
+    await expect(checking).toBeVisible();
     await expect(cards(page)).toHaveCount(0);
     await expect(page.getByText("아직 링크가 없어요")).toHaveCount(0);
     expect(requests).toHaveLength(0);
 
-    await page.evaluate(() => {
-      Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
-      window.dispatchEvent(new Event("online"));
-    });
+    await reconnect(page);
     await expect(cards(page)).toHaveCount(1);
+    await expect(checking).toBeHidden();
     await expect(page.getByTestId("link-card-skeleton")).toHaveCount(0);
   });
 }
+
+test("opening the links tab offline after sign-in shows skeletons until reconnecting", async ({
+  page,
+}) => {
+  const requests = await mockLinkPagination(page, { links: makePaginationLinks(1) });
+  await page.goto("/home");
+  const navigation = isWideProject()
+    ? page.getByTestId("wide-sidebar-column")
+    : page.getByRole("navigation", { name: "하단 내비게이션" });
+  const linksTab = navigation.getByRole("button", { name: "링크", exact: true });
+  await expect(linksTab).toBeVisible();
+  const before = requests.length;
+
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+    window.dispatchEvent(new Event("offline"));
+  });
+  await linksTab.press("Enter");
+  await expect(page).toHaveURL(/\/links$/);
+  await expect(page.getByTestId("link-card-skeleton").first()).toBeVisible();
+  await expect(cards(page)).toHaveCount(0);
+  await expect(page.getByText("아직 링크가 없어요")).toHaveCount(0);
+  expect(requests).toHaveLength(before);
+
+  await reconnect(page);
+  await expect(cards(page)).toHaveCount(1);
+  await expect(page.getByTestId("link-card-skeleton")).toHaveCount(0);
+});
 
 test("an empty folder shows its empty message after the first response", async ({ page }) => {
   let release: () => void = () => {};
