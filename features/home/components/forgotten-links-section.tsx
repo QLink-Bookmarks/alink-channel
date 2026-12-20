@@ -302,7 +302,7 @@ function ForgottenLinksSection({
   }));
 
   return (
-    <>
+    <View className="min-w-0">
       <CardPager
         title={FORGOTTEN_LINKS_TITLE}
         introduction={FORGOTTEN_LINKS_INTRODUCTION}
@@ -331,7 +331,7 @@ function ForgottenLinksSection({
         }}
         triggerRef={triggerRef}
       />
-    </>
+    </View>
   );
 }
 

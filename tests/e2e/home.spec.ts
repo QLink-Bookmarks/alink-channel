@@ -1,6 +1,6 @@
 import { type Page, expect, test } from "@playwright/test";
 
-import { firstRowCount, isWideProject } from "./support/helpers";
+import { boxOf, firstRowCount, isWideProject } from "./support/helpers";
 import {
   BROKEN_IMAGE,
   GOOD_FAVICON,
@@ -36,6 +36,104 @@ async function pullToRefresh(page: Page) {
   }
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await cdp.detach();
+}
+
+for (const showOptionalSections of [true, false]) {
+  test(`keeps equal home section gaps ${showOptionalSections ? "with all sections" : "without AI review or frequent links"}`, async ({
+    page,
+  }, testInfo) => {
+    const now = Date.now();
+    const recent = makeLink({
+      id: 1,
+      title: "새 북마크",
+      createdAt: new Date(now).toISOString(),
+      isFavorite: true,
+    });
+    const forgotten = makeLink({
+      id: 2,
+      title: "오래된 북마크",
+      createdAt: new Date(now - 180 * 24 * 60 * 60_000).toISOString(),
+    });
+    const review = makeLink({ id: 3, title: "검토할 북마크", status: "F" });
+    await mockApi(page, {
+      links: [recent, forgotten, ...(showOptionalSections ? [review] : [])],
+      todos: [
+        {
+          id: 1,
+          title: "오늘 읽을 글",
+          reminderAt: new Date(now - 60_000).toISOString(),
+          completedAt: null,
+          linkId: recent.id,
+          linkUrl: recent.url,
+          linkTitle: recent.title,
+          linkThumbnailUrl: null,
+          linkFaviconUrl: null,
+        },
+      ],
+      linkViews: showOptionalSections
+        ? {
+            [recent.id]: [1, 2, 3].map((days) =>
+              new Date(now - days * 24 * 60 * 60_000).toISOString(),
+            ),
+          }
+        : {},
+    });
+
+    await page.goto("/home");
+    const region = (name: string) => page.getByRole("region", { name, exact: true });
+    const favorites = region("즐겨찾기");
+    const actions = region("오늘의 액션");
+    const aiReview = region("리뷰가 필요한 AI 정리");
+    const frequentLinks = region("자주 찾는 링크");
+    const forgottenLinks = region("잊고 있던 링크");
+    const recentLinks = region("최근에 저장한 링크");
+    await expect(favorites.getByText(recent.title, { exact: true })).toBeVisible();
+    await expect(actions.getByText("오늘 읽을 글", { exact: true })).toBeVisible();
+    await expect(
+      forgottenLinks.getByRole("button", { name: `${forgotten.title} 제외` }),
+    ).toBeVisible();
+    await expect(recentLinks.getByText(recent.title, { exact: true })).toBeVisible();
+    if (showOptionalSections) {
+      await expect(frequentLinks.getByText(recent.title, { exact: true })).toBeVisible();
+      await expect(aiReview.getByRole("button", { name: /검토할 북마크/ })).toBeVisible();
+    } else {
+      await expect(frequentLinks).toHaveCount(0);
+      await expect(aiReview).toHaveCount(0);
+    }
+
+    const paired = showOptionalSections && isWideProject();
+    const sections = [
+      { name: "즐겨찾기", locator: favorites },
+      {
+        name: paired ? "오늘의 액션 + 리뷰가 필요한 AI 정리" : "오늘의 액션",
+        locator: paired
+          ? homeContent(page)
+              .locator(":scope > *")
+              .filter({ has: actions })
+              .filter({ has: aiReview })
+          : actions,
+      },
+      ...(showOptionalSections ? [{ name: "자주 찾는 링크", locator: frequentLinks }] : []),
+      { name: "잊고 있던 링크", locator: forgottenLinks },
+      { name: "최근에 저장한 링크", locator: recentLinks },
+      ...(showOptionalSections && !paired
+        ? [{ name: "리뷰가 필요한 AI 정리", locator: aiReview }]
+        : []),
+    ];
+    const boxes = await Promise.all(sections.map(({ locator }) => boxOf(locator)));
+    const gaps = boxes.slice(1).map((next, index) => ({
+      from: sections[index].name,
+      to: sections[index + 1].name,
+      pixels: next.y - (boxes[index].y + boxes[index].height),
+    }));
+    await testInfo.attach("home-section-gaps", {
+      body: JSON.stringify(gaps, null, 2),
+      contentType: "application/json",
+    });
+    for (const { from, to, pixels } of gaps) {
+      expect(pixels, `${from} → ${to}`).toBeCloseTo(24, 1);
+    }
+  });
 }
 
 test("opens the new home on direct entry and reload and shows unnamed skeletons while loading", async ({
