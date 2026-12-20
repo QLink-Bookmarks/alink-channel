@@ -94,16 +94,17 @@ it("requests a limited due list, keeps completed rows until refresh, and restore
   expect(saveCompletion).toHaveBeenCalledTimes(2);
   toggle(1);
   await waitFor(() => expect(titles()).toEqual(["액션 1", "액션 3", "액션 2"]));
-  expect(screen.getByText("3개")).toBeTruthy();
+  expect(screen.getByText("오늘 확인해야할 액션이 3개 있어요!")).toBeTruthy();
+  expect(screen.queryByText("3개")).toBeNull();
   expect(getList).toHaveBeenCalledTimes(1);
 
   getList.mockResolvedValue(todoResponse([1, 3]));
   client.setQueryData(homeQueryKeys.summary(), { ...summary, dueTodoCount: 2 });
   rerender(view(2, true));
   expect(titles()).toEqual(["액션 1", "액션 3", "액션 2"]);
-  expect(screen.getByText("3개")).toBeTruthy();
+  expect(screen.getByText("오늘 확인해야할 액션이 3개 있어요!")).toBeTruthy();
   rerender(view(2));
-  await screen.findByText("2개");
+  await screen.findByText("오늘 확인해야할 액션이 2개 있어요!");
   expect(titles()).toEqual(["액션 1", "액션 3"]);
 });
 

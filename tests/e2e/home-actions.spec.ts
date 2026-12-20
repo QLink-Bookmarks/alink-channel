@@ -1,6 +1,6 @@
 import { type Page, expect, test } from "@playwright/test";
 
-import { isWideProject } from "./support/helpers";
+import { boxOf, isWideProject } from "./support/helpers";
 import {
   GOOD_IMAGE,
   HOUR_MS,
@@ -115,7 +115,7 @@ test("shows only due actions in order with the total, dates, icons and a two-lin
   const state = await setup(page, [...todos].reverse());
   await page.goto("/home");
   await expect(titles(page)).toHaveText([longText, "오늘 알림", "반복 알림"]);
-  await expect(section(page).getByText("3개", { exact: true })).toBeVisible();
+  await expect(section(page).getByText("3개", { exact: true })).toHaveCount(0);
   await expect(section(page).getByText("오늘 확인해야할 액션이 3개 있어요!")).toBeVisible();
   await expect(section(page).getByText(/기한이 지난/)).toHaveCount(0);
   const yesterday = new Date(todos[0].reminderAt!);
@@ -175,7 +175,26 @@ test("shows one row, hides more at the limit, and opens actions above the limit"
   state.todos = upcomingTodos(size() + 1);
   await reloadHome(page);
   await expect(more(page)).toHaveText("액션 전체");
+  await expect(more(page).locator('svg[aria-hidden="true"]')).toBeVisible();
   await expect(titles(page)).toHaveCount(size());
+  const heading = section(page).getByRole("heading", { name: "오늘의 액션" });
+  const introduction = section(page).getByText(/오늘 확인해야할 액션이/);
+  const headingBox = await boxOf(heading);
+  const introBox = await boxOf(introduction);
+  const moreBox = await boxOf(more(page));
+  const rowBox = await boxOf(rows(page).first());
+  if (isWideProject()) {
+    expect(rowBox.x).toBeGreaterThan(introBox.x + introBox.width);
+    expect(rowBox.y).toBeLessThan(introBox.y);
+    expect(moreBox.y).toBeGreaterThan(introBox.y + introBox.height);
+    await page.setViewportSize({ width: 1120, height: 800 });
+    expect((await boxOf(rows(page).first())).y).toBeGreaterThan((await boxOf(heading)).y);
+  } else {
+    expect(headingBox.y).toBeGreaterThanOrEqual(moreBox.y);
+    expect(headingBox.y + headingBox.height).toBeLessThanOrEqual(moreBox.y + moreBox.height);
+    expect(moreBox.x + moreBox.width).toBeCloseTo(rowBox.x + rowBox.width, 0);
+    expect(introBox.y).toBeGreaterThan(moreBox.y + moreBox.height);
+  }
   await more(page).click();
   await expect(page).toHaveURL(/\/todos$/);
 });
@@ -212,7 +231,7 @@ test("moves completed rows after open ones, restores order on undo, and keeps th
   expect(state.todos.map((item) => Boolean(item.completedAt))).toEqual([true, false, true]);
   await reloadHome(page);
   await expect(titles(page)).toHaveText(["액션 2"]);
-  await expect(section(page).getByText("1개", { exact: true })).toBeVisible();
+  await expect(section(page).getByText("오늘 확인해야할 액션이 1개 있어요!")).toBeVisible();
   if (isWideProject()) await page.getByRole("button", { name: "액션", exact: true }).click();
   else await page.getByText("액션", { exact: true }).last().click();
   await expect(page.getByRole("checkbox", { name: "완료 취소, 액션 1" })).toBeChecked();
@@ -284,7 +303,7 @@ test("mobile home keeps its completed row after returning from a linked detail",
   await expect(page).toHaveURL(/\/home$/);
   await expect(titles(page)).toHaveText(["액션 1"]);
   await expect(check(page, "액션 1")).toBeChecked();
-  await expect(section(page).getByText("1개", { exact: true })).toBeVisible();
+  await expect(section(page).getByText("오늘 확인해야할 액션이 1개 있어요!")).toBeVisible();
   await reloadHome(page);
   await expect(section(page)).toHaveCount(0);
 });
