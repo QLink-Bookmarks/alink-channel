@@ -1,6 +1,6 @@
 import { type Page, expect, test } from "@playwright/test";
 
-import { firstRowCount, isWideProject } from "./support/helpers";
+import { boxOf, firstRowCount, isWideProject } from "./support/helpers";
 import {
   BROKEN_IMAGE,
   GOOD_FAVICON,
@@ -38,6 +38,135 @@ async function pullToRefresh(page: Page) {
   await cdp.detach();
 }
 
+for (const showOptionalSections of [true, false]) {
+  test(`keeps equal home section gaps ${showOptionalSections ? "with all sections" : "without AI review or frequent links"}`, async ({
+    page,
+  }, testInfo) => {
+    const now = Date.now();
+    const recent = makeLink({
+      id: 1,
+      title: "새 북마크",
+      createdAt: new Date(now).toISOString(),
+      isFavorite: true,
+    });
+    const forgotten = makeLink({
+      id: 2,
+      title: "오래된 북마크",
+      createdAt: new Date(now - 180 * 24 * 60 * 60_000).toISOString(),
+    });
+    const review = makeLink({ id: 3, title: "검토할 북마크", status: "F" });
+    await mockApi(page, {
+      links: [recent, forgotten, ...(showOptionalSections ? [review] : [])],
+      todos: [
+        {
+          id: 1,
+          title: "오늘 읽을 글",
+          reminderAt: new Date(now - 60_000).toISOString(),
+          completedAt: null,
+          linkId: recent.id,
+          linkUrl: recent.url,
+          linkTitle: recent.title,
+          linkThumbnailUrl: null,
+          linkFaviconUrl: null,
+        },
+      ],
+      linkViews: showOptionalSections
+        ? {
+            [recent.id]: [1, 2, 3].map((days) =>
+              new Date(now - days * 24 * 60 * 60_000).toISOString(),
+            ),
+          }
+        : {},
+    });
+
+    await page.goto("/home");
+    const region = (name: string) => page.getByRole("region", { name, exact: true });
+    const favorites = region("즐겨찾기");
+    const actions = region("오늘의 액션");
+    const aiReview = region("리뷰가 필요한 AI 정리");
+    const frequentLinks = region("자주 찾는 링크");
+    const forgottenLinks = region("잊고 있던 링크");
+    const recentLinks = region("최근에 저장한 링크");
+    await expect(favorites.getByText(recent.title, { exact: true })).toBeVisible();
+    await expect(actions.getByText("오늘 읽을 글", { exact: true })).toBeVisible();
+    await expect(
+      forgottenLinks.getByRole("button", { name: `${forgotten.title} 제외` }),
+    ).toBeVisible();
+    await expect(recentLinks.getByText(recent.title, { exact: true })).toBeVisible();
+    if (showOptionalSections) {
+      await expect(frequentLinks.getByText(recent.title, { exact: true })).toBeVisible();
+      await expect(aiReview.getByRole("button", { name: /검토할 북마크/ })).toBeVisible();
+    } else {
+      await expect(frequentLinks).toHaveCount(0);
+      await expect(aiReview).toHaveCount(0);
+    }
+
+    const paired = showOptionalSections && isWideProject();
+    const sections = [
+      { name: "즐겨찾기", locator: favorites },
+      {
+        name: paired ? "오늘의 액션 + 리뷰가 필요한 AI 정리" : "오늘의 액션",
+        locator: paired
+          ? homeContent(page)
+              .locator(":scope > *")
+              .filter({ has: actions })
+              .filter({ has: aiReview })
+          : actions,
+      },
+      ...(showOptionalSections ? [{ name: "자주 찾는 링크", locator: frequentLinks }] : []),
+      { name: "잊고 있던 링크", locator: forgottenLinks },
+      { name: "최근에 저장한 링크", locator: recentLinks },
+      ...(showOptionalSections && !paired
+        ? [{ name: "리뷰가 필요한 AI 정리", locator: aiReview }]
+        : []),
+    ];
+    const boxes = await Promise.all(sections.map(({ locator }) => boxOf(locator)));
+    const gaps = boxes.slice(1).map((next, index) => ({
+      from: sections[index].name,
+      to: sections[index + 1].name,
+      pixels: next.y - (boxes[index].y + boxes[index].height),
+    }));
+    await testInfo.attach("home-section-gaps", {
+      body: JSON.stringify(gaps, null, 2),
+      contentType: "application/json",
+    });
+    for (const { from, to, pixels } of gaps) {
+      expect(pixels, `${from} → ${to}`).toBeCloseTo(isWideProject() ? 32 : 26, 1);
+    }
+    const padding = isWideProject() ? "32px" : "26px";
+    for (const { locator } of sections.slice(1)) {
+      await expect(locator).toHaveCSS("padding-top", padding);
+    }
+    for (const shelf of [
+      ...(showOptionalSections ? [frequentLinks] : []),
+      forgottenLinks,
+      recentLinks,
+    ]) {
+      await expect(shelf.getByRole("heading")).toHaveCSS(
+        "font-size",
+        isWideProject() ? "20px" : "19px",
+      );
+      await expect(shelf.getByRole("heading")).toHaveCSS("font-weight", "700");
+      const card = await boxOf(shelf.getByTestId("home-link-card").first());
+      const preview = await boxOf(shelf.getByTestId("home-link-preview").first());
+      expect(card.width).toBeCloseTo(isWideProject() ? 230 : 354, 1);
+      expect(preview.width / preview.height).toBeCloseTo(isWideProject() ? 1.55 : 2, 2);
+      const inset = isWideProject() ? 13 : 1;
+      expect(preview.x - card.x).toBeCloseTo(inset, 1);
+      expect(preview.y - card.y).toBeCloseTo(inset, 1);
+      expect(card.x + card.width - (preview.x + preview.width)).toBeCloseTo(inset, 1);
+      if (isWideProject()) {
+        const footer = await boxOf(
+          shelf.getByRole("link").first().locator(":scope > :last-child > :last-child"),
+        );
+        expect(card.y + card.height - (footer.y + footer.height)).toBeCloseTo(inset, 1);
+        const { width: sectionWidth, x: sectionLeft } = await boxOf(shelf);
+        expect(card.x - sectionLeft).toBeCloseTo(sectionWidth * (0.22 + 0.03), 1);
+      }
+    }
+  });
+}
+
 test("opens the new home on direct entry and reload and shows unnamed skeletons while loading", async ({
   page,
 }) => {
@@ -50,6 +179,15 @@ test("opens the new home on direct entry and reload and shows unnamed skeletons 
   await page.goto("/home");
   await expect(page.getByTestId("home-skeleton")).toBeVisible();
   await expect(page.getByTestId("favorites-skeleton")).toBeVisible();
+  const previewSkeletons = page
+    .getByTestId("home-skeleton")
+    .getByTestId("home-link-preview-skeleton");
+  await expect(previewSkeletons).toHaveCount(isWideProject() ? 3 : 1);
+  const previewSkeleton = previewSkeletons.first();
+  const media = await boxOf(previewSkeleton);
+  const shell = await boxOf(previewSkeleton.locator(".."));
+  expect(media.width / media.height).toBeCloseTo(isWideProject() ? 1.55 : 2, 2);
+  expect(media.x - shell.x).toBeCloseTo(isWideProject() ? 13 : 1, 1);
   await expect(page.getByRole("heading", { name: "홈", level: 1 })).toHaveCount(1);
   await expect(page.getByRole("heading", { level: 2 })).toHaveCount(0);
   pending.release();
@@ -89,7 +227,14 @@ test("uses the list to decide whether the account is empty when the summary fail
     if (!isWideProject()) expect((await action.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   }
   expect(
-    state.requests.some(({ path, search }) => path === "/api/links" && search === "?size=1"),
+    state.requests.some(({ path, search }) => {
+      const params = new URLSearchParams(search);
+      return (
+        path === "/api/links" &&
+        params.get("size") === "1" &&
+        params.get("includeTodos") === "false"
+      );
+    }),
   ).toBe(true);
   state.links = [makeLink({ id: 1 })];
   await page.reload();
@@ -159,6 +304,148 @@ const favorite = makeLink({ id: 1, title: "첫 번째 즐겨찾기", isFavorite:
 const errorLine = "즐겨찾기를 불러오지 못했어요. 잠시 후 다시 시도해주세요.";
 const favorites = (page: Page) => page.getByRole("region", { name: "즐겨찾기" });
 const tiles = (page: Page) => favorites(page).getByRole("link");
+
+test("omits action counts from home previews and keeps them on the full list", async ({ page }) => {
+  const now = Date.now();
+  const recent = Array.from({ length: 4 }, (_, index) =>
+    makeLink({
+      id: index + 1,
+      status: index === 3 ? "F" : "A",
+      isFavorite: index === 0,
+      createdAt: new Date(now - index * 60_000).toISOString(),
+      todoCounts: { open: 2, dueSoon: 0, overdue: 0, completed: 0 },
+    }),
+  );
+  const old = makeLink({
+    id: 5,
+    createdAt: new Date(now - 180 * 86_400_000).toISOString(),
+  });
+  const state = await mockApi(page, {
+    links: [...recent, old],
+    linkViews: { 1: [1, 2, 3].map((days) => new Date(now - days * 86_400_000).toISOString()) },
+  });
+
+  await page.goto("/home");
+  const filters = ["isFavorite", "isFrequent", "isForgotten", "isRecent", "status"];
+  await expect
+    .poll(() =>
+      state.requests
+        .filter(({ path }) => path === "/api/links")
+        .map(({ search }) => new URLSearchParams(search))
+        .filter((params) => params.get("includeTodos") === "false")
+        .flatMap((params) => filters.filter((filter) => params.has(filter)))
+        .sort(),
+    )
+    .toEqual(filters.sort());
+  await expect(homeContent(page).getByTestId("todo-count-badge")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "최근에 저장한 링크 더보기" }).click();
+  await expect(page).toHaveURL(/\/home\/recent$/);
+  await expect(page.getByTestId("todo-count-badge")).toHaveCount(4);
+  expect(
+    state.requests.some(({ path, search }) => {
+      const params = new URLSearchParams(search);
+      return path === "/api/links" && params.has("isRecent") && !params.has("includeTodos");
+    }),
+  ).toBe(true);
+});
+
+test("reuses wide home results for 30 seconds on return and refreshes on every sidebar Home click", async ({
+  page,
+}) => {
+  test.skip(!isWideProject());
+  const now = Date.now();
+  const links = Array.from({ length: 4 }, (_, index) =>
+    makeLink({
+      id: index + 1,
+      title: index === 0 ? favorite.title : `문서 ${index + 1}`,
+      isFavorite: index === 0,
+      createdAt: new Date(now - index * 60_000).toISOString(),
+    }),
+  );
+  const state = await mockApi(page, {
+    links,
+    todos: [
+      {
+        id: 1,
+        title: "오늘 할 일",
+        reminderAt: new Date(now - 60_000).toISOString(),
+        completedAt: null,
+        linkId: links[0].id,
+        linkUrl: links[0].url,
+        linkTitle: links[0].title,
+        linkThumbnailUrl: null,
+        linkFaviconUrl: null,
+      },
+    ],
+  });
+  const homeRequests = () =>
+    state.requests
+      .filter(
+        ({ path, search }) =>
+          path === summaryPath ||
+          (path === "/api/todos" && new URLSearchParams(search).get("reminderAt") === "due") ||
+          (path === "/api/links" && new URLSearchParams(search).get("includeTodos") === "false"),
+      )
+      .map(({ path, search }) => path + search);
+  const more = page.getByRole("button", { name: "최근에 저장한 링크 더보기" });
+  const goToMore = async () => {
+    await more.click();
+    await expect(page).toHaveURL(/\/home\/recent$/);
+    await expect(page.getByTestId("link-card-title")).toHaveCount(4);
+  };
+  const returnHome = async () => {
+    await page.getByRole("button", { name: "뒤로", exact: true }).first().click();
+    await expect(page).toHaveURL(/\/home$/);
+  };
+
+  await page.clock.setFixedTime(now);
+  await page.goto("/home");
+  await expect(tiles(page).first()).toContainText(favorite.title);
+  await expect(page.getByText("오늘 할 일", { exact: true })).toBeVisible();
+  await expect(more).toBeVisible();
+  await expect.poll(() => homeRequests().length).toBe(4);
+  const initialRequests = homeRequests().sort();
+  await goToMore();
+  state.links[0] = { ...links[0], title: "새로 받은 즐겨찾기" };
+
+  await page.clock.setFixedTime(now + 29_999);
+  await returnHome();
+  await expect(tiles(page).first()).toContainText(favorite.title);
+  await goToMore();
+  expect(homeRequests().sort()).toEqual(initialRequests);
+
+  await page.clock.setFixedTime(now + 30_000);
+  await returnHome();
+  await expect(tiles(page).first()).toContainText("새로 받은 즐겨찾기");
+  await expect
+    .poll(() => homeRequests().sort())
+    .toEqual([...initialRequests, ...initialRequests].sort());
+
+  state.links[0] = { ...links[0], title: "홈에서 다시 받은 즐겨찾기" };
+  await sidebarHome(page).click();
+  await expect(tiles(page).first()).toContainText("홈에서 다시 받은 즐겨찾기");
+  await expect
+    .poll(() => homeRequests().sort())
+    .toEqual(
+      Array.from({ length: 3 }, () => initialRequests)
+        .flat()
+        .sort(),
+    );
+
+  await goToMore();
+  state.links[0] = { ...links[0], title: "다른 화면에서 홈을 눌러 받은 즐겨찾기" };
+  await sidebarHome(page).click();
+  await expect(page).toHaveURL(/\/home$/);
+  await expect(tiles(page).first()).toContainText("다른 화면에서 홈을 눌러 받은 즐겨찾기");
+  await expect
+    .poll(() => homeRequests().sort())
+    .toEqual(
+      Array.from({ length: 4 }, () => initialRequests)
+        .flat()
+        .sort(),
+    );
+});
 
 test("lays out eight favorites with one line each for name and domain", async ({ page }) => {
   const links = Array.from({ length: 8 }, (_, index) =>
@@ -283,12 +570,31 @@ for (const summaryFails of [false, true]) {
             path === "/api/links" &&
             !search.includes("size=100") &&
             !search.includes("isRecent=true") &&
-            !search.includes("isFrequent=true"),
+            !search.includes("isFrequent=true") &&
+            !search.includes("isForgotten=true") &&
+            !search.includes("status=F"),
         )
         .map(({ search }) => new URLSearchParams(search).get("size"))
         .sort(),
     ).toEqual(summaryFails ? ["1", "8"] : ["8"]);
-    await favorites(page).getByRole("button", { name: "즐겨찾기 더보기" }).click();
+    const more = favorites(page).getByRole("button", { name: "즐겨찾기 더보기" });
+    if (!summaryFails) {
+      const heading = (await favorites(page).getByRole("heading").boundingBox())!;
+      const button = (await more.boundingBox())!;
+      const first = (await tiles(page).first().boundingBox())!;
+      if (isWideProject()) {
+        expect(button.y).toBeGreaterThan(heading.y + heading.height);
+        expect(button.x + button.width).toBeLessThan(first.x);
+      } else {
+        expect(heading.y).toBeGreaterThanOrEqual(button.y);
+        expect(heading.y + heading.height).toBeLessThanOrEqual(button.y + button.height);
+        expect(button.x + button.width).toBeCloseTo(
+          (await favorites(page).boundingBox())!.width + first.x,
+          0,
+        );
+      }
+    }
+    await more.click();
     await expect(page).toHaveURL(/\/links$/);
     await expect(page.getByTestId("link-card")).toHaveCount(9);
     await page.getByTestId("link-filter-row-button").click();
