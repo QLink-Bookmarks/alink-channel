@@ -164,7 +164,7 @@ function CreateFolderDialog({
         open={open}
         onOpenChange={handleOpenChange}
       >
-        <DialogContent className="max-w-md">
+        <DialogContent className="w-[576px]">
           <DialogHeader>
             <DialogTitle>새 폴더</DialogTitle>
           </DialogHeader>
@@ -403,7 +403,7 @@ function EditFolderDialog({ mode, open, folder, onOpenChange, onUpdated }: EditF
           open={open}
           onOpenChange={handleOpenChange}
         >
-          <DialogContent className="max-w-md">
+          <DialogContent className="w-[576px]">
             <DialogHeader>
               <DialogTitle>폴더 수정</DialogTitle>
             </DialogHeader>
@@ -552,7 +552,7 @@ function FolderFormBody({
         <EmojiPickerGrid
           value={emoji}
           onChange={onEmojiChange}
-          maxHeight={220}
+          height={222}
         />
       </View>
       {showActions ? (

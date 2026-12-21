@@ -512,7 +512,7 @@ function ProfileEditOverlay({
 
   const displayAvatarUrl = isAvatarCleared ? null : (draftAvatarUploadedUrl ?? avatarUrl);
 
-  const renderBody = (pickerMaxHeight: number, pickerFixedHeight: boolean) => (
+  const renderBody = (pickerHeight: number) => (
     <View className="gap-4">
       <View className="items-center">
         <View className="relative">
@@ -607,8 +607,7 @@ function ProfileEditOverlay({
       <EmojiPickerGrid
         value={draftAvatarEmoji}
         onChange={handleEmojiChange}
-        maxHeight={pickerMaxHeight}
-        fixedHeight={pickerFixedHeight}
+        height={pickerHeight}
       />
       <View className="flex-row justify-end gap-2">
         <Button
@@ -634,12 +633,12 @@ function ProfileEditOverlay({
         open={open}
         onOpenChange={onOpenChange}
       >
-        <DialogContent className="scrollbar-none max-h-[80vh] max-w-md overflow-y-auto">
+        <DialogContent className="scrollbar-none max-h-[80vh] w-[576px] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>프로필 수정</DialogTitle>
             <DialogDescription>아이디, 닉네임, 대표 이모지를 수정해요.</DialogDescription>
           </DialogHeader>
-          {renderBody(452, true)}
+          {renderBody(452)}
         </DialogContent>
       </Dialog>
     );
@@ -658,7 +657,7 @@ function ProfileEditOverlay({
       onOpenChange={onOpenChange}
     >
       <Text className="text-lg font-semibold text-foreground">프로필 수정</Text>
-      {renderBody(220, false)}
+      {renderBody(222)}
     </Sheet>
   );
 }
