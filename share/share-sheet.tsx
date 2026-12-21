@@ -10,6 +10,7 @@ import { getThumbnailCandidatesFromMeta } from "@/features/links/lib/link-previe
 
 import { ArchivedSuccess } from "./archived-success";
 import {
+  createSharedFolder,
   createSharedLink,
   fetchFolders,
   fetchProviderModels,
@@ -39,6 +40,7 @@ import {
   type ShareStep,
   type ShareSubmitKind,
   UNCATEGORIZED_CHOICE,
+  toFolderChoice,
   toModelOptions,
 } from "./share-options";
 import { ShareProviderPopover } from "./share-provider-popover";
@@ -130,6 +132,7 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
   const sheetPanRef = React.useRef<GestureType>(undefined);
   const submitLockRef = React.useRef(false);
   const [availableHeight, setAvailableHeight] = React.useState(DEFAULT_SHEET_HEIGHT);
+  const [folderInputHeight, setFolderInputHeight] = React.useState(0);
   const [measuredHeights, setMeasuredHeights] = React.useState<MeasuredHeights>({});
   const isReducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
@@ -255,6 +258,20 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
     setStep("main");
   }, []);
 
+  const handleCreateFolder = React.useCallback(async (name: string) => {
+    const created: Folder = {
+      id: await createSharedFolder(name),
+      name,
+      isPublic: false,
+      isShared: false,
+      shareCounts: 0,
+      linkCounts: 0,
+      myLinkCounts: 0,
+    };
+    setFolders((current) => [created, ...current]);
+    return toFolderChoice(created);
+  }, []);
+
   const handleToastHide = React.useCallback((key: number) => {
     setToastKey((current) => (current === key ? null : current));
   }, []);
@@ -291,11 +308,13 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
     const mineCount = folders.filter((entry) => !entry.isShared).length;
     const sharedCount = folders.length - mineCount;
     return getFolderStepHeight({
-      sectionRowCounts: [mineCount, sharedCount].filter((count) => count > 0),
+      mineCount,
+      sharedCount,
+      inputHeight: folderInputHeight,
       paddingBottom,
       maxHeight: availableHeight,
     });
-  }, [availableHeight, folders, paddingBottom]);
+  }, [availableHeight, folderInputHeight, folders, paddingBottom]);
   const stepHeight = step === "folder" ? folderStepHeight : measuredHeights[step];
   const header = (
     <ShareLinkHeader
@@ -402,6 +421,8 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
           folders={folders}
           selectedFolderId={folder.id}
           onBack={handleBack}
+          onCreate={handleCreateFolder}
+          onInputHeightChange={setFolderInputHeight}
           onSelect={handleFolderSelect}
         />
       </ShareStepLayer>

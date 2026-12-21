@@ -3,7 +3,7 @@ import type {
   AiSummaryResponse,
   GetAiProviderModelsResponse,
 } from "@/features/ai/types";
-import type { Folder, GetFoldersResponse } from "@/features/folders/types";
+import type { CreateFolderResponse, Folder, GetFoldersResponse } from "@/features/folders/types";
 import type { NativeImageFile, UploadImageResponse } from "@/features/images/types";
 import type { CreateLinkResponse } from "@/features/links/types";
 import { REQUESTER_HEADERS } from "@/lib/requester-header";
@@ -115,6 +115,20 @@ async function fetchFolders(): Promise<Folder[]> {
   return res.data?.contents ?? [];
 }
 
+async function createSharedFolder(name: string): Promise<number> {
+  const res = await authed<CreateFolderResponse>({
+    method: "post",
+    url: "/api/folders",
+    data: { name },
+  });
+  return res.data.id;
+}
+
+function isDuplicateFolderError(error: unknown): boolean {
+  const code = isAxiosError<CreateFolderResponse>(error) ? error.response?.data?.error?.code : null;
+  return code === "FOLDER_409_0001";
+}
+
 async function fetchProviderModels(): Promise<AiProviderWithModels[]> {
   const res = await authed<GetAiProviderModelsResponse>({
     method: "get",
@@ -178,10 +192,12 @@ async function requestSharedAiSummary(input: {
 }
 
 export {
+  createSharedFolder,
   createSharedLink,
   fetchFolders,
   fetchProviderModels,
   hasAuth,
+  isDuplicateFolderError,
   requestSharedAiSummary,
   uploadSharedPreviewImage,
 };
