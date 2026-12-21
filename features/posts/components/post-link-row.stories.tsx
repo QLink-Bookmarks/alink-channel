@@ -5,7 +5,7 @@ import type { Meta, StoryObj } from "@storybook/react-native";
 import { PostLinkRow } from "./post-link-row";
 
 const meta = {
-  title: "게시글/공지 링크",
+  title: "기능/게시글/공지 링크",
   component: PostLinkRow,
   args: {
     label: "아카링키",

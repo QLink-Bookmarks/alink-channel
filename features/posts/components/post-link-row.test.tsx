@@ -52,4 +52,18 @@ describe("PostLinkRow", () => {
     fireEvent(favicon, "error", { nativeEvent: { error: "Image unavailable" } });
     expect(screen.getByTestId("post-link-fallback", { includeHiddenElements: true })).toBeTruthy();
   });
+
+  it.each([
+    ["https://www.youtube.com/@channel", "https://www.youtube.com/favicon.ico"],
+    ["https://example.com/article:12/", "https://example.com/favicon.ico"],
+  ])("uses the hostname for %s", (destination, faviconUrl) => {
+    render(
+      <PostLinkRow
+        label={label}
+        url={destination}
+      />,
+    );
+    const favicon = screen.getByTestId("post-link-favicon", { includeHiddenElements: true });
+    expect(favicon.props.source).toEqual([expect.objectContaining({ uri: faviconUrl })]);
+  });
 });

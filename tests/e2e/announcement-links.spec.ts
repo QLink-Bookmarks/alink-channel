@@ -1,5 +1,6 @@
 import { type Locator, type Page, expect, test } from "@playwright/test";
 
+import { isWideProject } from "./support/helpers";
 import { GOOD_IMAGE, envelope, mockApi, settingsHandler } from "./support/mock-api";
 
 const POST_ID = 211;
@@ -191,8 +192,8 @@ test("shows existing links as one line with a stable icon slot and leaves old co
   }
 });
 
-test("uses the browser link for pointer and keyboard navigation", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop", "Pointer and keyboard behavior on desktop");
+test("uses the browser link for pointer and keyboard navigation", async ({ page }) => {
+  test.skip(!isWideProject(), "Pointer and keyboard behavior on desktop");
   await openPost(page);
   const link = page.getByRole("link", { name: LINK_LABEL, exact: true });
   await expect(link).toHaveJSProperty("tagName", "A");
@@ -221,8 +222,8 @@ test("uses the browser link for pointer and keyboard navigation", async ({ page 
 
 test("keeps a mobile deep link and opens the full truncated destination on tap", async ({
   page,
-}, testInfo) => {
-  test.skip(testInfo.project.name !== "mobile", "Touch behavior on mobile");
+}) => {
+  test.skip(isWideProject(), "Touch behavior on mobile");
   await openPost(page);
   const link = page.getByRole("link", { name: LONG_LABEL, exact: true });
   await expect(link).toHaveAttribute("href", LONG_URL);
@@ -249,8 +250,8 @@ test("keeps the feedback detail's existing link presentation", async ({ page }) 
 
 for (const theme of ["light", "dark"] as const) {
   for (const accent of ["gray", "pink", "blue"] as const) {
-    test(`keeps WCAG text contrast in ${theme} ${accent}`, async ({ page }, testInfo) => {
-      test.skip(testInfo.project.name !== "desktop", "Theme colors use the same tokens on mobile");
+    test(`keeps WCAG text contrast in ${theme} ${accent}`, async ({ page }) => {
+      test.skip(!isWideProject(), "Theme colors use the same tokens on mobile");
       await openPost(page, { theme, accent });
       const link = page.getByRole("link", { name: LINK_LABEL, exact: true });
       const label = link.getByText(LINK_LABEL, { exact: true });
