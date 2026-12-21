@@ -16,7 +16,8 @@ function PostLinkAnchor({ url, label, children }: PostLinkAnchorProps) {
     <Pressable
       accessibilityLabel={label}
       accessibilityRole="link"
-      className="min-h-11 max-w-full flex-row items-center gap-2 self-start active:opacity-70"
+      className="min-h-7 max-w-full flex-row items-center gap-2 self-start active:opacity-70"
+      hitSlop={{ top: 8, bottom: 8 }}
       onPress={handlePress}
     >
       {children}

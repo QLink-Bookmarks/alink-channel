@@ -14,8 +14,7 @@ function PostLinkAnchor({ url, label, children }: PostLinkAnchorProps) {
   return (
     <Anchor
       accessibilityLabel={label}
-      accessibilityRole="link"
-      className="min-h-11 max-w-full flex-row items-center gap-2 self-start no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-foreground"
+      className="-my-2 min-h-11 max-w-full flex-row items-center gap-2 self-start no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
       href={url}
       hrefAttrs={{ target: "_blank", rel: "noopener noreferrer" }}
     >

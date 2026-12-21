@@ -70,7 +70,7 @@ function PostLinkRow({ label, url }: PostLinkRowProps) {
         faviconUrl={faviconUrl}
       />
       <Text
-        className="min-w-0 shrink text-base font-bold text-foreground underline"
+        className="min-w-0 shrink text-base font-bold text-foreground underline web:underline-offset-4"
         numberOfLines={1}
       >
         {label}

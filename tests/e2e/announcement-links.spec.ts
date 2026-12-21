@@ -149,8 +149,9 @@ test("shows existing links as one line with a stable icon slot and leaves old co
       await label.evaluate((el) => ({
         weight: getComputedStyle(el).fontWeight,
         decoration: getComputedStyle(el).textDecorationLine,
+        underlineOffset: getComputedStyle(el).textUnderlineOffset,
       })),
-    ).toEqual({ weight: "700", decoration: "underline" });
+    ).toEqual({ weight: "700", decoration: "underline", underlineOffset: "4px" });
     releaseFavicon();
     await expect(fallback).toHaveCount(0);
     expect(await boundingBox(label)).toEqual(labelBefore);
@@ -164,7 +165,7 @@ test("shows existing links as one line with a stable icon slot and leaves old co
     expect(first.width).toBeCloseTo(labelBefore.x + labelBefore.width - first.x, 0);
     expect(await link.evaluate((el) => getComputedStyle(el).boxShadow)).toBe("none");
     expect(first.x).toBe(second.x);
-    expect(second.y).toBeGreaterThanOrEqual(first.y + first.height);
+    expect(second.y - (first.y + first.height)).toBeCloseTo(0, 0);
     const truncated = await longLink.getByText(LONG_LABEL, { exact: true }).evaluate((el) => {
       const style = getComputedStyle(el);
       return (
@@ -174,10 +175,10 @@ test("shows existing links as one line with a stable icon slot and leaves old co
       );
     });
     expect(truncated).toBe(true);
-    expect((await boundingBox(page.getByText(BEFORE))).y).toBeLessThan(first.y);
-    expect((await boundingBox(page.getByText(AFTER))).y).toBeGreaterThanOrEqual(
-      second.y + second.height,
-    );
+    const before = await boundingBox(page.getByText(BEFORE));
+    const after = await boundingBox(page.getByText(AFTER));
+    expect(first.y - (before.y + before.height)).toBeCloseTo(8, 0);
+    expect(after.y - (second.y + second.height)).toBeCloseTo(8, 0);
 
     await expect(page.getByText(BARE_URL)).toBeVisible();
     await expect(page.getByText(UNSAFE)).toBeVisible();
@@ -197,6 +198,7 @@ test("uses the browser link for pointer and keyboard navigation", async ({ page 
   await openPost(page);
   const link = page.getByRole("link", { name: LINK_LABEL, exact: true });
   await expect(link).toHaveJSProperty("tagName", "A");
+  await expect(link).not.toHaveAttribute("role");
   await expect(link).toHaveAttribute("href", URL);
   await expect(link).toHaveAttribute("target", "_blank");
   await expect(link).toHaveAttribute("rel", "noopener noreferrer");
@@ -213,8 +215,9 @@ test("uses the browser link for pointer and keyboard navigation", async ({ page 
   await expect(link).toBeFocused();
   await expect(link).toHaveCSS("outline-style", "solid");
   await expect(link).toHaveCSS("outline-width", "2px");
+  await expect(link).toHaveCSS("outline-offset", "2px");
   await expectDestination(page, URL, () => page.keyboard.press("Enter"));
-  await expectDestination(page, URL, () => link.click());
+  await expectDestination(page, URL, () => link.click({ position: { x: 8, y: 2 } }));
   await page.reload();
   await expect(page.getByText(TITLE, { exact: true })).toBeVisible();
   await expect(link).toBeVisible();

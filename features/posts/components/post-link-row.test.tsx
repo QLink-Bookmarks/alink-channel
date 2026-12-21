@@ -24,7 +24,9 @@ describe("PostLinkRow", () => {
           url={url}
         />,
       );
-      fireEvent.press(screen.getByRole("link", { name: label }));
+      const link = screen.getByRole("link", { name: label });
+      expect(link.props.hitSlop).toEqual({ top: 8, bottom: 8 });
+      fireEvent.press(link);
       expect(openUrl).toHaveBeenCalledTimes(1);
       expect(openUrl).toHaveBeenCalledWith(url);
     } finally {
