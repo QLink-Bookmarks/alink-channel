@@ -1,3 +1,4 @@
+import * as React from "react";
 import { type LayoutChangeEvent, Pressable, TextInput, View } from "react-native";
 
 import { Icon } from "@/components/ui/icon";
@@ -35,7 +36,23 @@ function ShareFolderInput({
   onLayout,
 }: ShareFolderInputProps) {
   const { tokens } = useShareTheme();
+  const [inputKey, setInputKey] = React.useState(0);
+  const inputRef = React.useRef<TextInput>(null);
   const isDisabled = isCreating || !name.trim();
+
+  React.useEffect(() => {
+    if (inputKey > 0) {
+      inputRef.current?.focus();
+    }
+  }, [inputKey]);
+
+  function handleChangeText(text: string) {
+    const limitedName = limitFolderName(text);
+    onChangeName(limitedName);
+    if (limitedName !== text && limitedName === name) {
+      setInputKey((key) => key + 1);
+    }
+  }
 
   return (
     <View
@@ -44,6 +61,8 @@ function ShareFolderInput({
     >
       <View className="h-12 flex-row items-center">
         <TextInput
+          key={inputKey}
+          ref={inputRef}
           accessibilityLabel={FOLDER_NAME_PLACEHOLDER}
           autoCapitalize="none"
           autoCorrect={false}
@@ -55,7 +74,7 @@ function ShareFolderInput({
           style={{ textDecorationLine: "none" }}
           submitBehavior="submit"
           value={name}
-          onChangeText={(text) => onChangeName(limitFolderName(text))}
+          onChangeText={handleChangeText}
           onSubmitEditing={({ nativeEvent }) => onSubmit(limitFolderName(nativeEvent.text))}
         />
         <Pressable

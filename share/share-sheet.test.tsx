@@ -485,6 +485,23 @@ describe("ShareSheet", () => {
     expect(screen.getByLabelText(`폴더, ${prefix}받`)).toBeTruthy();
   });
 
+  it("resets and refocuses the input after a 101st character leaves the 100-character draft unchanged", async () => {
+    await renderReady();
+    fireEvent.press(screen.getByLabelText("폴더, 미분류"));
+    const name = "가".repeat(99) + "받";
+    fireEvent.changeText(openFolderInput(), name);
+
+    const input = screen.getByDisplayValue(name);
+    fireEvent.changeText(input, name + "ㄴ");
+
+    const resetInput = screen.getByDisplayValue(name);
+    expect(resetInput).not.toBe(input);
+    expect(resetInput.props.autoFocus).toBe(true);
+    fireEvent.press(screen.getByRole("button", { name: "폴더 만들기" }));
+    await flush();
+    expect(mockCreateSharedFolder).toHaveBeenCalledWith(name);
+  });
+
   it("clears the draft on second add, folder changes, or back", async () => {
     await renderReady();
     fireEvent.press(screen.getByLabelText("폴더, 미분류"));
