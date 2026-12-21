@@ -9,6 +9,7 @@ import { formatPostDate, isPostForbidden, isPostNotFound } from "@/features/post
 import { type PostBlock, parsePostContent } from "@/features/posts/lib/parse-post-content";
 import { usePostQuery } from "@/features/posts/queries";
 
+import { PostLinkRow } from "./post-link-row";
 import { SelectablePostText } from "./selectable-post-text";
 
 import { Image } from "expo-image";
@@ -16,9 +17,11 @@ import { type Href, useRouter } from "expo-router";
 
 function PostContentBlock({
   block,
+  showLinkIcons,
   onImagePress,
 }: {
   block: PostBlock;
+  showLinkIcons: boolean;
   onImagePress?: (url: string) => void;
 }) {
   if (block.kind === "text") {
@@ -47,6 +50,15 @@ function PostContentBlock({
       >
         <Text>{block.label}</Text>
       </Button>
+    );
+  }
+
+  if (showLinkIcons) {
+    return (
+      <PostLinkRow
+        label={block.label}
+        url={block.url}
+      />
     );
   }
 
@@ -124,9 +136,15 @@ type PostDetailScreenProps = {
   postId?: string;
   backPath: string;
   imagesClickable?: boolean;
+  showLinkIcons?: boolean;
 };
 
-function PostDetailScreen({ postId, backPath, imagesClickable = false }: PostDetailScreenProps) {
+function PostDetailScreen({
+  postId,
+  backPath,
+  imagesClickable = false,
+  showLinkIcons = false,
+}: PostDetailScreenProps) {
   const router = useRouter();
   const query = usePostQuery(postId ?? "");
   const [lightboxUrl, setLightboxUrl] = React.useState<string | null>(null);
@@ -210,6 +228,7 @@ function PostDetailScreen({ postId, backPath, imagesClickable = false }: PostDet
               <PostContentBlock
                 key={index}
                 block={block}
+                showLinkIcons={showLinkIcons}
                 onImagePress={imagesClickable ? setLightboxUrl : undefined}
               />
             ))}
