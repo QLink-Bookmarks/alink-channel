@@ -46,7 +46,7 @@ export const SHARE_SHEET = {
   folderEmoji: "🗂️",
   folderName: "미분류",
   model: "Gemini",
-  todoSummary: "액션 끔",
+  actionSummary: "액션 끔",
 } as const;
 
 // The Ask & Access slide: a word that is in neither title, only in the saved pages' bodies.
@@ -240,7 +240,7 @@ export function ShareSheetActions() {
           />
           <Text className="text-base font-semibold text-accent-foreground">저장</Text>
         </View>
-        <View className="relative h-12 flex-1 items-center justify-center overflow-hidden rounded-xl shadow-qlink-sm">
+        <View className="relative h-12 flex-1 items-center justify-center overflow-hidden rounded-xl shadow-arcalinki-sm">
           <LinearGradient
             accent="gray"
             pointerEvents="none"

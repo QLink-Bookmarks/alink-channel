@@ -126,9 +126,9 @@ async function openProviderList(page: Page) {
 }
 
 async function addAction(page: Page, title: string) {
-  const index = await form(page).getByTestId("todo-editor").count();
+  const index = await form(page).getByTestId("action-editor").count();
   await form(page).getByText("액션 추가", { exact: true }).click();
-  const action = form(page).getByTestId("todo-editor").nth(index);
+  const action = form(page).getByTestId("action-editor").nth(index);
   if (title) await action.getByRole("textbox", { name: "액션 제목" }).fill(title);
   return action;
 }
@@ -189,9 +189,9 @@ test.describe("메모·액션 fold (#74)", () => {
       await addAction(page, title);
     }
     const broken = await addAction(page, "시간 미정 액션");
-    await broken.getByTestId("todo-schedule-chip").click();
-    await broken.getByTestId("todo-schedule-panel").getByText("한 번", { exact: true }).click();
-    await broken.getByTestId("todo-schedule-chip").click();
+    await broken.getByTestId("action-schedule-chip").click();
+    await broken.getByTestId("action-schedule-panel").getByText("한 번", { exact: true }).click();
+    await broken.getByTestId("action-schedule-chip").click();
     await memoActionsToggle(page).click();
     await expect(broken).toHaveCount(0);
 
@@ -204,7 +204,7 @@ test.describe("메모·액션 fold (#74)", () => {
 
     await saveButton(page).click();
     await expect(memoActionsToggle(page)).toHaveAttribute("aria-expanded", "true");
-    const errorRow = form(page).getByTestId("todo-editor").nth(5);
+    const errorRow = form(page).getByTestId("action-editor").nth(5);
     await expect(errorRow.getByText("날짜와 시간을 선택해주세요.")).toBeInViewport();
     const scrolled = await form(page).evaluate((node) =>
       Array.from(node.querySelectorAll<HTMLElement>("*")).some(
@@ -213,7 +213,7 @@ test.describe("메모·액션 fold (#74)", () => {
       ),
     );
     expect(scrolled).toBe(true);
-    const summary = form(page).getByTestId("todo-error-summary");
+    const summary = form(page).getByTestId("action-error-summary");
     await expect(summary).toHaveText("확인할 액션이 1개 있어요");
     await expect(form(page).getByText(CAPTION, { exact: true })).toHaveCount(0);
     expect(server.linkCreates).toHaveLength(0);

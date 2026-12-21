@@ -92,7 +92,7 @@ describe("share extension API", () => {
       folderId: null,
       userProviderId: 101,
       modelId: 12,
-      generateTodo: true,
+      generateAction: true,
       thumbnailUrl: null,
     });
     expect(lastRequest()).toEqual({
@@ -105,7 +105,7 @@ describe("share extension API", () => {
         folderId: null,
         userProviderId: 101,
         modelId: 12,
-        generateTodo: true,
+        generateAction: true,
       },
     });
 
@@ -115,11 +115,11 @@ describe("share extension API", () => {
       folderId: 7,
       userProviderId: 101,
       modelId: 12,
-      generateTodo: false,
+      generateAction: false,
       thumbnailUrl: null,
     });
     expect(lastRequest().body).toEqual(
-      expect.objectContaining({ folderId: 7, title: "한라산", generateTodo: false }),
+      expect.objectContaining({ folderId: 7, title: "한라산", generateAction: false }),
     );
   });
 });

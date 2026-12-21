@@ -84,7 +84,7 @@ const mobileHeaderAddLink = (page: Page) =>
 const backButton = (page: Page) => page.getByRole("button", { name: "뒤로", exact: true });
 
 const TAB_LABELS = ["홈", "링크", "폴더", "액션", "설정"];
-const TODOS_TITLE = "액션";
+const ACTIONS_TITLE = "액션";
 const mobileHeader = (page: Page) => page.getByTestId("app-header").first();
 const bottomTab = (page: Page, label: string) => page.getByText(label, { exact: true }).last();
 
@@ -111,7 +111,7 @@ async function selectedTabLabel(page: Page) {
 test.describe("first frame on web", () => {
   test.skip(() => !isWideProject(), "widths are set per test");
 
-  for (const path of ["/home", "/links", "/folders", "/todos", "/settings"]) {
+  for (const path of ["/home", "/links", "/folders", "/actions", "/settings"]) {
     test(`the page HTML for ${path} shows the access check without a shell`, async ({ page }) => {
       await expectServerHtmlWithoutShell(page, path);
     });
@@ -385,7 +385,7 @@ test.describe("mobile tab roots have no back button", () => {
     const tabs = [
       { label: "링크", path: /\/links$/ },
       { label: "폴더", path: /\/folders$/ },
-      { label: "액션", path: /\/todos$/ },
+      { label: "액션", path: /\/actions$/ },
       { label: "설정", path: /\/settings$/ },
       { label: "홈", path: /\/home$/ },
     ];
@@ -399,7 +399,7 @@ test.describe("mobile tab roots have no back button", () => {
 
   for (const [path, label] of [
     ["/folders", "폴더"],
-    ["/todos", "액션"],
+    ["/actions", "액션"],
     ["/settings", "설정"],
   ]) {
     test(`opening ${path} directly shows no back button`, async ({ page }) => {
@@ -419,7 +419,7 @@ test.describe("mobile tab roots have no back button", () => {
       { path: "/home", title: "", buttons: ["검색", "알림", "새 링크"] },
       { path: "/links", title: "링크", buttons: ["검색", "새 링크"] },
       { path: "/folders", title: "폴더", buttons: ["폴더 검색"] },
-      { path: "/todos", title: TODOS_TITLE, buttons: ["액션 검색"] },
+      { path: "/actions", title: ACTIONS_TITLE, buttons: ["액션 검색"] },
       { path: "/settings", title: "설정", buttons: [] },
     ];
     for (const root of roots) {

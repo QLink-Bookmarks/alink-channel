@@ -30,7 +30,7 @@ type LinkThumbnailProps = {
   /** Used only when there is no representative image. */
   faviconUrl?: string | null;
   isVideo?: boolean;
-  /** `default` is a 16:9 frame that fills its width; `small` is the 22px todo-card cell. */
+  /** `default` is a 16:9 frame that fills its width; `small` is the 22px action-card cell. */
   size?: LinkThumbnailSize;
   /**
    * What the fallback shows when there is no usable representative image.

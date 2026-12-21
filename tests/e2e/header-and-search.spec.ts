@@ -59,7 +59,7 @@ test.describe("search results", () => {
       title: "온보딩 문서",
       thumbnailUrl: null,
       faviconUrl: GOOD_FAVICON,
-      todoCounts: { open: 1, dueSoon: 1, overdue: 0, completed: 0 },
+      actionCounts: { open: 1, dueSoon: 1, overdue: 0, completed: 0 },
     });
     const withImage = makeLink({ id: 2, url: "https://velog.io/@a/b", title: "온보딩 회고" });
     await mockApi(page, { links: [withFavicon, withImage] });

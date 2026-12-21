@@ -50,7 +50,7 @@ const EDGE_LINKS: MockLink[] = [
   makeLink({
     id: 203,
     title: "액션이 있는 카드",
-    todoCounts: { open: 12, dueSoon: 3, overdue: 2, completed: 1 },
+    actionCounts: { open: 12, dueSoon: 3, overdue: 2, completed: 1 },
   }),
   makeLink({ id: 204, title: "썸네일 없는 카드", thumbnailUrl: null, faviconUrl: null }),
   makeLink({ id: 205, title: "썸네일 깨진 카드", thumbnailUrl: BROKEN_IMAGE }),

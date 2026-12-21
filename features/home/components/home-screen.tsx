@@ -39,8 +39,8 @@ import { TodayActionsSection } from "./today-actions-section";
 
 import { useFocusEffect, useRouter } from "expo-router";
 
-const ACCOUNT_LINKS = { size: 1, includeTodos: false };
-const FAVORITE_LINKS = { isFavorite: true, size: FAVORITES_LIMIT, includeTodos: false };
+const ACCOUNT_LINKS = { size: 1, includeActions: false };
+const FAVORITE_LINKS = { isFavorite: true, size: FAVORITES_LIMIT, includeActions: false };
 const WEB_PULL_DISTANCE = 64;
 
 function useHomeLinksQuery(params: GetLinksParams, enabled: boolean, isWide: boolean) {
@@ -271,7 +271,7 @@ function HomeScreen({ isWide }: { isWide: boolean }) {
         >
           <FavoritesSection {...(previous?.favorites ?? favoritesProps)} />
           <TodayActionsSection
-            count={summary?.dueTodoCount}
+            count={summary?.dueActionCount}
             isWide={isWide}
             isRefreshing={isRefreshing}
             renderAiReview={isWide ? failedLinks.renderSection : undefined}

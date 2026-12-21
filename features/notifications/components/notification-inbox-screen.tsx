@@ -5,8 +5,8 @@ import { PageHeader } from "@/components/layout/page-header";
 import { ActivityIndicator } from "@/components/ui/activity-indicator";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { getTodos } from "@/features/todos/api";
-import { todoQueryKeys } from "@/features/todos/queries";
+import { getActions } from "@/features/actions/api";
+import { actionQueryKeys } from "@/features/actions/queries";
 import { reportError } from "@/lib/error-reporting";
 import {
   useListMemoryKey,
@@ -56,24 +56,24 @@ function NotificationInboxScreen({ mode }: { mode: NotificationInboxScreenMode }
     hasContent: notifications.length > 0,
   });
 
-  const navigateToTodoContext = React.useCallback(
+  const navigateToActionContext = React.useCallback(
     async (notification: NotificationListItem) => {
       if (notification.context !== "TODO") {
         return;
       }
       const params = { orderKey: "created_at", order: "desc", size: 50 } as const;
-      const todosData = await queryClient.fetchQuery({
-        queryKey: todoQueryKeys.list(params),
-        queryFn: async () => (await getTodos(params)).data,
+      const actionsData = await queryClient.fetchQuery({
+        queryKey: actionQueryKeys.list(params),
+        queryFn: async () => (await getActions(params)).data,
       });
-      const todo = todosData?.contents.find((entry) => entry.id === notification.contextId);
-      if (!todo) {
+      const action = actionsData?.contents.find((entry) => entry.id === notification.contextId);
+      if (!action) {
         return;
       }
       const target =
         mode === "wide"
-          ? (`/links?linkId=${todo.linkId}` as Href)
-          : (`/links/${todo.linkId}` as Href);
+          ? (`/links?linkId=${action.linkId}` as Href)
+          : (`/links/${action.linkId}` as Href);
       router.push(target);
     },
     [mode, queryClient, router],
@@ -89,7 +89,7 @@ function NotificationInboxScreen({ mode }: { mode: NotificationInboxScreenMode }
           router.push(`/announcements/${notification.contextId}` as Href);
           return;
         }
-        await navigateToTodoContext(notification);
+        await navigateToActionContext(notification);
       } catch (error: unknown) {
         reportError(error, {
           area: "notification-inbox-screen:read",
@@ -101,7 +101,7 @@ function NotificationInboxScreen({ mode }: { mode: NotificationInboxScreenMode }
         });
       }
     },
-    [navigateToTodoContext, readNotificationMutation, router],
+    [navigateToActionContext, readNotificationMutation, router],
   );
 
   if (mode === "wide") {

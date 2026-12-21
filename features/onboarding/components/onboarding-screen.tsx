@@ -44,7 +44,7 @@ import { vars } from "nativewind";
 function TaskSlide() {
   return (
     <View className="px-2">
-      <View className="gap-4 rounded-[28px] border border-border bg-card p-5 shadow-qlink-md">
+      <View className="gap-4 rounded-[28px] border border-border bg-card p-5 shadow-arcalinki-md">
         <View className="flex-row items-start gap-3">
           <Favicon
             url={faviconFor("careers.lg.com")}
@@ -68,7 +68,7 @@ function TaskSlide() {
         </View>
         <View className="gap-3 border-t border-dashed border-border-soft pt-4">
           <View className="flex-row items-center gap-2">
-            <Badge variant="todo">
+            <Badge variant="action">
               <Text className="text-xs font-semibold">액션 2/3 완료</Text>
             </Badge>
           </View>
@@ -106,7 +106,7 @@ function OrganizeSlide() {
       {/* The redesigned card has a 16:9 image cell, so two cards sit side by side to fit the slide. */}
       <View className="flex-row gap-3">
         <LinkCard
-          className="flex-1 shadow-qlink-md"
+          className="flex-1 shadow-arcalinki-md"
           domain="campaign.naver.com"
           faviconUrl={faviconFor("campaign.naver.com")}
           thumbnailAsset={require("@/assets/sample-links/jeju-food-map.jpg")}
@@ -114,7 +114,7 @@ function OrganizeSlide() {
           tags={["#제주", "#맛집"]}
         />
         <LinkCard
-          className="flex-1 shadow-qlink-md"
+          className="flex-1 shadow-arcalinki-md"
           domain="banksalad.com"
           faviconUrl={faviconFor("banksalad.com")}
           thumbnailAsset={require("@/assets/sample-links/jeju-course-guide.jpg")}
@@ -126,7 +126,7 @@ function OrganizeSlide() {
   );
 }
 
-// Recreates the ALink iOS share-extension sheet (#72): link header, the 폴더 and AI 옵션
+// Recreates the ArcaLinki iOS share-extension sheet (#72): link header, the 폴더 and AI 옵션
 // rows, then 저장 / AI 정리.
 function ShareSlide() {
   return (
@@ -147,7 +147,7 @@ function ShareSlide() {
           className="size-4 text-white"
         />
       </View>
-      <View className="gap-4 rounded-[28px] border border-border bg-card p-5 shadow-qlink-md">
+      <View className="gap-4 rounded-[28px] border border-border bg-card p-5 shadow-arcalinki-md">
         <View className="h-1 w-10 self-center rounded-full bg-muted" />
         <ShareSheetHeader />
         <View className="overflow-hidden rounded-[14px] border border-border-soft bg-background">
@@ -157,7 +157,7 @@ function ShareSlide() {
           />
           <ShareSheetRow
             label="AI 옵션"
-            value={`${SHARE_SHEET.model} · ${SHARE_SHEET.todoSummary}`}
+            value={`${SHARE_SHEET.model} · ${SHARE_SHEET.actionSummary}`}
             hasDivider
             showsProviderLogo
           />
@@ -173,7 +173,7 @@ function ShareSlide() {
 function AskSlide() {
   return (
     <View className="gap-3.5">
-      <View className="flex-row items-center gap-2 rounded-2xl border border-border bg-card px-4 py-3 shadow-qlink-sm">
+      <View className="flex-row items-center gap-2 rounded-2xl border border-border bg-card px-4 py-3 shadow-arcalinki-sm">
         <Icon
           as={Search}
           className="size-4 text-muted-foreground"
@@ -185,7 +185,7 @@ function AskSlide() {
         {ASK_RESULTS.map((result) => (
           <LinkCard
             key={result.domain}
-            className="flex-1 shadow-qlink-md"
+            className="flex-1 shadow-arcalinki-md"
             domain={result.domain}
             faviconUrl={faviconFor(result.domain)}
             thumbnailAsset={result.thumbnailAsset}
@@ -225,7 +225,7 @@ function SharedFolderSlide() {
         </View>
         <Text className="text-xs font-medium text-muted-foreground">친구 5명과 함께 채우는 중</Text>
       </View>
-      <View className="flex-row items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-qlink-sm">
+      <View className="flex-row items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-arcalinki-sm">
         <View className="size-9 items-center justify-center rounded-xl bg-muted">
           <Text className="text-lg">✈️</Text>
         </View>
@@ -237,7 +237,7 @@ function SharedFolderSlide() {
       {/* The redesigned card has a 16:9 image cell, so two cards sit side by side to fit the slide. */}
       <View className="flex-row gap-3">
         <LinkCard
-          className="flex-1 shadow-qlink-md"
+          className="flex-1 shadow-arcalinki-md"
           domain="harpersbazaar.co.kr"
           faviconUrl={faviconFor("harpersbazaar.co.kr")}
           thumbnailAsset={require("@/assets/sample-links/jeju-food-list.jpg")}
@@ -245,7 +245,7 @@ function SharedFolderSlide() {
           tags={["#맛집", "#같이가요"]}
         />
         <LinkCard
-          className="flex-1 shadow-qlink-md"
+          className="flex-1 shadow-arcalinki-md"
           domain="airbnb.co.kr"
           faviconUrl={faviconFor("airbnb.co.kr")}
           thumbnailAsset={require("@/assets/sample-links/aewol-stay.jpg")}
@@ -270,7 +270,7 @@ const SLIDES: Slide[] = [
   {
     key: "organize",
     subject: "Archive",
-    title: "흩어진 링크,\n에이링크에서 하나로",
+    title: "흩어진 링크,\n아카링키에서 하나로",
     description:
       "각종 브라우저에, 폰에, 회사 PC에 두고 잊은 북마크.\n이제 폴더와 태그로 한곳에 모아요.",
     render: () => <OrganizeSlide />,
@@ -280,7 +280,7 @@ const SLIDES: Slide[] = [
     subject: "AI",
     title: "모바일에서\n간편하게, 스마트하게",
     description:
-      "보던 페이지를 에이링크로 공유하면 바로 저장,\nAI 정리로 요약·태그·폴더까지 한 번에.",
+      "보던 페이지를 아카링키로 공유하면 바로 저장,\nAI 정리로 요약·태그·폴더까지 한 번에.",
     footnote: "AI 정리 시 페이지의 서비스 정책에 따라 접근·내용 추출이 제한될 수 있어요.",
     render: () => <ShareSlide />,
   },
@@ -457,7 +457,7 @@ function OnboardingScreen({ onDone }: { onDone: () => void }) {
           ))}
         </View>
         <Pressable
-          className="relative h-14 w-full items-center justify-center overflow-hidden rounded-2xl shadow-qlink-sm active:opacity-95"
+          className="relative h-14 w-full items-center justify-center overflow-hidden rounded-2xl shadow-arcalinki-sm active:opacity-95"
           onPress={handleNext}
         >
           <LinearGradient

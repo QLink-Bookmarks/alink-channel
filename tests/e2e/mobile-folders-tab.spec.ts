@@ -1,7 +1,13 @@
 import { type Locator, type Page, expect, test } from "@playwright/test";
 
 import { boxOf, isWideProject } from "./support/helpers";
-import { type MockFolder, type MockTodo, makeFolders, makeLink, mockApi } from "./support/mock-api";
+import {
+  type MockAction,
+  type MockFolder,
+  makeFolders,
+  makeLink,
+  mockApi,
+} from "./support/mock-api";
 import { settleSections } from "./support/section-motion";
 
 const PIN_TOP = /0px 6px 10px -8px/;
@@ -357,11 +363,11 @@ test.describe("mobile folder tab", () => {
     await expect.poll(() => scrollTop(list)).toBeLessThan(deepOffset);
   });
 
-  test("restoring the tab leaves the folder picker section and the link and todo scroll positions alone", async ({
+  test("restoring the tab leaves the folder picker section and the link and action scroll positions alone", async ({
     page,
   }) => {
     const links = Array.from({ length: 37 }, (_, index) => makeLink({ id: index + 1 }));
-    const todos: MockTodo[] = Array.from({ length: 30 }, (_, index) => ({
+    const actions: MockAction[] = Array.from({ length: 30 }, (_, index) => ({
       id: index + 1,
       title: `할일 ${index + 1}`,
       reminderAt: null,
@@ -372,7 +378,7 @@ test.describe("mobile folder tab", () => {
       linkThumbnailUrl: null,
       linkFaviconUrl: null,
     }));
-    await mockApi(page, { folders: makeFolders(45, 0), links, todos });
+    await mockApi(page, { folders: makeFolders(45, 0), links, actions });
     await page.goto("/folders");
     const mine = sectionList(page, "내 폴더");
     await expect(folderRow(mine, 45)).toBeVisible();
@@ -382,7 +388,7 @@ test.describe("mobile folder tab", () => {
     const before = await stored();
 
     await page.getByText("액션", { exact: true }).last().click();
-    await expect(page).toHaveURL(/\/todos$/);
+    await expect(page).toHaveURL(/\/actions$/);
     await expect(page.getByText("할일 1", { exact: true })).toBeVisible();
     expect((await scrollableOffsets(page)).length).toBeGreaterThan(1);
     await expect.poll(() => maxScrollOffset(page)).toBe(0);
@@ -529,7 +535,7 @@ test.describe("mobile folder tab states", () => {
     await expect(folderRow(sectionList(page, "내 폴더"), 11)).toBeVisible();
 
     await page.getByText("액션", { exact: true }).last().click();
-    await expect(page).toHaveURL(/\/todos$/);
+    await expect(page).toHaveURL(/\/actions$/);
     await page.getByText("홈", { exact: true }).last().click();
     await expect(page).toHaveURL(/\/home$/);
     await page.getByText("폴더", { exact: true }).last().click();

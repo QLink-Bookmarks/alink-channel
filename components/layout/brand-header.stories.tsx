@@ -16,7 +16,7 @@ const meta = {
     },
   },
   args: {
-    title: "ALINK",
+    title: "ArcaLinki",
   },
   argTypes: {
     title: { control: "text" },

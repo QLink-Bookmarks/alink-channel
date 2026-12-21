@@ -38,7 +38,7 @@ export const Retrying: Story = {
   args: { isRetrying: true },
 };
 
-export const Todos: Story = {
+export const Actions: Story = {
   name: "액션",
   args: { title: "액션을 불러오지 못했어요" },
 };

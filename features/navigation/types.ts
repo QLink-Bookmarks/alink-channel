@@ -1,6 +1,6 @@
-export type WideSidebarKey = "home" | "folders" | "todos" | "links";
+export type WideSidebarKey = "home" | "folders" | "actions" | "links";
 
-export type MobileTabKey = "home" | "links" | "folders" | "todos" | "settings";
+export type MobileTabKey = "home" | "links" | "folders" | "actions" | "settings";
 
 export type RouteParamValue = string | string[] | undefined;
 

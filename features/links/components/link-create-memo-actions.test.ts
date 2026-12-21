@@ -1,4 +1,4 @@
-import type { TodoDraftEditorItem } from "@/features/todos/components/todo-draft-list-editor";
+import type { ActionDraftEditorItem } from "@/features/actions/components/action-draft-list-editor";
 
 import { getMemoActionsSummary } from "./link-create-memo-actions";
 
@@ -7,7 +7,7 @@ jest.mock("react-native-worklets", () => require("react-native-worklets/src/mock
 jest.mock("react-native-reanimated", () => require("react-native-reanimated/mock"));
 /* eslint-enable @typescript-eslint/no-require-imports */
 
-function todo(overrides: Partial<TodoDraftEditorItem> = {}): TodoDraftEditorItem {
+function action(overrides: Partial<ActionDraftEditorItem> = {}): ActionDraftEditorItem {
   return {
     id: "1",
     title: "",
@@ -22,7 +22,7 @@ function todo(overrides: Partial<TodoDraftEditorItem> = {}): TodoDraftEditorItem
 describe("getMemoActionsSummary", () => {
   it("says 선택 when the group holds nothing", () => {
     expect(getMemoActionsSummary("", [])).toBe("선택");
-    expect(getMemoActionsSummary("   ", [todo()])).toBe("선택");
+    expect(getMemoActionsSummary("   ", [action()])).toBe("선택");
   });
 
   it("names the memo alone", () => {
@@ -31,17 +31,17 @@ describe("getMemoActionsSummary", () => {
 
   it("counts the actions with a title or a schedule, after the memo", () => {
     expect(
-      getMemoActionsSummary("메모", [todo({ title: "렌터카 예약 확인" }), todo({ id: "2" })]),
+      getMemoActionsSummary("메모", [action({ title: "렌터카 예약 확인" }), action({ id: "2" })]),
     ).toBe("메모 · 액션 1개");
     expect(
       getMemoActionsSummary("", [
-        todo({ title: "a" }),
-        todo({ id: "2", mode: "time", date: { year: 2027, month: 3, day: 15 } }),
+        action({ title: "a" }),
+        action({ id: "2", mode: "time", date: { year: 2027, month: 3, day: 15 } }),
       ]),
     ).toBe("액션 2개");
   });
 
   it("leaves out a row with a mode but no title, date or time, as the save does", () => {
-    expect(getMemoActionsSummary("", [todo({ mode: "time" })])).toBe("선택");
+    expect(getMemoActionsSummary("", [action({ mode: "time" })])).toBe("선택");
   });
 });

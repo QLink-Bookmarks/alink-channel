@@ -21,7 +21,7 @@ const meta = {
     items: [
       { key: "home", label: "홈", icon: House },
       { key: "folders", label: "폴더", icon: Folder },
-      { key: "todos", label: "액션", icon: ListTodo },
+      { key: "actions", label: "액션", icon: ListTodo },
       { key: "settings", label: "설정", icon: Settings },
     ],
   },

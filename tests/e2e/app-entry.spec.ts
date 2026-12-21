@@ -478,7 +478,7 @@ for (const { entry, expectedReturn } of [
       isVideo: false,
       content: { excerpt: null },
       access: "PUBLIC",
-      todos: null,
+      actions: null,
     };
     const accessTokens: (string | undefined)[] = [];
     await page.route(
@@ -550,7 +550,7 @@ for (const { entry, expectedReturn } of [
     const sidebarBody = sidebar.getByTestId("guest-sidebar-body");
     const signInGroup = sidebarBody.getByTestId("guest-sidebar-sign-in");
     await expect(
-      signInGroup.getByText("ALink에서 북마크 관리를 시작해보세요", { exact: true }),
+      signInGroup.getByText("ArcaLinki에서 북마크 관리를 시작해보세요", { exact: true }),
     ).toBeVisible();
     await expect
       .poll(async () => {
@@ -569,7 +569,7 @@ for (const { entry, expectedReturn } of [
     expect(await getReturnDestination()).toBeNull();
     expect(state.requests.filter(({ path }) => path === "/api/auth/sign")).toHaveLength(0);
     const privateRequests = () =>
-      state.requests.filter(({ path }) => /^\/api\/(folders|links|todos)\b/.test(path));
+      state.requests.filter(({ path }) => /^\/api\/(folders|links|actions)\b/.test(path));
     expect(privateRequests()).toEqual([]);
 
     if (isMobile) await sidebarLogin.click();
@@ -601,7 +601,7 @@ for (const { entry, expectedReturn } of [
 for (const { label, href, fromLink } of [
   { label: "홈", href: "/home", fromLink: false },
   { label: "폴더", href: "/folders", fromLink: true },
-  { label: "액션", href: "/todos", fromLink: false },
+  { label: "액션", href: "/actions", fromLink: false },
   { label: "설정", href: "/settings", fromLink: true },
 ]) {
   test(`guest mobile tab ${label} passes through login and opens ${href}`, async ({
@@ -636,7 +636,7 @@ for (const { label, href, fromLink } of [
                 isVideo: false,
                 content: { excerpt: null },
                 access: "PUBLIC",
-                todos: null,
+                actions: null,
               }
             : { id: folder.id, name: folder.name, emoji: folder.emoji, myLinkCounts: 0 };
           return json(route, envelope(read));

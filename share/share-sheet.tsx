@@ -119,7 +119,7 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
   const [models, setModels] = React.useState<ShareModelOption[]>([]);
   const [folder, setFolder] = React.useState<ShareFolderChoice>(UNCATEGORIZED_CHOICE);
   const [model, setModel] = React.useState<ShareModelOption | null>(null);
-  const [generateTodo, setGenerateTodo] = React.useState(false);
+  const [generateAction, setGenerateAction] = React.useState(false);
   const [step, setStep] = React.useState<ShareStep>("main");
   const [isProviderOpen, setIsProviderOpen] = React.useState(false);
   const providerTriggerRef = React.useRef<View>(null);
@@ -184,7 +184,7 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
             folderId: folder.id,
             userProviderId: model.userProviderId,
             modelId: model.modelId,
-            generateTodo,
+            generateAction,
             thumbnailUrl,
           });
         }
@@ -199,7 +199,7 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
     },
     [
       folder.id,
-      generateTodo,
+      generateAction,
       getThumbnailCandidates,
       isProviderOpen,
       model,
@@ -237,13 +237,13 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
     setIsProviderOpen(false);
   }, []);
 
-  const handleGenerateTodoChange = React.useCallback(
+  const handleGenerateActionChange = React.useCallback(
     (value: boolean) => {
       if (isProviderOpen) {
         setIsProviderOpen(false);
         return;
       }
-      if (!isInputLocked) setGenerateTodo(value);
+      if (!isInputLocked) setGenerateAction(value);
     },
     [isInputLocked, isProviderOpen],
   );
@@ -374,7 +374,7 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
             )
           }
           folder={folder}
-          generateTodo={generateTodo}
+          generateAction={generateAction}
           header={header}
           isLoading={phase === "loading"}
           isLocked={hasSucceeded}
@@ -384,7 +384,7 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
           providerTriggerRef={providerTriggerRef}
           submitting={submitting}
           onAiSave={handleAiSave}
-          onGenerateTodoChange={handleGenerateTodoChange}
+          onGenerateActionChange={handleGenerateActionChange}
           onOpenFolder={handleOpenFolder}
           onOpenProviders={handleOpenProviders}
           onSave={handleSave}

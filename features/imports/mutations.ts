@@ -52,7 +52,7 @@ function useReverseImportMutation() {
     mutationFn: async ({ id, payload }: { id: number; payload: ReverseImportRequest }) =>
       requireImportSummary(await reverseImport(id, payload)),
     onSuccess: () => {
-      void invalidateImportedData({ includeTodos: true });
+      void invalidateImportedData({ includeActions: true });
     },
   });
 }

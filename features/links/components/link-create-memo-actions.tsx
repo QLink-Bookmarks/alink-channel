@@ -7,14 +7,14 @@ import { Text } from "@/components/ui/text";
 import { Textarea } from "@/components/ui/textarea";
 import { type TimeValue } from "@/components/ui/time-picker";
 import {
-  type TodoDraftEditorItem,
-  TodoDraftListEditor,
-} from "@/features/todos/components/todo-draft-list-editor";
+  type ActionDraftEditorItem,
+  ActionDraftListEditor,
+} from "@/features/actions/components/action-draft-list-editor";
 import {
-  type TodoEditorId,
-  type TodoEditorMode,
+  type ActionEditorId,
+  type ActionEditorMode,
   type WeekdayValue,
-} from "@/features/todos/components/todo-editor/todo-editor";
+} from "@/features/actions/components/action-editor/action-editor";
 import { cn } from "@/lib/utils";
 
 import { ChevronDown, ChevronUp } from "lucide-react-native/icons";
@@ -26,34 +26,35 @@ type LinkCreateMemoActionsProps = {
   mode: "wide" | "mobile";
   open: boolean;
   memo: string;
-  todos: TodoDraftEditorItem[];
+  actions: ActionDraftEditorItem[];
   disabled?: boolean;
   /** Wraps the action list, so the form can bring an action row into view. */
   actionListRef?: React.Ref<View>;
   onOpenChange: (open: boolean) => void;
   onMemoChange: (memo: string) => void;
-  onAddTodo: () => void;
-  onChangeTodoMode: (todoId: TodoEditorId, nextMode: TodoEditorMode) => void;
-  onChangeTodoTitle: (todoId: TodoEditorId, nextTitle: string) => void;
-  onChangeTodoWeekdays: (todoId: TodoEditorId, nextWeekdays: WeekdayValue[]) => void;
-  onChangeTodoDate: (todoId: TodoEditorId, next: DateValue) => void;
-  onChangeTodoTime: (todoId: TodoEditorId, next: TimeValue) => void;
-  onRemoveTodo: (todoId: TodoEditorId) => void;
+  onAddAction: () => void;
+  onChangeActionMode: (actionId: ActionEditorId, nextMode: ActionEditorMode) => void;
+  onChangeActionTitle: (actionId: ActionEditorId, nextTitle: string) => void;
+  onChangeActionWeekdays: (actionId: ActionEditorId, nextWeekdays: WeekdayValue[]) => void;
+  onChangeActionDate: (actionId: ActionEditorId, next: DateValue) => void;
+  onChangeActionTime: (actionId: ActionEditorId, next: TimeValue) => void;
+  onRemoveAction: (actionId: ActionEditorId) => void;
 };
 
 // An action counts once it holds a title or a picked date or time, the same rule the
 // save uses to skip a blank row.
-function isFilledTodo(todo: TodoDraftEditorItem): boolean {
-  const hasSchedule = todo.mode !== "none" && (todo.date != null || todo.time != null);
-  return todo.title.trim().length > 0 || hasSchedule;
+function isFilledAction(action: ActionDraftEditorItem): boolean {
+  const hasSchedule = action.mode !== "none" && (action.date != null || action.time != null);
+  return action.title.trim().length > 0 || hasSchedule;
 }
 
 // What the folded group holds, shown next to its name: `메모 · 액션 1개`, `메모`, or `선택`.
-function getMemoActionsSummary(memo: string, todos: TodoDraftEditorItem[]): string {
-  const todoCount = todos.filter(isFilledTodo).length;
-  const parts = [memo.trim() ? "메모" : null, todoCount > 0 ? `액션 ${todoCount}개` : null].filter(
-    (part): part is string => part != null,
-  );
+function getMemoActionsSummary(memo: string, actions: ActionDraftEditorItem[]): string {
+  const actionCount = actions.filter(isFilledAction).length;
+  const parts = [
+    memo.trim() ? "메모" : null,
+    actionCount > 0 ? `액션 ${actionCount}개` : null,
+  ].filter((part): part is string => part != null);
   return parts.length > 0 ? parts.join(" · ") : EMPTY_SUMMARY;
 }
 
@@ -63,21 +64,21 @@ function LinkCreateMemoActions({
   mode,
   open,
   memo,
-  todos,
+  actions,
   disabled = false,
   actionListRef,
   onOpenChange,
   onMemoChange,
-  onAddTodo,
-  onChangeTodoMode,
-  onChangeTodoTitle,
-  onChangeTodoWeekdays,
-  onChangeTodoDate,
-  onChangeTodoTime,
-  onRemoveTodo,
+  onAddAction,
+  onChangeActionMode,
+  onChangeActionTitle,
+  onChangeActionWeekdays,
+  onChangeActionDate,
+  onChangeActionTime,
+  onRemoveAction,
 }: LinkCreateMemoActionsProps) {
   const isMobile = mode === "mobile";
-  const summary = open ? null : getMemoActionsSummary(memo, todos);
+  const summary = open ? null : getMemoActionsSummary(memo, actions);
 
   return (
     <View
@@ -135,18 +136,18 @@ function LinkCreateMemoActions({
               ref={actionListRef}
               className="min-w-0"
             >
-              <TodoDraftListEditor
+              <ActionDraftListEditor
                 addLabel="액션 추가"
                 disabled={disabled}
                 pickerMode={mode}
-                todos={todos}
-                onAddTodo={onAddTodo}
-                onChangeTodoTitle={onChangeTodoTitle}
-                onChangeTodoMode={onChangeTodoMode}
-                onChangeTodoWeekdays={onChangeTodoWeekdays}
-                onChangeTodoDate={onChangeTodoDate}
-                onChangeTodoTime={onChangeTodoTime}
-                onRemoveTodo={onRemoveTodo}
+                actions={actions}
+                onAddAction={onAddAction}
+                onChangeActionTitle={onChangeActionTitle}
+                onChangeActionMode={onChangeActionMode}
+                onChangeActionWeekdays={onChangeActionWeekdays}
+                onChangeActionDate={onChangeActionDate}
+                onChangeActionTime={onChangeActionTime}
+                onRemoveAction={onRemoveAction}
               />
             </View>
           </View>

@@ -39,7 +39,7 @@ const responses = new Map([
   ["/api/notifications/unread", { unreadCount: 0 }],
   ["/api/folders", emptyList],
   ["/api/links", emptyList],
-  ["/api/todos", emptyList],
+  ["/api/actions", emptyList],
 ]);
 
 function apiResponse(request, pathname) {

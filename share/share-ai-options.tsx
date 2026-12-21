@@ -13,29 +13,29 @@ import { ShareToggleTrack } from "./share-toggle-track";
 import { ChevronDown } from "lucide-react-native/icons";
 
 const AI_OPTIONS_LABEL = "AI 정리 옵션";
-const GENERATE_TODO_LABEL = "액션 자동 추가";
+const GENERATE_ACTION_LABEL = "액션 자동 추가";
 const TOUCH_SLOP = { top: 6, bottom: 6 };
 
 type ShareAiOptionsProps = {
   model: ShareModelOption | null;
-  generateTodo: boolean;
+  generateAction: boolean;
   isLoading: boolean;
   isDisabled: boolean;
   isProviderOpen: boolean;
   providerTriggerRef: React.RefObject<View | null>;
   onOpenProviders: () => void;
-  onGenerateTodoChange: (value: boolean) => void;
+  onGenerateActionChange: (value: boolean) => void;
 };
 
 function ShareAiOptions({
   model,
-  generateTodo,
+  generateAction,
   isLoading,
   isDisabled,
   isProviderOpen,
   providerTriggerRef,
   onOpenProviders,
-  onGenerateTodoChange,
+  onGenerateActionChange,
 }: ShareAiOptionsProps) {
   const isPlaceholder = isLoading || !model;
 
@@ -90,19 +90,19 @@ function ShareAiOptions({
       </Pressable>
       <View className="min-w-0 flex-1" />
       <Pressable
-        accessibilityLabel={GENERATE_TODO_LABEL}
+        accessibilityLabel={GENERATE_ACTION_LABEL}
         accessibilityRole="switch"
-        accessibilityState={{ checked: generateTodo, disabled: isDisabled }}
+        accessibilityState={{ checked: generateAction, disabled: isDisabled }}
         className="h-10 shrink-0 flex-row items-center gap-2 rounded-xl pl-2.5 pr-1"
         disabled={isDisabled}
         hitSlop={TOUCH_SLOP}
-        onPress={() => onGenerateTodoChange(!generateTodo)}
+        onPress={() => onGenerateActionChange(!generateAction)}
       >
-        <Text className="text-[13px] font-medium text-foreground">{GENERATE_TODO_LABEL}</Text>
-        <ShareToggleTrack checked={generateTodo} />
+        <Text className="text-[13px] font-medium text-foreground">{GENERATE_ACTION_LABEL}</Text>
+        <ShareToggleTrack checked={generateAction} />
       </Pressable>
     </View>
   );
 }
 
-export { AI_OPTIONS_LABEL, GENERATE_TODO_LABEL, ShareAiOptions };
+export { AI_OPTIONS_LABEL, GENERATE_ACTION_LABEL, ShareAiOptions };

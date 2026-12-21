@@ -72,7 +72,7 @@ function GuestResourceNavigation({
           testID="guest-sidebar-sign-in"
         >
           <Text className="text-center text-sm font-medium text-sidebar-foreground">
-            ALink에서 북마크 관리를 시작해보세요
+            ArcaLinki에서 북마크 관리를 시작해보세요
           </Text>
           <SidebarItem
             icon={LogIn}

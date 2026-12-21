@@ -73,7 +73,7 @@ function TextFieldStory() {
           name="title"
           label="Project title"
           description="Use a short label for the channel."
-          placeholder="ALink roadmap"
+          placeholder="ArcaLinki roadmap"
         />
       </View>
     </FormProvider>

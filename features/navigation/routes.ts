@@ -12,7 +12,7 @@ const folderLabels: Record<string, string> = {
   product: "Product",
 };
 
-const MOBILE_TAB_ROOT_PATHS = ["/home", "/links", "/folders", "/todos", "/settings"];
+const MOBILE_TAB_ROOT_PATHS = ["/home", "/links", "/folders", "/actions", "/settings"];
 
 function normalizePathname(pathname: string) {
   if (!pathname || pathname === "/") {
@@ -69,7 +69,7 @@ function isKnownShellPath(pathname: string) {
     isHomePath(pathname) ||
     pathname === "/folders" ||
     isFolderDetailPath(pathname) ||
-    pathname === "/todos" ||
+    pathname === "/actions" ||
     pathname === "/notifications" ||
     pathname === "/links" ||
     isLinkDetailPath(pathname) ||
@@ -90,7 +90,7 @@ function canOpenWideOverlayInPlace(pathname: string) {
     isHomePath(pathname) ||
     pathname === "/folders" ||
     isFolderDetailPath(pathname) ||
-    pathname === "/todos" ||
+    pathname === "/actions" ||
     pathname === "/links"
   );
 }
@@ -104,8 +104,8 @@ function getWideSidebarActiveItem(pathname: string): WideSidebarKey | null {
     return "folders";
   }
 
-  if (pathname === "/todos") {
-    return "todos";
+  if (pathname === "/actions") {
+    return "actions";
   }
 
   if (pathname === "/links" || isLinkDetailPath(pathname)) {
@@ -128,8 +128,8 @@ function getMobileTabActiveItem(pathname: string): MobileTabKey | null {
     return "folders";
   }
 
-  if (pathname === "/todos") {
-    return "todos";
+  if (pathname === "/actions") {
+    return "actions";
   }
 
   if (pathname === "/settings" || isImportsPath(pathname) || isImportDetailPath(pathname)) {
@@ -168,7 +168,7 @@ function getRouteTitle(pathname: string, params: RouteParams, isWideView: boolea
       return "리뷰가 필요한 AI 정리";
     case "/folders":
       return isWideView ? "홈" : "폴더";
-    case "/todos":
+    case "/actions":
       return "액션";
     case "/notifications":
       return "알림";

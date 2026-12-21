@@ -1,7 +1,7 @@
 import { View } from "react-native";
 
 import { Text } from "@/components/ui/text";
-import { TodoItem } from "@/features/todos/components/todo-item/todo-item";
+import { ActionItem } from "@/features/actions/components/action-item/action-item";
 
 function LinkDetailActionSection({
   action,
@@ -13,7 +13,7 @@ function LinkDetailActionSection({
   return (
     <View
       className="gap-1 border-t border-border-soft py-2.5"
-      testID="link-detail-todos"
+      testID="link-detail-actions"
     >
       <View className="flex-row items-center justify-between gap-3">
         <Text className="text-xs font-semibold leading-8 text-muted-foreground">액션</Text>
@@ -24,7 +24,7 @@ function LinkDetailActionSection({
   );
 }
 
-type LinkDetailActionCard = Omit<React.ComponentProps<typeof TodoItem>, "variant"> & {
+type LinkDetailActionCard = Omit<React.ComponentProps<typeof ActionItem>, "variant"> & {
   id: React.Key;
 };
 
@@ -32,10 +32,10 @@ function LinkDetailActionList({ items }: { items: LinkDetailActionCard[] }) {
   return (
     <View
       className="gap-2"
-      testID="link-detail-todo-list"
+      testID="link-detail-action-list"
     >
       {items.map(({ id, ...item }) => (
-        <TodoItem
+        <ActionItem
           key={id}
           variant="display"
           {...item}

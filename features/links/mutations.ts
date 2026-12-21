@@ -8,7 +8,7 @@ import {
   createLink,
   deleteLink,
   patchLink,
-  patchLinkTodos,
+  patchLinkActions,
   recordLinkView,
   setLinkFavorite,
   setLinkForgottenExclusion,
@@ -25,8 +25,8 @@ import type {
   CreateLinkRequest,
   GetLinksParams,
   LinkDetail,
+  PatchLinkActionsRequest,
   PatchLinkRequest,
-  PatchLinkTodosRequest,
   SetLinkFavoriteRequest,
   SetLinkForgottenExclusionRequest,
   UpdateLinkRequest,
@@ -89,9 +89,9 @@ function usePatchLinkMutation(linkId: string | number) {
   });
 }
 
-function usePatchLinkTodosMutation(linkId: number) {
+function usePatchLinkActionsMutation(linkId: number) {
   return useMutation({
-    mutationFn: (payload: PatchLinkTodosRequest) => patchLinkTodos(linkId, payload),
+    mutationFn: (payload: PatchLinkActionsRequest) => patchLinkActions(linkId, payload),
     networkMode: "always",
   });
 }
@@ -219,7 +219,7 @@ export {
   useCreateLinkMutation,
   useDeleteLinkMutation,
   usePatchLinkMutation,
-  usePatchLinkTodosMutation,
+  usePatchLinkActionsMutation,
   useRecordLinkViewMutation,
   useSetLinkFavoriteMutation,
   useSetLinkForgottenExclusionMutation,

@@ -4,6 +4,7 @@ import { ActivityIndicator } from "@/components/ui/activity-indicator";
 import { EmptyState } from "@/components/ui/empty-state";
 import { isAdminRole } from "@/features/account/lib/roles";
 import { useMyProfileQuery } from "@/features/account/queries";
+import { ActionsScreen } from "@/features/actions/components/actions-screen/actions-screen";
 import { MobileFoldersScreen } from "@/features/folders/components/mobile-folders-screen";
 import { HomeScreen } from "@/features/home/components/home-screen";
 import { LinkListView } from "@/features/home/components/link-list-view";
@@ -14,7 +15,6 @@ import { NotificationInboxScreen } from "@/features/notifications/components/not
 import { PostDetailScreen } from "@/features/posts/components/post-detail-screen";
 import { PostListScreen } from "@/features/posts/components/post-list-screen";
 import { SettingsScreen } from "@/features/settings/components/settings-screen";
-import { TodosScreen } from "@/features/todos/components/todos-screen/todos-screen";
 
 import { useShellRouteState } from "../hooks/use-shell-route-state";
 import { readParamValue } from "../routes";
@@ -38,9 +38,9 @@ function FoldersRouteScreen() {
   return <MobileFoldersScreen />;
 }
 
-function TodosRouteScreen() {
+function ActionsRouteScreen() {
   const { isWideView } = useShellRouteState();
-  return <TodosScreen mode={isWideView ? "wide" : "mobile"} />;
+  return <ActionsScreen mode={isWideView ? "wide" : "mobile"} />;
 }
 
 function NotificationsRouteScreen() {
@@ -199,5 +199,5 @@ export {
   LinksRouteScreen,
   NotificationsRouteScreen,
   SettingsRouteScreen,
-  TodosRouteScreen,
+  ActionsRouteScreen,
 };

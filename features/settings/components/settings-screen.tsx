@@ -103,7 +103,7 @@ import {
 
 type SettingsScreenMode = "wide" | "mobile";
 
-const ALINK_TIPS_URL =
+const ARCALINKI_TIPS_URL =
   "https://warp-raft-63c.notion.site/ALink-Tips-412d602d12548000ab51c9da56783374";
 
 // Web opens a new tab; native hands the URL to the system browser.
@@ -959,7 +959,7 @@ function AppInfoSection({ mode }: { mode: SettingsScreenMode }) {
 
         <Pressable
           className="-mx-2 flex-row items-center justify-between gap-3 rounded-xl px-2 py-1.5 active:bg-accent web:hover:bg-accent"
-          onPress={() => openExternalUrl(ALINK_TIPS_URL)}
+          onPress={() => openExternalUrl(ARCALINKI_TIPS_URL)}
         >
           <View className="flex-row items-center gap-2">
             <Icon
@@ -967,7 +967,7 @@ function AppInfoSection({ mode }: { mode: SettingsScreenMode }) {
               size={16}
               className="text-muted-foreground"
             />
-            <Text className="text-sm font-semibold text-foreground">에이링크 사용팁</Text>
+            <Text className="text-sm font-semibold text-foreground">아카링키 사용팁</Text>
           </View>
           <Icon
             as={ChevronRight}

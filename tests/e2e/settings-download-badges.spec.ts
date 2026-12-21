@@ -7,7 +7,7 @@ import { boxOf } from "./support/helpers";
 import { mockApi, settingsHandler } from "./support/mock-api";
 
 const EXTENSION_NAME = "Chrome Extension 다운로드 하기 (새 탭)";
-const APP_STORE_NAME = "App Store에서 에이링크 다운로드";
+const APP_STORE_NAME = "App Store에서 아카링키 다운로드";
 const APP_STORE_URL =
   process.env.EXPO_PUBLIC_IOS_APP_STORE_URL ??
   parseProjectEnv(process.cwd(), {

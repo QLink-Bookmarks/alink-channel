@@ -2,8 +2,8 @@ import { type Page, expect, test } from "@playwright/test";
 
 import { isWideProject } from "./support/helpers";
 import {
+  type MockAction,
   type MockNotification,
-  type MockTodo,
   iso,
   makeDetail,
   makeLink,
@@ -54,7 +54,7 @@ const NOTIFICATIONS: MockNotification[] = [
   },
 ];
 
-function todoFor(id: number, linkId: number): MockTodo {
+function actionFor(id: number, linkId: number): MockAction {
   return {
     id,
     title: `액션 ${id}`,
@@ -73,7 +73,7 @@ async function mockInbox(page: Page) {
   return mockApi(page, {
     links: [link],
     details: { 101: makeDetail(link) },
-    todos: [todoFor(11, 101), todoFor(12, 101)],
+    actions: [actionFor(11, 101), actionFor(12, 101)],
     notifications: NOTIFICATIONS,
   });
 }
@@ -131,7 +131,9 @@ test.describe("notification inbox order", () => {
     await page.getByText("알림 A", { exact: true }).click();
 
     await expect(page).toHaveURL(isWideProject() ? /\/links\?linkId=101$/ : /\/links\/101$/);
-    const lookups = requestsTo(state, "/api/todos").filter((params) => params.get("size") === "50");
+    const lookups = requestsTo(state, "/api/actions").filter(
+      (params) => params.get("size") === "50",
+    );
     expect(lookups.map((params) => [params.get("orderKey"), params.get("order")])).toEqual([
       ["created_at", "desc"],
     ]);

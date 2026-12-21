@@ -67,7 +67,7 @@ describe("useRememberedState", () => {
   });
 
   it("starts from the default and keeps the choice for the next visit", () => {
-    const first = renderHook(() => useRememberedState("/todos::mobile", "filter", "all"));
+    const first = renderHook(() => useRememberedState("/actions::mobile", "filter", "all"));
     expect(first.result.current[0]).toBe("all");
     act(() => {
       first.result.current[1]("incomplete");
@@ -75,7 +75,7 @@ describe("useRememberedState", () => {
     expect(first.result.current[0]).toBe("incomplete");
     first.unmount();
 
-    const second = renderHook(() => useRememberedState("/todos::mobile", "filter", "all"));
+    const second = renderHook(() => useRememberedState("/actions::mobile", "filter", "all"));
     expect(second.result.current[0]).toBe("incomplete");
     const otherScreen = renderHook(() =>
       useRememberedState("/notifications::mobile", "filter", "all"),

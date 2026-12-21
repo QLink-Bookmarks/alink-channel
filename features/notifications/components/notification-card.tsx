@@ -39,7 +39,7 @@ function NotificationCard({
       className={cn(
         "relative gap-2 overflow-visible rounded-2xl border px-4 py-3 active:border-primary",
         unread
-          ? "border-primary/40 bg-card shadow-qlink-sm web:hover:border-primary web:hover:bg-accent/40"
+          ? "border-primary/40 bg-card shadow-arcalinki-sm web:hover:border-primary web:hover:bg-accent/40"
           : "border-border/70 bg-muted/30 opacity-70 shadow-none web:hover:border-border",
         disabled && "opacity-50",
         className,

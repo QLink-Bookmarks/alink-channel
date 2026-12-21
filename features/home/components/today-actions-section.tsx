@@ -3,20 +3,20 @@ import { View } from "react-native";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { Text } from "@/components/ui/text";
-import { getLinkDetailQueryKey } from "@/features/links/queries";
-import { getTodos, toggleTodoCompleted } from "@/features/todos/api";
-import { todoQueryKeys } from "@/features/todos/queries";
+import { getActions, toggleActionCompleted } from "@/features/actions/api";
+import { actionQueryKeys } from "@/features/actions/queries";
 import type {
-  CompleteTodoRequest,
-  GetTodosParams,
-  GetTodosResponse,
-  TodoListItem,
-} from "@/features/todos/types";
+  ActionListItem,
+  CompleteActionRequest,
+  GetActionsParams,
+  GetActionsResponse,
+} from "@/features/actions/types";
+import { getLinkDetailQueryKey } from "@/features/links/queries";
 import { reportError } from "@/lib/error-reporting";
 import { useToastStore } from "@/stores/toast-store";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { HOME_TODOS_PREVIEW, getHomePreviewStaleTime, homeQueryKeys } from "../queries";
+import { HOME_ACTIONS_PREVIEW, getHomePreviewStaleTime, homeQueryKeys } from "../queries";
 import type { HomeSummary } from "../types";
 import { HomeSection } from "./home-section";
 import { TodayActionRow } from "./today-action-row";
@@ -24,19 +24,19 @@ import { TodayActionRow } from "./today-action-row";
 import { useFocusEffect, useRouter } from "expo-router";
 
 const TITLE = "오늘의 액션";
-const DUE_TODOS = {
+const DUE_ACTIONS = {
   isCompleted: false,
   reminderAt: "due",
   orderKey: "reminder_at",
   order: "asc",
 } as const;
-const WIDE_TODOS = { ...DUE_TODOS, size: 5 };
-const MOBILE_TODOS = { ...DUE_TODOS, size: 3 };
-const getPreviewKey = (params: GetTodosParams) =>
-  [...todoQueryKeys.list(params), HOME_TODOS_PREVIEW] as const;
+const WIDE_ACTIONS = { ...DUE_ACTIONS, size: 5 };
+const MOBILE_ACTIONS = { ...DUE_ACTIONS, size: 3 };
+const getPreviewKey = (params: GetActionsParams) =>
+  [...actionQueryKeys.list(params), HOME_ACTIONS_PREVIEW] as const;
 
 type ActionsPreview = {
-  page: GetTodosResponse["data"];
+  page: GetActionsResponse["data"];
   count?: number;
   sampledAt: number;
   doneIds: number[];
@@ -57,31 +57,37 @@ function TodayActionsSection({
   const queryClient = useQueryClient();
   const isWideWeb = process.env.EXPO_OS === "web" && isWide;
   const mutation = useMutation({
-    mutationFn: async ({ todoId, payload }: { todoId: number; payload: CompleteTodoRequest }) => {
-      const response = await toggleTodoCompleted(todoId, payload);
+    mutationFn: async ({
+      actionId,
+      payload,
+    }: {
+      actionId: number;
+      payload: CompleteActionRequest;
+    }) => {
+      const response = await toggleActionCompleted(actionId, payload);
       if (!response.success) throw new Error("Action completion could not be saved");
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({
-        queryKey: todoQueryKeys.lists(),
-        predicate: ({ queryKey }) => queryKey.at(-1) !== HOME_TODOS_PREVIEW,
+        queryKey: actionQueryKeys.lists(),
+        predicate: ({ queryKey }) => queryKey.at(-1) !== HOME_ACTIONS_PREVIEW,
       });
     },
   });
   const pendingWrites = React.useRef(new Map<number, Promise<void>>());
-  const params = isWide ? WIDE_TODOS : MOBILE_TODOS;
+  const params = isWide ? WIDE_ACTIONS : MOBILE_ACTIONS;
   const { data, isError, isFetching, refetch } = useQuery<ActionsPreview>({
     enabled: isWideWeb && count !== 0,
     gcTime: Infinity,
     queryKey: getPreviewKey(params),
     queryFn: async () => {
       await Promise.allSettled(pendingWrites.current.values());
-      const response = await getTodos(params);
+      const response = await getActions(params);
       if (!response.success || !response.data) throw new Error("Today’s actions are unavailable");
       const summary = queryClient.getQueryState<HomeSummary>(homeQueryKeys.summary());
       return {
         page: response.data,
-        count: summary?.status === "success" ? summary.data?.dueTodoCount : undefined,
+        count: summary?.status === "success" ? summary.data?.dueActionCount : undefined,
         sampledAt: Date.now(),
         doneIds: [],
       };
@@ -103,7 +109,7 @@ function TodayActionsSection({
     },
     [params, queryClient, refetch],
   );
-  const previous = React.useRef<{ isRefreshing: boolean; params?: GetTodosParams }>({
+  const previous = React.useRef<{ isRefreshing: boolean; params?: GetActionsParams }>({
     isRefreshing: false,
   });
   React.useEffect(() => {
@@ -123,7 +129,7 @@ function TodayActionsSection({
         await Promise.allSettled(pendingWrites.current.values());
         await queryClient.refetchQueries({ queryKey: homeQueryKeys.summary() });
         const summary = queryClient.getQueryState<HomeSummary>(homeQueryKeys.summary());
-        await loadActions(summary?.status === "success" ? summary.data?.dueTodoCount : undefined);
+        await loadActions(summary?.status === "success" ? summary.data?.dueActionCount : undefined);
       })();
     }, [isWide, loadActions, params, queryClient]),
   );
@@ -143,19 +149,19 @@ function TodayActionsSection({
     );
   }
 
-  function handleToggle(todo: TodoListItem, checked: boolean) {
-    if (isRefreshing || isFetching || pendingWrites.current.has(todo.id)) return;
-    const wasDone = data?.doneIds.includes(todo.id) ?? false;
-    setDone(todo.id, checked);
+  function handleToggle(action: ActionListItem, checked: boolean) {
+    if (isRefreshing || isFetching || pendingWrites.current.has(action.id)) return;
+    const wasDone = data?.doneIds.includes(action.id) ?? false;
+    setDone(action.id, checked);
     const write = mutation
-      .mutateAsync({ payload: { isCompleted: checked }, todoId: todo.id })
+      .mutateAsync({ payload: { isCompleted: checked }, actionId: action.id })
       .then(() => {
-        void queryClient.invalidateQueries({ queryKey: getLinkDetailQueryKey(todo.linkId) });
+        void queryClient.invalidateQueries({ queryKey: getLinkDetailQueryKey(action.linkId) });
         void queryClient.invalidateQueries({ queryKey: ["links", "list"] });
       })
       .catch((error: unknown) => {
-        setDone(todo.id, wasDone);
-        reportError(error, { area: "home:toggle-action", extra: { todoId: todo.id } });
+        setDone(action.id, wasDone);
+        reportError(error, { area: "home:toggle-action", extra: { actionId: action.id } });
         useToastStore.getState().showToast({
           title: "액션을 저장하지 못했어요.",
           description: "잠시 후 다시 시도해주세요.",
@@ -163,21 +169,21 @@ function TodayActionsSection({
           sourceKey: "home-toggle-action",
         });
       })
-      .finally(() => pendingWrites.current.delete(todo.id));
-    pendingWrites.current.set(todo.id, write);
+      .finally(() => pendingWrites.current.delete(action.id));
+    pendingWrites.current.set(action.id, write);
   }
 
   const paired = isWide && Boolean(renderAiReview);
-  const todos = isWideWeb && count === 0 ? [] : (data?.page.contents ?? []);
+  const listedActions = isWideWeb && count === 0 ? [] : (data?.page.contents ?? []);
   const sectionCount = isWideWeb ? count : data?.count;
   const hasMore = sectionCount === undefined ? data?.page.hasNext : sectionCount > params.size;
   const doneIds = new Set(data?.doneIds);
   const orderedRows = [
-    ...todos.filter((todo) => !doneIds.has(todo.id)),
-    ...todos.filter((todo) => doneIds.has(todo.id)),
+    ...listedActions.filter((action) => !doneIds.has(action.id)),
+    ...listedActions.filter((action) => doneIds.has(action.id)),
   ];
   let actions: React.ReactNode = null;
-  if (todos.length > 0 || (count !== 0 && (isError || !data))) {
+  if (listedActions.length > 0 || (count !== 0 && (isError || !data))) {
     actions = (
       <HomeSection
         title={TITLE}
@@ -190,25 +196,25 @@ function TodayActionsSection({
           )
         }
         moreLabel="액션 전체"
-        onMore={hasMore ? () => router.push("/todos") : undefined}
+        onMore={hasMore ? () => router.push("/actions") : undefined}
         isError={isError}
         inlineHeader={paired}
         showSeparator={!paired}
       >
         <View className="gap-2">
           {data
-            ? orderedRows.map((todo) => (
+            ? orderedRows.map((action) => (
                 <TodayActionRow
-                  key={todo.id}
-                  todo={todo}
+                  key={action.id}
+                  action={action}
                   now={new Date(data.sampledAt)}
                   isWide={isWide}
-                  done={doneIds.has(todo.id)}
-                  onToggle={(checked) => handleToggle(todo, checked)}
+                  done={doneIds.has(action.id)}
+                  onToggle={(checked) => handleToggle(action, checked)}
                   onPress={() =>
                     isWide
-                      ? router.replace({ pathname: "/home", params: { linkId: todo.linkId } })
-                      : router.push({ pathname: "/links/[id]", params: { id: todo.linkId } })
+                      ? router.replace({ pathname: "/home", params: { linkId: action.linkId } })
+                      : router.push({ pathname: "/links/[id]", params: { id: action.linkId } })
                   }
                 />
               ))

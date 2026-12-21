@@ -116,7 +116,7 @@ function LinkEditForm({ detail, mode, onClose, triggerRef }: LinkEditFormProps) 
   const [isCloseConfirmOpen, setIsCloseConfirmOpen] = React.useState(false);
   const [urlError, setUrlError] = React.useState<string>();
   const [providerSelection, setProviderSelection] = React.useState<AiProviderSelection>();
-  const [generateTodo, setGenerateTodo] = React.useState(false);
+  const [generateAction, setGenerateAction] = React.useState(false);
   const [providerAnnouncement, setProviderAnnouncement] = React.useState("");
   const foldersQuery = useFoldersQuery({ size: 15 });
   const showToast = useToastStore((state) => state.showToast);
@@ -253,7 +253,7 @@ function LinkEditForm({ detail, mode, onClose, triggerRef }: LinkEditFormProps) 
         });
         return;
       }
-      aiOptions = { ...target, generateTodo };
+      aiOptions = { ...target, generateAction };
     }
 
     const shouldClose = await submit(
@@ -364,12 +364,12 @@ function LinkEditForm({ detail, mode, onClose, triggerRef }: LinkEditFormProps) 
       aiDisabled={detail.status === "G"}
       defaultProviderId={defaultProviderId}
       form="edit"
-      generateTodo={generateTodo}
+      generateAction={generateAction}
       mode={mode}
       pendingRequest={pendingRequest}
       provider={provider}
       onAiOrganize={() => handleSubmit("ai")}
-      onGenerateTodoChange={setGenerateTodo}
+      onGenerateActionChange={setGenerateAction}
       onOpenProviderStep={() => setPicker("provider")}
       onProviderSelect={handleProviderSelect}
       onSave={handleSave}

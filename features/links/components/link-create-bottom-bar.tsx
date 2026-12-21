@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
 import { Text } from "@/components/ui/text";
+import { ActionErrorSummary } from "@/features/actions/components/action-error-summary";
 import { AiProviderLogo } from "@/features/ai/components/ai-provider-logo";
 import {
   AiProviderPickerList,
@@ -19,7 +20,6 @@ import {
   PROVIDERS_LOADING_LABEL,
 } from "@/features/ai/components/ai-provider-picker-list";
 import { getAiProviderKind } from "@/features/ai/lib/provider-kind";
-import { TodoErrorSummary } from "@/features/todos/components/todo-error-summary";
 import { cn } from "@/lib/utils";
 import { useDisplaySettings } from "@/stores/display-settings";
 
@@ -29,7 +29,7 @@ import { ChevronDown, ChevronRight, CircleAlert, Save } from "lucide-react-nativ
 
 const AI_OPTIONS_LABEL = "AI 정리 옵션";
 const AI_ORGANIZE_CAPTION = "AI 정리는 요약·태그·폴더를 AI가 정해요";
-const GENERATE_TODO_LABEL = "액션 자동 추가";
+const GENERATE_ACTION_LABEL = "액션 자동 추가";
 const NO_PROVIDER_LABEL = "제공자 없음";
 const SAVING_LABEL = "저장하는 중";
 const SAVE_FAILED_MESSAGE = "링크 저장에 실패했습니다. 잠시 후 다시 시도해주세요.";
@@ -40,7 +40,7 @@ type LinkCreateProviderState =
   | { status: "ready"; selection: AiProviderSelection; isDefault: boolean };
 
 type LinkCreateBottomBarProps = {
-  todoErrorCount: number;
+  actionErrorCount: number;
   hasSaveError: boolean;
 } & Omit<
   LinkFormBottomBarProps,
@@ -53,14 +53,14 @@ type LinkFormBottomBarProps = {
   provider: LinkCreateProviderState;
   /** Highlights the default provider's row in the wide provider list. */
   defaultProviderId: number | null;
-  generateTodo: boolean;
+  generateAction: boolean;
   aiDisabled?: boolean;
   beforeOptions?: React.ReactNode;
   afterButtons?: React.ReactNode;
   caption?: React.ReactNode;
   /** The request in flight, if any: its button spins and every control waits. */
   pendingRequest: "save" | "ai" | null;
-  onGenerateTodoChange: (next: boolean) => void;
+  onGenerateActionChange: (next: boolean) => void;
   /** Wide: picks a provider in the popover. */
   onProviderSelect: (selection: AiProviderSelection) => void;
   /** Mobile: moves the sheet to its provider step. */
@@ -78,16 +78,20 @@ function getProviderName(provider: LinkCreateProviderState): string {
 // The bottom of the new link form: the AI 정리 options, the caption (or the action
 // error count), the save failure notice and the two buttons. Wide pins it under the
 // dialog body; mobile renders it inside the sheet's fixed footer.
-function LinkCreateBottomBar({ todoErrorCount, hasSaveError, ...props }: LinkCreateBottomBarProps) {
+function LinkCreateBottomBar({
+  actionErrorCount,
+  hasSaveError,
+  ...props
+}: LinkCreateBottomBarProps) {
   return (
     <LinkFormBottomBar
       {...props}
       beforeOptions={hasSaveError ? <SaveFailedNotice /> : null}
       caption={
-        todoErrorCount > 0 ? (
-          <TodoErrorSummary
+        actionErrorCount > 0 ? (
+          <ActionErrorSummary
             className={cn(props.mode === "mobile" ? "justify-center" : "min-w-0 flex-1")}
-            count={todoErrorCount}
+            count={actionErrorCount}
           />
         ) : undefined
       }
@@ -101,13 +105,13 @@ function LinkFormBottomBar({
   mode,
   provider,
   defaultProviderId,
-  generateTodo,
+  generateAction,
   aiDisabled,
   beforeOptions,
   afterButtons,
   caption,
   pendingRequest,
-  onGenerateTodoChange,
+  onGenerateActionChange,
   onProviderSelect,
   onOpenProviderStep,
   onSave,
@@ -146,10 +150,10 @@ function LinkFormBottomBar({
         defaultProviderId={defaultProviderId}
         disabled={pendingRequest != null}
         form={form}
-        generateTodo={generateTodo}
+        generateAction={generateAction}
         isSheet={isSheet}
         provider={provider}
-        onGenerateTodoChange={onGenerateTodoChange}
+        onGenerateActionChange={onGenerateActionChange}
         onOpenProviderStep={onOpenProviderStep}
         onProviderSelect={onProviderSelect}
       />
@@ -191,20 +195,20 @@ function AiOptionsSurface({
   defaultProviderId,
   disabled,
   form,
-  generateTodo,
+  generateAction,
   isSheet,
   provider,
-  onGenerateTodoChange,
+  onGenerateActionChange,
   onOpenProviderStep,
   onProviderSelect,
 }: {
   defaultProviderId: number | null;
   disabled: boolean;
   form: LinkFormBottomBarProps["form"];
-  generateTodo: boolean;
+  generateAction: boolean;
   isSheet: boolean;
   provider: LinkCreateProviderState;
-  onGenerateTodoChange: (next: boolean) => void;
+  onGenerateActionChange: (next: boolean) => void;
   onOpenProviderStep: () => void;
   onProviderSelect: (selection: AiProviderSelection) => void;
 }) {
@@ -268,15 +272,15 @@ function AiOptionsSurface({
           className="h-10 justify-center rounded-lg pl-2.5"
           disabled={disabled}
           tabIndex={-1}
-          onPress={() => onGenerateTodoChange(!generateTodo)}
+          onPress={() => onGenerateActionChange(!generateAction)}
         >
-          <Text className="text-[13px] font-medium text-foreground">{GENERATE_TODO_LABEL}</Text>
+          <Text className="text-[13px] font-medium text-foreground">{GENERATE_ACTION_LABEL}</Text>
         </Pressable>
         <Switch
-          accessibilityLabel={GENERATE_TODO_LABEL}
-          checked={generateTodo}
+          accessibilityLabel={GENERATE_ACTION_LABEL}
+          checked={generateAction}
           disabled={disabled}
-          onCheckedChange={onGenerateTodoChange}
+          onCheckedChange={onGenerateActionChange}
         />
       </View>
     </View>

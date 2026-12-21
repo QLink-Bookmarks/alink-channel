@@ -12,7 +12,7 @@ import {
 } from "./support/mock-api";
 
 const summaryPath = "/api/users/me/home";
-const summary = { linkCount: 1, favoriteCount: 0, recentLinkCount: 0, dueTodoCount: 0 };
+const summary = { linkCount: 1, favoriteCount: 0, recentLinkCount: 0, dueActionCount: 0 };
 const homeContent = (page: Page) => page.getByTestId("home-content");
 const emptyHome = (page: Page) => page.getByTestId("home-empty-state");
 const sidebarHome = (page: Page) => page.getByRole("button", { name: "홈", exact: true });
@@ -57,7 +57,7 @@ for (const showOptionalSections of [true, false]) {
     const review = makeLink({ id: 3, title: "검토할 북마크", status: "F" });
     await mockApi(page, {
       links: [recent, forgotten, ...(showOptionalSections ? [review] : [])],
-      todos: [
+      actions: [
         {
           id: 1,
           title: "오늘 읽을 글",
@@ -232,7 +232,7 @@ test("uses the list to decide whether the account is empty when the summary fail
       return (
         path === "/api/links" &&
         params.get("size") === "1" &&
-        params.get("includeTodos") === "false"
+        params.get("includeActions") === "false"
       );
     }),
   ).toBe(true);
@@ -313,7 +313,7 @@ test("omits action counts from home previews and keeps them on the full list", a
       status: index === 3 ? "F" : "A",
       isFavorite: index === 0,
       createdAt: new Date(now - index * 60_000).toISOString(),
-      todoCounts: { open: 2, dueSoon: 0, overdue: 0, completed: 0 },
+      actionCounts: { open: 2, dueSoon: 0, overdue: 0, completed: 0 },
     }),
   );
   const old = makeLink({
@@ -332,20 +332,20 @@ test("omits action counts from home previews and keeps them on the full list", a
       state.requests
         .filter(({ path }) => path === "/api/links")
         .map(({ search }) => new URLSearchParams(search))
-        .filter((params) => params.get("includeTodos") === "false")
+        .filter((params) => params.get("includeActions") === "false")
         .flatMap((params) => filters.filter((filter) => params.has(filter)))
         .sort(),
     )
     .toEqual(filters.sort());
-  await expect(homeContent(page).getByTestId("todo-count-badge")).toHaveCount(0);
+  await expect(homeContent(page).getByTestId("action-count-badge")).toHaveCount(0);
 
   await page.getByRole("button", { name: "최근에 저장한 링크 더보기" }).click();
   await expect(page).toHaveURL(/\/home\/recent$/);
-  await expect(page.getByTestId("todo-count-badge")).toHaveCount(4);
+  await expect(page.getByTestId("action-count-badge")).toHaveCount(4);
   expect(
     state.requests.some(({ path, search }) => {
       const params = new URLSearchParams(search);
-      return path === "/api/links" && params.has("isRecent") && !params.has("includeTodos");
+      return path === "/api/links" && params.has("isRecent") && !params.has("includeActions");
     }),
   ).toBe(true);
 });
@@ -365,7 +365,7 @@ test("reuses wide home results for 30 seconds on return and refreshes on every s
   );
   const state = await mockApi(page, {
     links,
-    todos: [
+    actions: [
       {
         id: 1,
         title: "오늘 할 일",
@@ -384,8 +384,8 @@ test("reuses wide home results for 30 seconds on return and refreshes on every s
       .filter(
         ({ path, search }) =>
           path === summaryPath ||
-          (path === "/api/todos" && new URLSearchParams(search).get("reminderAt") === "due") ||
-          (path === "/api/links" && new URLSearchParams(search).get("includeTodos") === "false"),
+          (path === "/api/actions" && new URLSearchParams(search).get("reminderAt") === "due") ||
+          (path === "/api/links" && new URLSearchParams(search).get("includeActions") === "false"),
       )
       .map(({ path, search }) => path + search);
   const more = page.getByRole("button", { name: "최근에 저장한 링크 더보기" });

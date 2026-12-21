@@ -18,7 +18,7 @@ import {
   mockApi,
 } from "./support/mock-api";
 
-// #5 link card: image cell, todo counts, grid, open original vs detail.
+// #5 link card: image cell, action counts, grid, open original vs detail.
 
 const VIDEO = makeLink({
   id: 1,
@@ -27,7 +27,7 @@ const VIDEO = makeLink({
   isVideo: true,
   isFavorite: true,
   tags: ["React Native", "애니메이션"],
-  todoCounts: { open: 3, dueSoon: 1, overdue: 1, completed: 0 },
+  actionCounts: { open: 3, dueSoon: 1, overdue: 1, completed: 0 },
 });
 const PHOTO = makeLink({
   id: 2,
@@ -35,7 +35,7 @@ const PHOTO = makeLink({
   title:
     "TanStack Query v5 마이그레이션 정리 — 객체 시그니처, isPending, gcTime, 무한 스크롤 쿼리까지 바뀐 점을 한 번에 훑어보는 아주 긴 제목",
   tags: ["React Query", "프론트엔드", "마이그레이션", "아주 긴 태그 이름 하나", "더보기", "끝"],
-  todoCounts: { open: 0, dueSoon: 0, overdue: 0, completed: 0 },
+  actionCounts: { open: 0, dueSoon: 0, overdue: 0, completed: 0 },
 });
 const FAVICON_ONLY = makeLink({
   id: 3,
@@ -45,7 +45,7 @@ const FAVICON_ONLY = makeLink({
   faviconUrl: GOOD_FAVICON,
   status: "G",
   workModel: null,
-  todoCounts: { open: 0, dueSoon: 0, overdue: 0, completed: 2 },
+  actionCounts: { open: 0, dueSoon: 0, overdue: 0, completed: 2 },
 });
 const BROKEN = makeLink({
   id: 4,
@@ -54,7 +54,7 @@ const BROKEN = makeLink({
   thumbnailUrl: BROKEN_IMAGE,
   status: "F",
   workModel: "gpt-4o-mini",
-  todoCounts: { open: 1, dueSoon: 0, overdue: 0, completed: 0 },
+  actionCounts: { open: 1, dueSoon: 0, overdue: 0, completed: 0 },
 });
 const DOMAIN_ONLY = makeLink({
   id: 5,
@@ -211,28 +211,28 @@ test.describe("card content", () => {
     expect(starBox.y - cell.y).toBeLessThan(20);
   });
 
-  test("cards with zero, one or several todos have the same height", async ({ page }) => {
+  test("cards with zero, one or several actions have the same height", async ({ page }) => {
     const heights = await page
       .getByTestId("link-card")
       .evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().height)));
     expect(new Set(heights).size).toBe(1);
   });
 
-  test("todo counts: hidden without todos, split by kind, a single check when all done", async ({
+  test("action counts: hidden without actions, split by kind, a single check when all done", async ({
     page,
   }) => {
-    await expect(card(page, "TanStack Query v5").getByTestId("todo-count-badge")).toHaveCount(0);
-    await expect(card(page, "캠핑 준비물").getByTestId("todo-count-badge")).toHaveCount(0);
+    await expect(card(page, "TanStack Query v5").getByTestId("action-count-badge")).toHaveCount(0);
+    await expect(card(page, "캠핑 준비물").getByTestId("action-count-badge")).toHaveCount(0);
 
-    const split = card(page, "Reanimated 3").getByTestId("todo-count-badge");
+    const split = card(page, "Reanimated 3").getByTestId("action-count-badge");
     await expect(split).toHaveAttribute("aria-label", "액션 1개, 임박 1개, 기한 지남 1개");
     await expect(split).toHaveText("111");
 
-    const normalOnly = card(page, "기록하는 습관").getByTestId("todo-count-badge");
+    const normalOnly = card(page, "기록하는 습관").getByTestId("action-count-badge");
     await expect(normalOnly).toHaveAttribute("aria-label", "액션 1개");
     await expect(normalOnly).toHaveText("1");
 
-    const allDone = card(page, "온보딩 문서").getByTestId("todo-count-badge");
+    const allDone = card(page, "온보딩 문서").getByTestId("action-count-badge");
     await expect(allDone).toHaveAttribute("aria-label", "액션 모두 완료");
     await expect(allDone).toHaveText("");
     await expect(allDone.locator("svg")).toHaveCount(1);
@@ -251,7 +251,7 @@ test.describe("wide hover", () => {
   test("hovering the counts shows the sentence as a tooltip", async ({ page }) => {
     await mockApi(page, { links: LINKS, details: DETAILS });
     await page.goto("/links");
-    await card(page, "Reanimated 3").getByTestId("todo-count-badge").hover();
+    await card(page, "Reanimated 3").getByTestId("action-count-badge").hover();
     await expect(
       page.getByText("액션 1개, 임박 1개, 기한 지남 1개", { exact: true }).first(),
     ).toBeVisible();

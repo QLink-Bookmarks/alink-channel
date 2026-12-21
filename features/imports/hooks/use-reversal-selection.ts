@@ -93,7 +93,7 @@ function useReversalSelection({ importId, enabled, onReversed }: UseReversalSele
       onReversedRef.current?.(summary, submitted);
     } catch (reason) {
       setError({ kind: toReversalErrorKind(reason) });
-      await invalidateImportedData({ includeTodos: true });
+      await invalidateImportedData({ includeActions: true });
     } finally {
       pendingRef.current = false;
       setIsSubmitting(false);

@@ -211,7 +211,7 @@ test("orders updates and AI, blocks duplicate presses, and shows generating on t
     title: "고친 제목",
     userProviderId: 202,
     modelId: 21,
-    generateTodo: true,
+    generateAction: true,
     thumbnailUrl: detail.thumbnailUrl,
     faviconUrl: detail.faviconUrl,
     isVideo: true,

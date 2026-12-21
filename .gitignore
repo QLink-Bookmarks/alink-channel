@@ -57,7 +57,7 @@ playwright-report/
 .agents/skills/impeccable/scripts/bin/
 .claude/skills/impeccable/scripts/bin/
 # local web export artifacts
-alink-web-prod-dist.zip
+arcalinki-web-prod-dist.zip
 dist.zip
 
 # App Store review captures

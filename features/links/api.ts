@@ -14,10 +14,10 @@ import type {
   GetLinksResponse,
   LinkDetail,
   LinkPreviewResponse,
+  PatchLinkActionsRequest,
+  PatchLinkActionsResponse,
   PatchLinkRequest,
   PatchLinkResponse,
-  PatchLinkTodosRequest,
-  PatchLinkTodosResponse,
   PublicLinkDetail,
   PublicLinkListItem,
   SetLinkFavoriteRequest,
@@ -40,7 +40,7 @@ async function getLinkDetail(linkId: string | number) {
   return { ...response, data: detail };
 }
 
-function getLinkAccess(linkId: number, read: ApiRequestConfig) {
+async function getLinkAccess(linkId: number, read: ApiRequestConfig) {
   return api.get<ApiEnvelope<LinkDetail | PublicLinkDetail>>(`/api/links/${linkId}`, read);
 }
 
@@ -80,9 +80,9 @@ async function patchLink(linkId: string | number, payload: PatchLinkRequest) {
   return api.patch<PatchLinkResponse, PatchLinkRequest>(`/api/links/${linkId}`, payload);
 }
 
-function patchLinkTodos(linkId: number, payload: PatchLinkTodosRequest) {
-  return api.patch<PatchLinkTodosResponse, PatchLinkTodosRequest>(
-    `/api/links/${linkId}/todos`,
+async function patchLinkActions(linkId: number, payload: PatchLinkActionsRequest) {
+  return api.patch<PatchLinkActionsResponse, PatchLinkActionsRequest>(
+    `/api/links/${linkId}/actions`,
     payload,
   );
 }
@@ -139,7 +139,7 @@ export {
   getLinkPreview,
   getLinks,
   patchLink,
-  patchLinkTodos,
+  patchLinkActions,
   recordLinkView,
   setLinkFavorite,
   setLinkForgottenExclusion,

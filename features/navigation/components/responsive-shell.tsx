@@ -98,16 +98,16 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
   const {
     folderQuery,
     setFolderQuery,
-    todoQuery,
-    setTodoQuery,
+    actionQuery,
+    setActionQuery,
     folderSearchOpen,
     setFolderSearchOpen,
-    todoSearchOpen,
-    setTodoSearchOpen,
+    actionSearchOpen,
+    setActionSearchOpen,
   } = useListSearch();
   const isFolderSearch = routeState.pathname === "/folders";
-  const searchOpen = isFolderSearch ? folderSearchOpen : todoSearchOpen;
-  const setSearchOpen = isFolderSearch ? setFolderSearchOpen : setTodoSearchOpen;
+  const searchOpen = isFolderSearch ? folderSearchOpen : actionSearchOpen;
+  const setSearchOpen = isFolderSearch ? setFolderSearchOpen : setActionSearchOpen;
   const [searchMoving, setSearchMoving] = React.useState(false);
   const [reduceMotion, setReduceMotion] = React.useState(false);
   const searchProgress = React.useRef(new Animated.Value(searchOpen ? 1 : 0)).current;
@@ -126,7 +126,7 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
   React.useLayoutEffect(() => {
     const current = useListSearch.getState();
     const open =
-      routeState.pathname === "/folders" ? current.folderSearchOpen : current.todoSearchOpen;
+      routeState.pathname === "/folders" ? current.folderSearchOpen : current.actionSearchOpen;
     searchProgress.setValue(open ? 1 : 0);
     setSearchMoving(false);
   }, [routeState.pathname, routeState.isWideView, searchProgress]);
@@ -209,7 +209,7 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
     });
   }, [setSearchOpen]);
   const handleCloseListSearch = React.useCallback(() => {
-    (routeState.pathname === "/folders" ? setFolderQuery : setTodoQuery)("");
+    (routeState.pathname === "/folders" ? setFolderQuery : setActionQuery)("");
     setSearchMoving(true);
     Animated.timing(searchProgress, {
       toValue: 0,
@@ -229,7 +229,7 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
     routeState.pathname,
     searchProgress,
     setFolderQuery,
-    setTodoQuery,
+    setActionQuery,
     setSearchOpen,
   ]);
   useDocumentTitle(true);
@@ -483,7 +483,7 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
       routeState.pathname === "/home" ||
       routeState.pathname === "/links" ||
       routeState.pathname === "/folders" ||
-      routeState.pathname === "/todos" ||
+      routeState.pathname === "/actions" ||
       routeState.pathname === "/qr-scan" ||
       routeState.pathname.startsWith("/folders/");
 
@@ -657,7 +657,8 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const isMobileListSearch = routeState.pathname === "/folders" || routeState.pathname === "/todos";
+  const isMobileListSearch =
+    routeState.pathname === "/folders" || routeState.pathname === "/actions";
 
   return (
     <>
@@ -777,8 +778,8 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
                 onIconLayout={handleIconLayout}
                 inputRef={searchInputRef}
                 placeholder={isFolderSearch ? "폴더 검색" : "액션 검색"}
-                value={isFolderSearch ? folderQuery : todoQuery}
-                onChange={isFolderSearch ? setFolderQuery : setTodoQuery}
+                value={isFolderSearch ? folderQuery : actionQuery}
+                onChange={isFolderSearch ? setFolderQuery : setActionQuery}
                 onClose={handleCloseListSearch}
               />
             </Animated.View>

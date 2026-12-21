@@ -20,7 +20,7 @@ import Svg, {
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const AnimatedLine = Animated.createAnimatedComponent(Line);
 
-const GRADIENT_ID = "qlinkSplashGrey";
+const GRADIENT_ID = "arcalinkiSplashGrey";
 const GREY_STOPS = ["#6B7280", "#9BA0AB", "#D1D4DC"] as const;
 
 const HUB = { x: 48, y: 48 };

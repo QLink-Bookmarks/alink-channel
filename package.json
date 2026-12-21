@@ -1,6 +1,6 @@
 {
-  "name": "qlink-channel",
-  "version": "2.1.0",
+  "name": "arcalinki-channel",
+  "version": "2.2.0",
   "main": "expo-router/entry",
   "license": "MIT",
   "scripts": {

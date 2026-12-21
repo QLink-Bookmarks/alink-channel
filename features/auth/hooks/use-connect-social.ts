@@ -35,7 +35,7 @@ let naverInitialized = false;
 function ensureNaverInitialized() {
   if (naverInitialized) return;
   NaverLogin.initialize({
-    appName: "ALink",
+    appName: "ArcaLinki",
     consumerKey: process.env.EXPO_PUBLIC_NAVER_CLIENT_ID ?? "",
     consumerSecret: process.env.EXPO_PUBLIC_NAVER_CLIENT_SECRET ?? "",
     serviceUrlSchemeIOS: process.env.EXPO_PUBLIC_NAVER_URL_SCHEME ?? "",

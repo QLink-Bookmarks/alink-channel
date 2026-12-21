@@ -1,7 +1,7 @@
 import { Pressable, View } from "react-native";
 
 import { Text } from "@/components/ui/text";
-import type { TodoCountSummary } from "@/features/home/lib/link-card-mapper";
+import type { ActionCountSummary } from "@/features/home/lib/link-card-mapper";
 import { cn } from "@/lib/utils";
 
 import { formatTagLabel } from "../../lib/format-tag-label";
@@ -9,7 +9,7 @@ import type { ContentSnippet } from "../../types";
 import { LinkThumbnail } from "../link-thumbnail/link-thumbnail";
 import { HighlightedText } from "../snippet-text/highlighted-text";
 import { SnippetText, getSnippetLabel } from "../snippet-text/snippet-text";
-import { TodoCountBadge } from "./todo-count-badge";
+import { ActionCountBadge } from "./action-count-badge";
 
 import { type Href, Link } from "expo-router";
 
@@ -31,8 +31,8 @@ type LinkCardProps = {
   thumbnailAsset?: React.ComponentProps<typeof LinkThumbnail>["thumbnailAsset"];
   faviconUrl?: string | null;
   isVideo?: boolean;
-  /** Linked todo counts; null hides them. */
-  todoCounts?: TodoCountSummary | null;
+  /** Linked action counts; null hides them. */
+  actionCounts?: ActionCountSummary | null;
   /** One muted line under the domain (the page excerpt); null hides the line. */
   excerpt?: string | null;
   /** Search context shown in place of the excerpt, two lines, ranges in bold. */
@@ -57,10 +57,10 @@ type LinkCardProps = {
 
 /**
  * Link card: 16:9 image cell, then title (two lines), domain and status, an optional excerpt
- * line (or search context), tags and todo counts. Every other part below the image has a
+ * line (or search context), tags and action counts. Every other part below the image has a
  * fixed height; only the excerpt line comes and goes. The card fills the height of a column
  * parent (such as a grid cell), so cards side by side in a row match the tallest one, with the
- * tags and todo counts at the bottom.
+ * tags and action counts at the bottom.
  */
 function LinkCard({
   className,
@@ -71,7 +71,7 @@ function LinkCard({
   thumbnailAsset,
   faviconUrl,
   isVideo = false,
-  todoCounts,
+  actionCounts,
   excerpt,
   snippet,
   highlightQuery,
@@ -90,7 +90,7 @@ function LinkCard({
   const snippetLabel = snippet ? getSnippetLabel(snippet.text) : "";
   const body = (
     <Pressable
-      // No button role: the todo counts inside are a tooltip trigger, and a button must not
+      // No button role: the action counts inside are a tooltip trigger, and a button must not
       // contain another button on web.
       accessibilityRole={bodyHref ? "link" : undefined}
       accessibilityHint="상세 열기"
@@ -173,9 +173,9 @@ function LinkCard({
             </View>
           ))}
         </View>
-        {todoCounts ? (
-          <TodoCountBadge
-            summary={todoCounts}
+        {actionCounts ? (
+          <ActionCountBadge
+            summary={actionCounts}
             onPress={onPress}
           />
         ) : null}

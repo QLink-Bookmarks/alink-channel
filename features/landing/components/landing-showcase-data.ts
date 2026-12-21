@@ -23,7 +23,7 @@ export const SHOWCASE_SCENES: readonly ShowcaseScene[] = [
   {
     id: "archive",
     title: "Archive",
-    description: "흩어지는 링크, 어디서든 간단하게 에이링크로 아카이브",
+    description: "흩어지는 링크, 어디서든 간단하게 아카링키로 아카이브",
     background: "#E9ECF3",
     circle: "#AEB8D4",
     extension: {
@@ -32,7 +32,7 @@ export const SHOWCASE_SCENES: readonly ShowcaseScene[] = [
       mp4: require("@/assets/landing/showcase/extension/archive/archive-3-save-flow.mp4"),
       crop: [320, 280, 693, 520],
       wideCrop: [280, 290, 816, 510],
-      label: "YouTube 영상 페이지에서 에이링크 익스텐션 저장 폼을 연 데스크톱 화면",
+      label: "YouTube 영상 페이지에서 아카링키 익스텐션 저장 폼을 연 데스크톱 화면",
     },
     web: {
       still: require("@/assets/landing/showcase/web/archive/archive-1-form.png"),
@@ -45,7 +45,7 @@ export const SHOWCASE_SCENES: readonly ShowcaseScene[] = [
       still: require("@/assets/landing/showcase/ios/archive/archive-1-form.png"),
       webm: require("@/assets/landing/showcase/ios/archive/archive-3-save-flow.webm"),
       mp4: require("@/assets/landing/showcase/ios/archive/archive-3-save-flow.mp4"),
-      label: "iPhone에서 공유로 연 에이링크 저장 폼",
+      label: "iPhone에서 공유로 연 아카링키 저장 폼",
     },
   },
   {

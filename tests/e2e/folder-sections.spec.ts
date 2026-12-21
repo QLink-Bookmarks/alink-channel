@@ -198,7 +198,7 @@ test.describe("wide sidebar folder sections", () => {
     await toggle(page, "공유 폴더").click();
     await expect(toggle(page, "공유 폴더")).toHaveAttribute("aria-expanded", "true");
     await page.getByRole("button", { name: /^액션$/ }).click();
-    await expect(page).toHaveURL(/\/todos$/);
+    await expect(page).toHaveURL(/\/actions$/);
   });
 
   test("title shadows follow the scroll position of the open list", async ({ page }) => {
@@ -405,7 +405,7 @@ test.describe("wide sidebar folder sections", () => {
     for (const [name, url] of [
       [/^홈$/, /\/home$/],
       [/^링크$/, /\/links/],
-      [/^액션$/, /\/todos$/],
+      [/^액션$/, /\/actions$/],
     ] as const) {
       await page.getByRole("button", { name }).click();
       await expect(page).toHaveURL(url);
@@ -513,7 +513,7 @@ test.describe("wide sidebar folder states", () => {
     await expect(uncategorized(page)).toHaveAccessibleName("미분류");
     for (const [name, url] of [
       [/^링크$/, /\/links/],
-      [/^액션$/, /\/todos$/],
+      [/^액션$/, /\/actions$/],
       [/^홈$/, /\/home$/],
     ] as const) {
       await page.getByRole("button", { name }).click();
@@ -981,7 +981,7 @@ test.describe("wide sidebar at low heights", () => {
     for (const [name, url] of [
       [/^홈$/, /\/home$/],
       [/^링크$/, /\/links/],
-      [/^액션$/, /\/todos$/],
+      [/^액션$/, /\/actions$/],
       [/^미분류/, /\/folders\/0$/],
     ] as const) {
       await page.getByRole("button", { name }).click();
