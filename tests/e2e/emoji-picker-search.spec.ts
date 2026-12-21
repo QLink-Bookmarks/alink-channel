@@ -156,6 +156,38 @@ for (const viewport of viewportSizes) {
   }
 }
 
+test("the emoji area holds its size while the emoji index loads", async ({ page }) => {
+  test.skip(!isWideProject(), "Wide folder dialog");
+  await mockApi(page);
+  let releaseIndex!: () => void;
+  const indexCanLoad = new Promise<void>((resolve) => {
+    releaseIndex = resolve;
+  });
+  await page.route(
+    (url) => /\/emojibase-data\/(?:ko|en)\/data(?:\.json)?\.bundle$/.test(url.pathname),
+    async (route) => {
+      await indexCanLoad;
+      await route.continue();
+    },
+  );
+
+  try {
+    const { area, cells } = await openPicker(page, "create", true);
+    const spinner = area.getByRole("progressbar");
+    await expect(spinner).toBeVisible();
+    await waitForOverlayLayout(page);
+    await expect(spinner).toBeVisible();
+    const loadingSize = await pickerDimensions(area);
+
+    releaseIndex();
+    await expect(spinner).toHaveCount(0);
+    await expect(cells).toHaveCount(150);
+    expect(await pickerDimensions(area)).toEqual(loadingSize);
+  } finally {
+    releaseIndex();
+  }
+});
+
 test("the emoji area scrolls and loads more results without resizing", async ({ page }) => {
   test.skip(!isWideProject(), "Wide folder dialog");
   await mockApi(page);
