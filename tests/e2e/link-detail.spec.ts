@@ -161,7 +161,7 @@ test.describe("layout", () => {
     await expect(page.getByTestId("link-detail-refresh")).toBeVisible();
     const detail = page.getByTestId("link-detail");
     await expect(page.getByTestId("link-detail-url")).toHaveCount(0);
-    await expect(page.getByTestId("link-detail-actions")).toHaveCount(0);
+    await expect(detail.getByRole("button", { name: /^폴더 이동, 현재 / })).toHaveCount(0);
     await expect(detail.getByText(links[0].url, { exact: true })).toHaveCount(0);
     await expect(detail.getByText("원본 열기", { exact: true })).toHaveCount(0);
     await expect(detail.getByText("#React Native", { exact: true })).toBeVisible();
