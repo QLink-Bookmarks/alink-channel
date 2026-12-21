@@ -1,5 +1,5 @@
 import * as React from "react";
-import type { View } from "react-native";
+import { View } from "react-native";
 import type { GestureType } from "react-native-gesture-handler";
 import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -10,6 +10,7 @@ import { getThumbnailCandidatesFromMeta } from "@/features/links/lib/link-previe
 
 import { ArchivedSuccess } from "./archived-success";
 import {
+  createSharedFolder,
   createSharedLink,
   fetchFolders,
   fetchProviderModels,
@@ -39,12 +40,14 @@ import {
   type ShareStep,
   type ShareSubmitKind,
   UNCATEGORIZED_CHOICE,
+  toFolderChoice,
   toModelOptions,
 } from "./share-options";
 import { ShareProviderPopover } from "./share-provider-popover";
 import { ShareSheetFrame } from "./share-sheet-frame";
 import { DEFAULT_SHEET_HEIGHT, getFolderStepHeight } from "./share-sheet-height";
 import { ShareStepLayer, type ShareStepPosition } from "./share-step-layer";
+import { useShareKeyboard } from "./use-share-keyboard";
 
 import { close, openHostApp } from "expo-share-extension";
 import { Link2Off, LogIn } from "lucide-react-native/icons";
@@ -130,9 +133,11 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
   const sheetPanRef = React.useRef<GestureType>(undefined);
   const submitLockRef = React.useRef(false);
   const [availableHeight, setAvailableHeight] = React.useState(DEFAULT_SHEET_HEIGHT);
+  const [folderInputHeight, setFolderInputHeight] = React.useState(0);
   const [measuredHeights, setMeasuredHeights] = React.useState<MeasuredHeights>({});
   const isReducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
+  const { rootRef, handleRootLayout, overlap } = useShareKeyboard();
 
   React.useEffect(() => {
     let active = true;
@@ -255,6 +260,20 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
     setStep("main");
   }, []);
 
+  const handleCreateFolder = React.useCallback(async (name: string) => {
+    const created: Folder = {
+      id: await createSharedFolder(name),
+      name,
+      isPublic: false,
+      isShared: false,
+      shareCounts: 0,
+      linkCounts: 0,
+      myLinkCounts: 0,
+    };
+    setFolders((current) => [created, ...current]);
+    return toFolderChoice(created);
+  }, []);
+
   const handleToastHide = React.useCallback((key: number) => {
     setToastKey((current) => (current === key ? null : current));
   }, []);
@@ -286,16 +305,18 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
   }, [sharedUrl]);
 
   const hasBottomInset = insets.bottom > 0;
-  const paddingBottom = hasBottomInset ? insets.bottom + 8 : 16;
+  const paddingBottom = overlap > 0 ? 8 : hasBottomInset ? insets.bottom + 8 : 16;
   const folderStepHeight = React.useMemo(() => {
     const mineCount = folders.filter((entry) => !entry.isShared).length;
     const sharedCount = folders.length - mineCount;
     return getFolderStepHeight({
-      sectionRowCounts: [mineCount, sharedCount].filter((count) => count > 0),
+      mineCount,
+      sharedCount,
+      inputHeight: folderInputHeight,
       paddingBottom,
-      maxHeight: availableHeight,
+      maxHeight: overlap > 0 ? availableHeight : Math.min(availableHeight, DEFAULT_SHEET_HEIGHT),
     });
-  }, [availableHeight, folders, paddingBottom]);
+  }, [availableHeight, folderInputHeight, folders, overlap, paddingBottom]);
   const stepHeight = step === "folder" ? folderStepHeight : measuredHeights[step];
   const header = (
     <ShareLinkHeader
@@ -341,79 +362,88 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
   }
 
   return (
-    <ShareSheetFrame
-      contentHeight={stepHeight}
-      hasRoundedCorners={hasBottomInset}
-      isCompleting={hasSucceeded}
-      isDismissEnabled={!isInputLocked}
-      isReducedMotion={isReducedMotion}
-      isSwipeEnabled={step === "main" && !isInputLocked && !isProviderOpen}
-      overlay={hasSucceeded ? <ArchivedSuccess onFinished={handleFinished} /> : null}
-      panRef={sheetPanRef}
-      onAvailableHeightChange={setAvailableHeight}
-      onBackdropPress={isProviderOpen ? handleCloseProviders : undefined}
-      onDismiss={handleDismiss}
+    <View
+      ref={rootRef}
+      className="flex-1"
+      style={overlap > 0 ? { paddingTop: insets.top, paddingBottom: overlap } : undefined}
+      onLayout={handleRootLayout}
     >
-      <ShareStepLayer
+      <ShareSheetFrame
+        contentHeight={stepHeight}
+        hasRoundedCorners={hasBottomInset}
+        isCompleting={hasSucceeded}
+        isDismissEnabled={!isInputLocked}
         isReducedMotion={isReducedMotion}
-        maxHeight={availableHeight}
-        paddingBottom={paddingBottom}
-        position={getStepPosition("main", step)}
-        testID="share-step-main"
-        onHeightChange={handleMainHeight}
+        isSwipeEnabled={step === "main" && !isInputLocked && !isProviderOpen}
+        overlay={hasSucceeded ? <ArchivedSuccess onFinished={handleFinished} /> : null}
+        panRef={sheetPanRef}
+        onAvailableHeightChange={setAvailableHeight}
+        onBackdropPress={isProviderOpen ? handleCloseProviders : undefined}
+        onDismiss={handleDismiss}
       >
-        <ShareMainStep
-          failureToast={
-            toastKey === null ? null : (
-              <ShareFailureToast
-                message={SAVE_FAILURE_MESSAGE}
-                sheetPanRef={sheetPanRef}
-                showKey={toastKey}
-                onHide={handleToastHide}
-              />
-            )
-          }
-          folder={folder}
-          generateAction={generateAction}
-          header={header}
-          isLoading={phase === "loading"}
-          isLocked={hasSucceeded}
-          isProviderOpen={isProviderOpen}
-          model={model}
+        <ShareStepLayer
+          isReducedMotion={isReducedMotion}
+          maxHeight={availableHeight}
+          paddingBottom={paddingBottom}
+          position={getStepPosition("main", step)}
+          testID="share-step-main"
+          onHeightChange={handleMainHeight}
+        >
+          <ShareMainStep
+            failureToast={
+              toastKey === null ? null : (
+                <ShareFailureToast
+                  message={SAVE_FAILURE_MESSAGE}
+                  sheetPanRef={sheetPanRef}
+                  showKey={toastKey}
+                  onHide={handleToastHide}
+                />
+              )
+            }
+            folder={folder}
+            generateAction={generateAction}
+            header={header}
+            isLoading={phase === "loading"}
+            isLocked={hasSucceeded}
+            isProviderOpen={isProviderOpen}
+            model={model}
+            models={models}
+            providerTriggerRef={providerTriggerRef}
+            submitting={submitting}
+            onAiSave={handleAiSave}
+            onGenerateActionChange={handleGenerateActionChange}
+            onOpenFolder={handleOpenFolder}
+            onOpenProviders={handleOpenProviders}
+            onSave={handleSave}
+          />
+        </ShareStepLayer>
+        <ShareStepLayer
+          height={folderStepHeight}
+          isReducedMotion={isReducedMotion}
+          maxHeight={availableHeight}
+          paddingBottom={paddingBottom}
+          position={getStepPosition("folder", step)}
+          testID="share-step-folder"
+        >
+          <ShareFolderStep
+            folders={folders}
+            selectedFolderId={folder.id}
+            onBack={handleBack}
+            onCreate={handleCreateFolder}
+            onInputHeightChange={setFolderInputHeight}
+            onSelect={handleFolderSelect}
+          />
+        </ShareStepLayer>
+        <ShareProviderPopover
+          isOpen={isProviderOpen}
           models={models}
-          providerTriggerRef={providerTriggerRef}
-          submitting={submitting}
-          onAiSave={handleAiSave}
-          onGenerateActionChange={handleGenerateActionChange}
-          onOpenFolder={handleOpenFolder}
-          onOpenProviders={handleOpenProviders}
-          onSave={handleSave}
+          selectedKey={model?.key ?? null}
+          triggerRef={providerTriggerRef}
+          onClose={handleCloseProviders}
+          onSelect={handleProviderSelect}
         />
-      </ShareStepLayer>
-      <ShareStepLayer
-        height={folderStepHeight}
-        isReducedMotion={isReducedMotion}
-        maxHeight={availableHeight}
-        paddingBottom={paddingBottom}
-        position={getStepPosition("folder", step)}
-        testID="share-step-folder"
-      >
-        <ShareFolderStep
-          folders={folders}
-          selectedFolderId={folder.id}
-          onBack={handleBack}
-          onSelect={handleFolderSelect}
-        />
-      </ShareStepLayer>
-      <ShareProviderPopover
-        isOpen={isProviderOpen}
-        models={models}
-        selectedKey={model?.key ?? null}
-        triggerRef={providerTriggerRef}
-        onClose={handleCloseProviders}
-        onSelect={handleProviderSelect}
-      />
-    </ShareSheetFrame>
+      </ShareSheetFrame>
+    </View>
   );
 }
 

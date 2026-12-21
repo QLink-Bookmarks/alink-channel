@@ -26,6 +26,8 @@ type ShareStep = "main" | "folder";
 type ShareSubmitKind = "save" | "ai";
 
 const SAVE_FAILURE_MESSAGE = "저장에 실패했어요. 잠시 후 다시 시도해주세요";
+const CREATE_FOLDER_FAILURE = "폴더 생성에 실패했어요. 잠시 후 다시 시도해주세요.";
+const DUPLICATE_FOLDER_NAME = "같은 이름의 폴더가 이미 있어요";
 const UNCATEGORIZED_CHOICE: ShareFolderChoice = {
   id: null,
   name: UNCATEGORIZED_PICKER_OPTION.label,
@@ -61,6 +63,8 @@ function shouldShowUncategorizedHint(folder: ShareFolderChoice, models: ShareMod
 }
 
 export {
+  CREATE_FOLDER_FAILURE,
+  DUPLICATE_FOLDER_NAME,
   SAVE_FAILURE_MESSAGE,
   UNCATEGORIZED_CHOICE,
   shouldShowUncategorizedHint,
