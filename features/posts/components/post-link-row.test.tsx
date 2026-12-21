@@ -56,6 +56,7 @@ describe("PostLinkRow", () => {
   it.each([
     ["https://www.youtube.com/@channel", "https://www.youtube.com/favicon.ico"],
     ["https://example.com/article:12/", "https://example.com/favicon.ico"],
+    ["https://reader:pass@[2001:db8::1]:8443/@channel", "https://[2001:db8::1]:8443/favicon.ico"],
   ])("uses the hostname for %s", (destination, faviconUrl) => {
     render(
       <PostLinkRow

@@ -7,7 +7,7 @@ const POST_ID = 211;
 const TITLE = "공지 링크 확인";
 const LINK_LABEL = "기존 공지 링크";
 const LONG_LABEL = "긴 공지 링크 제목을 한 줄로 읽을 수 있어야 합니다. ".repeat(12).trim();
-const URL = "https://announcement.example/docs?a=one%7Ctwo#details";
+const URL = "https://announcement.example/@channel/docs:12?a=one%7Ctwo#details";
 const LONG_URL = "https://missing-icon.example/원래/주소?q=one%5Dtwo#details";
 const BARE_URL = "https://example.com/bare";
 const UNSAFE = "[link:예시|javascript:void(0)]";

@@ -15,12 +15,9 @@ type PostLinkRowProps = {
 };
 
 function getFaviconUrl(url: string) {
-  try {
-    const { host } = new URL(url);
-    return host ? `https://${host}/favicon.ico` : undefined;
-  } catch {
-    return undefined;
-  }
+  const authority = /^https?:\/\/([^/?#\\]+)/i.exec(url)?.[1];
+  const host = authority?.slice(authority.lastIndexOf("@") + 1);
+  return host ? `https://${host}/favicon.ico` : undefined;
 }
 
 function PostLinkIcon({ faviconUrl }: { faviconUrl?: string }) {
