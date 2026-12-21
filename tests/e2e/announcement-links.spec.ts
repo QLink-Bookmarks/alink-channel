@@ -13,11 +13,13 @@ const UNSAFE = "[link:예시|javascript:void(0)]";
 const BEFORE = "공지 링크 위의 본문입니다.";
 const AFTER = "공지 링크 아래의 본문입니다.";
 const FAVICON = "https://announcement.example/favicon.ico";
+const MISSING_FAVICON = "https://missing-icon.example/favicon.ico";
 const DESTINATIONS = [
   URL,
   new globalThis.URL(LONG_URL).href,
   "https://announcement.example/button",
 ];
+const DESTINATION_REQUESTS = DESTINATIONS.map((destination) => destination.split("#", 1)[0]);
 
 type Accent = "gray" | "pink" | "blue";
 type Theme = "light" | "dark";
@@ -75,25 +77,36 @@ async function openPost(
         }),
     },
   });
-  await page.route(FAVICON, async (route) => {
-    await faviconReady;
-    await route.fulfill({
-      contentType: "image/svg+xml",
-      body: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="blue"/></svg>',
-    });
+  const faviconSession = await page.context().newCDPSession(page);
+  faviconSession.on("Fetch.requestPaused", async ({ request, requestId }) => {
+    if (request.url === FAVICON) {
+      await faviconReady;
+      await faviconSession.send("Fetch.fulfillRequest", {
+        requestId,
+        responseCode: 200,
+        responseHeaders: [{ name: "Content-Type", value: "image/svg+xml" }],
+        body: Buffer.from(
+          '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="blue"/></svg>',
+        ).toString("base64"),
+      });
+      return;
+    }
+    await faviconSession.send("Fetch.fulfillRequest", { requestId, responseCode: 404 });
   });
-  await page.route("https://missing-icon.example/favicon.ico", (route) =>
-    route.fulfill({ status: 404 }),
-  );
+  await faviconSession.send("Fetch.enable", {
+    patterns: [FAVICON, MISSING_FAVICON].map((urlPattern) => ({ urlPattern })),
+  });
   await page.context().route(
-    (url) => DESTINATIONS.includes(url.href),
+    (url) => DESTINATION_REQUESTS.includes(url.href),
     (route) =>
       route.fulfill({
         contentType: "text/html",
         body: "<title>Opened announcement destination</title>",
       }),
   );
-  await page.goto(`${feedback ? "/feedbacks" : "/announcements"}/${POST_ID}`);
+  await page.goto(`${feedback ? "/feedbacks" : "/announcements"}/${POST_ID}`, {
+    waitUntil: "domcontentloaded",
+  });
   await expect(page.getByText(TITLE, { exact: true })).toBeVisible();
 }
 
