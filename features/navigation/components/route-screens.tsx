@@ -114,6 +114,7 @@ function AnnouncementDetailRouteScreen() {
     <PostDetailScreen
       postId={postId}
       backPath="/announcements"
+      showLinkIcons
     />
   );
 }
