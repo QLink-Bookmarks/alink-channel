@@ -668,15 +668,17 @@ function ResponsiveShell({ children }: { children: React.ReactNode }) {
           <AppHeader
             back={!isHome && routeState.showBackButton}
             onBack={handleBack}
-            className={isHome ? "web:max-[260px]:gap-0 web:max-[260px]:px-2" : undefined}
+            className={isHome ? "web:max-[260px]:gap-0 web:max-[260px]:px-1" : undefined}
             leftSlot={
               isHome ? (
-                <BrandHeader className="px-0 pt-0 web:max-[260px]:[&>*]:text-xl" />
+                <BrandHeader className="px-0 pt-0 web:max-[260px]:[&>*]:text-md" />
               ) : undefined
             }
             rightSlot={
               showAddLinkHeaderButton ? (
-                <View className="flex-row items-center gap-2">
+                <View
+                  className={cn("flex-row items-center gap-2", isHome && "web:max-[260px]:gap-1")}
+                >
                   <IconButton
                     accessibilityLabel="검색"
                     hitSlop={4}
