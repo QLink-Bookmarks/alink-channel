@@ -1,9 +1,4 @@
-import {
-  DEFAULT_SHEET_HEIGHT,
-  clampSheetHeight,
-  getFolderStepHeight,
-  getKeyboardOverlap,
-} from "./share-sheet-height";
+import { DEFAULT_SHEET_HEIGHT, clampSheetHeight, getFolderStepHeight } from "./share-sheet-height";
 
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock factories must require */
 jest.mock("react-native-worklets", () => require("react-native-worklets/src/mock"));
@@ -43,14 +38,6 @@ describe("getFolderStepHeight", () => {
     expect(
       getFolderStepHeight({ mineCount: 12, sharedCount: 0, paddingBottom: 42, maxHeight: 392 }),
     ).toBe(392);
-  });
-});
-
-describe("getKeyboardOverlap", () => {
-  it("uses the overlap with the extension viewport and handles a resized host", () => {
-    expect(getKeyboardOverlap(0, 852, 540)).toBe(312);
-    expect(getKeyboardOverlap(460, 392, 540)).toBe(312);
-    expect(getKeyboardOverlap(148, 392, 540)).toBe(0);
   });
 });
 

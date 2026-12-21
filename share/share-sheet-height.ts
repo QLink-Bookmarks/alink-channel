@@ -44,10 +44,6 @@ function getFolderStepHeight({
   return Math.min(base + UNCATEGORIZED_GAP + headers + tallestList, maxHeight);
 }
 
-function getKeyboardOverlap(rootTop: number, rootHeight: number, keyboardTop: number) {
-  return Math.min(rootHeight, Math.max(0, rootTop + rootHeight - keyboardTop));
-}
-
 function clampSheetHeight(height: number | undefined, containerHeight: number) {
   if (height == null || height <= 0) {
     return containerHeight;
@@ -55,11 +51,5 @@ function clampSheetHeight(height: number | undefined, containerHeight: number) {
   return Math.min(height, containerHeight);
 }
 
-export {
-  DEFAULT_SHEET_HEIGHT,
-  FOLDER_INPUT_ROW_HEIGHT,
-  clampSheetHeight,
-  getFolderStepHeight,
-  getKeyboardOverlap,
-};
+export { DEFAULT_SHEET_HEIGHT, FOLDER_INPUT_ROW_HEIGHT, clampSheetHeight, getFolderStepHeight };
 export type { FolderStepHeightInput };
