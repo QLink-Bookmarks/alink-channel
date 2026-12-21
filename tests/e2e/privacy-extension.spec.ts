@@ -6,6 +6,41 @@ import { mockApi, settingsHandler } from "./support/mock-api";
 const extensionTitle = "제9조 (크롬 익스텐션 「링크 메이트」)";
 const articleNumbers = Array.from({ length: 11 }, (_, index) => `제${index + 1}조`);
 
+test("the policy discloses saved-link views and how revisions are announced", async ({ page }) => {
+  await page.goto("/privacy");
+
+  const collection = page
+    .getByText("제1조 (수집하는 개인정보 항목)", { exact: true })
+    .locator("..");
+  const use = page.getByText("제2조 (개인정보의 이용 목적)", { exact: true }).locator("..");
+  const revisions = page.getByText("제11조 (본 방침의 변경)", { exact: true }).locator("..");
+
+  const collectionItem = collection.getByText("2.", { exact: true }).locator("..");
+  await expect(
+    collectionItem.getByText(
+      "이용자가 저장한 콘텐츠 — 저장한 링크(URL), QR 데이터, 메모 및 태그, 저장한 링크를 열어 본 기록(열람 시각)",
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await expect(collection.getByText(/^\d+\.$/)).toHaveCount(4);
+
+  const useItem = use.getByText("2.", { exact: true }).locator("..");
+  await expect(
+    useItem.getByText(
+      "이용자가 저장한 링크·콘텐츠의 AI 자동 요약·분류 및 태그 생성, 열람 기록을 바탕으로 한 자주 찾는 링크·잊고 있던 링크 안내",
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await expect(use.getByText(/^\d+\.$/)).toHaveCount(5);
+
+  await expect(
+    revisions.getByText(
+      "본 방침은 법령이나 서비스 내용의 변경에 따라 개정될 수 있으며, 개정 시 앱 또는 웹의 공지를 통해 안내됩니다.",
+      { exact: true },
+    ),
+  ).toBeVisible();
+});
+
 test("guests can read the extension privacy article after opening and reloading the policy", async ({
   page,
   isMobile,
