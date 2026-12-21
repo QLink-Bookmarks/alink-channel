@@ -84,7 +84,9 @@ function ShareFolderStep({
   }, []);
 
   const handleCancel = React.useCallback(() => {
-    if (!draftRef.current) return;
+    if (!draftRef.current) {
+      return;
+    }
     updateDraft(null);
     onInputHeightChange(0);
     Keyboard.dismiss();
@@ -119,17 +121,25 @@ function ShareFolderStep({
   );
 
   function handleChangeName(name: string) {
-    if (!draftRef.current || draftRef.current.name === name) return;
+    if (!draftRef.current || draftRef.current.name === name) {
+      return;
+    }
     updateDraft({ name, error: null });
     onInputHeightChange(FOLDER_INPUT_ROW_HEIGHT);
   }
 
   async function handleCreate(name?: string) {
-    if (creatingRef.current) return;
-    if (name !== undefined) handleChangeName(name);
+    if (creatingRef.current) {
+      return;
+    }
+    if (name !== undefined) {
+      handleChangeName(name);
+    }
     const current = draftRef.current;
     const trimmed = current?.name.trim();
-    if (!current || !trimmed) return;
+    if (!current || !trimmed) {
+      return;
+    }
     const submittedDraft = { name: current.name, error: null };
     updateDraft(submittedDraft);
     onInputHeightChange(FOLDER_INPUT_ROW_HEIGHT);
@@ -137,7 +147,9 @@ function ShareFolderStep({
     setIsCreating(true);
     try {
       const choice = await onCreate(trimmed);
-      if (draftRef.current === submittedDraft) handleSelect(choice);
+      if (draftRef.current === submittedDraft) {
+        handleSelect(choice);
+      }
     } catch (error) {
       if (draftRef.current === submittedDraft) {
         updateDraft({
@@ -153,7 +165,9 @@ function ShareFolderStep({
   }
 
   function handleInputLayout({ nativeEvent }: LayoutChangeEvent) {
-    if (draftRef.current) onInputHeightChange(nativeEvent.layout.height);
+    if (draftRef.current) {
+      onInputHeightChange(nativeEvent.layout.height);
+    }
   }
 
   const renderRow = React.useCallback(
