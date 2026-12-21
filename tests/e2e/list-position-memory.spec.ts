@@ -54,7 +54,7 @@ function buildFixtures() {
     links.map((link) => [
       link.id,
       makeDetail(link, {
-        todos: actions
+        actions: actions
           .filter((action) => action.linkId === link.id)
           .map(({ id, title, reminderAt, completedAt }) => ({
             id,

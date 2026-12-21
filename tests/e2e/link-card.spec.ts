@@ -27,7 +27,7 @@ const VIDEO = makeLink({
   isVideo: true,
   isFavorite: true,
   tags: ["React Native", "애니메이션"],
-  todoCounts: { open: 3, dueSoon: 1, overdue: 1, completed: 0 },
+  actionCounts: { open: 3, dueSoon: 1, overdue: 1, completed: 0 },
 });
 const PHOTO = makeLink({
   id: 2,
@@ -35,7 +35,7 @@ const PHOTO = makeLink({
   title:
     "TanStack Query v5 마이그레이션 정리 — 객체 시그니처, isPending, gcTime, 무한 스크롤 쿼리까지 바뀐 점을 한 번에 훑어보는 아주 긴 제목",
   tags: ["React Query", "프론트엔드", "마이그레이션", "아주 긴 태그 이름 하나", "더보기", "끝"],
-  todoCounts: { open: 0, dueSoon: 0, overdue: 0, completed: 0 },
+  actionCounts: { open: 0, dueSoon: 0, overdue: 0, completed: 0 },
 });
 const FAVICON_ONLY = makeLink({
   id: 3,
@@ -45,7 +45,7 @@ const FAVICON_ONLY = makeLink({
   faviconUrl: GOOD_FAVICON,
   status: "G",
   workModel: null,
-  todoCounts: { open: 0, dueSoon: 0, overdue: 0, completed: 2 },
+  actionCounts: { open: 0, dueSoon: 0, overdue: 0, completed: 2 },
 });
 const BROKEN = makeLink({
   id: 4,
@@ -54,7 +54,7 @@ const BROKEN = makeLink({
   thumbnailUrl: BROKEN_IMAGE,
   status: "F",
   workModel: "gpt-4o-mini",
-  todoCounts: { open: 1, dueSoon: 0, overdue: 0, completed: 0 },
+  actionCounts: { open: 1, dueSoon: 0, overdue: 0, completed: 0 },
 });
 const DOMAIN_ONLY = makeLink({
   id: 5,

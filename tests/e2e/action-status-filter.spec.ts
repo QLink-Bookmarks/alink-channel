@@ -64,7 +64,7 @@ async function mockActions(page: Page, actions = buildActions(), handlers = {}) 
     links: [LINK],
     details: {
       [LINK.id]: makeDetail(LINK, {
-        todos: actions.map(({ id, title, reminderAt, completedAt }) => ({
+        actions: actions.map(({ id, title, reminderAt, completedAt }) => ({
           id,
           title,
           reminderAt,

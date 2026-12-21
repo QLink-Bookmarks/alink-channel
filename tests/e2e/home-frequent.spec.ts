@@ -15,7 +15,7 @@ const title = "자주 찾는 링크";
 const introduction = "최근 2주 이내에 자주 찾았던 링크에요";
 const moreHint = `더보기를 눌러 ${title} 전체 목록을 확인해보세요`;
 const summaryPath = "**/api/users/me/home";
-const summary = { linkCount: 5, favoriteCount: 0, recentLinkCount: 5, dueTodoCount: 0 };
+const summary = { linkCount: 5, favoriteCount: 0, recentLinkCount: 5, dueActionCount: 0 };
 const section = (page: Page) => page.getByRole("region", { name: title });
 const cards = (page: Page) => section(page).getByRole("link");
 const more = (page: Page) => section(page).getByRole("button", { name: `${title} 더보기` });

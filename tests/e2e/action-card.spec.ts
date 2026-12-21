@@ -79,13 +79,13 @@ function buildFixtures() {
     actions
       .filter((action) => action.linkId === linkId)
       .map(({ id, title, reminderAt, completedAt }) => ({ id, title, reminderAt, completedAt }));
-  withImage.todoCounts = countActions(detailActions(1));
-  noImage.todoCounts = countActions(detailActions(2));
+  withImage.actionCounts = countActions(detailActions(1));
+  noImage.actionCounts = countActions(detailActions(2));
   return {
     links: [withImage, noImage],
     details: {
-      1: makeDetail(withImage, { todos: detailActions(1) }),
-      2: makeDetail(noImage, { todos: detailActions(2) }),
+      1: makeDetail(withImage, { actions: detailActions(1) }),
+      2: makeDetail(noImage, { actions: detailActions(2) }),
     },
     actions,
   };
@@ -257,10 +257,10 @@ function buildSectionFixtures() {
     reminderAt,
     completedAt,
   }));
-  link.todoCounts = countActions(detailActions);
+  link.actionCounts = countActions(detailActions);
   return {
     links: [link],
-    details: { 3: makeDetail(link, { todos: detailActions }) },
+    details: { 3: makeDetail(link, { actions: detailActions }) },
     actions,
   };
 }
@@ -499,8 +499,8 @@ function buildScheduleFixtures() {
     reminderAt,
     completedAt,
   }));
-  link.todoCounts = countActions(detailActions);
-  return { links: [link], details: { 4: makeDetail(link, { todos: detailActions }) }, actions };
+  link.actionCounts = countActions(detailActions);
+  return { links: [link], details: { 4: makeDetail(link, { actions: detailActions }) }, actions };
 }
 
 /** The rgb() a CSS colour token resolves to on the current theme. */

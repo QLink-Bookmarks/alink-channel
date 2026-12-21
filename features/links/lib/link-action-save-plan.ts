@@ -177,9 +177,9 @@ function planActionSave(
 }
 
 function getRejectedActionDraftId(plan: ActionSavePlan, target: string | null | undefined) {
-  const match = /^(todosToCreate|todosToUpdate)\[(0|[1-9]\d*)\]$/.exec(target ?? "");
+  const match = /^(?:todos|actions)(ToCreate|ToUpdate)\[(0|[1-9]\d*)\]$/.exec(target ?? "");
   if (!match) return undefined;
-  const ids = match[1] === "todosToCreate" ? plan.createDraftIds : plan.updateDraftIds;
+  const ids = match[1] === "ToCreate" ? plan.createDraftIds : plan.updateDraftIds;
   return ids[Number(match[2])];
 }
 

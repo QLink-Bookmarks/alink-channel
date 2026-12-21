@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import { countActions, envelope, type mockApi } from "./mock-api";
 
 type MockState = Awaited<ReturnType<typeof mockApi>>;
-type DetailAction = MockState["details"][number]["todos"][number];
+type DetailAction = MockState["details"][number]["actions"][number];
 type ActionContent = Omit<DetailAction, "id" | "completedAt">;
 
 type ActionWriteControl = {
@@ -55,16 +55,12 @@ async function mockActionWrites(
       if (fail) return reject(500, "SERVER_ERROR");
       const detail = state.details[linkId];
       if (!detail) return reject(404, "TODO_404_0002");
-      const {
-        todosToCreate: actionsToCreate,
-        todosToUpdate: actionsToUpdate,
-        todoIdsToDelete: actionIdsToDelete,
-      } = body as {
-        todosToCreate: ActionContent[];
-        todosToUpdate: (ActionContent & { id: number })[];
-        todoIdsToDelete: number[];
+      const { actionsToCreate, actionsToUpdate, actionIdsToDelete } = body as {
+        actionsToCreate: ActionContent[];
+        actionsToUpdate: (ActionContent & { id: number })[];
+        actionIdsToDelete: number[];
       };
-      const existing = new Map(detail.todos.map((action) => [action.id, action]));
+      const existing = new Map(detail.actions.map((action) => [action.id, action]));
       const missingDelete = actionIdsToDelete.findIndex((id) => !existing.has(id));
       if (missingDelete >= 0) {
         return reject(404, "TODO_404_0003", `todoIdsToDelete[${missingDelete}]`);
@@ -91,8 +87,8 @@ async function mockActionWrites(
         id: nextId++,
         completedAt: null,
       }));
-      detail.todos = [
-        ...detail.todos
+      detail.actions = [
+        ...detail.actions
           .filter((action) => !actionIdsToDelete.includes(action.id))
           .map((action) => ({ ...action, ...updates.get(action.id) })),
         ...created,
@@ -111,9 +107,9 @@ async function mockActionWrites(
         })),
       ];
       state.links = state.links.map((link) =>
-        link.id === linkId ? { ...link, todoCounts: countActions(detail.todos) } : link,
+        link.id === linkId ? { ...link, actionCounts: countActions(detail.actions) } : link,
       );
-      return route.fulfill({ json: envelope({ todos: detail.todos }) });
+      return route.fulfill({ json: envelope({ actions: detail.actions }) });
     },
   );
 

@@ -80,7 +80,7 @@ async function setup(page: Page, actions: MockAction[]) {
   }));
   return mockApi(page, {
     links: [link],
-    details: { [link.id]: makeDetail(link, { todos: detailActions }) },
+    details: { [link.id]: makeDetail(link, { actions: detailActions }) },
     actions,
   });
 }
@@ -322,7 +322,7 @@ test("skips the action request at zero and hides the section if the fetched list
         linkCount: 1,
         favoriteCount: 1,
         recentLinkCount: 0,
-        dueTodoCount: 1,
+        dueActionCount: 1,
       }),
     }),
   );

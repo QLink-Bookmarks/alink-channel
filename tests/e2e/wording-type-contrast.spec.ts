@@ -83,12 +83,12 @@ function buildFixtures() {
     reminderAt,
     completedAt,
   }));
-  link.todoCounts = countActions(detailActions);
+  link.actionCounts = countActions(detailActions);
   return {
     links: [link, longLink],
     details: {
-      1: makeDetail(link, { todos: detailActions }),
-      2: makeDetail(longLink, { todos: [] }),
+      1: makeDetail(link, { actions: detailActions }),
+      2: makeDetail(longLink, { actions: [] }),
     },
     actions,
   };

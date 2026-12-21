@@ -478,7 +478,7 @@ for (const { entry, expectedReturn } of [
       isVideo: false,
       content: { excerpt: null },
       access: "PUBLIC",
-      todos: null,
+      actions: null,
     };
     const accessTokens: (string | undefined)[] = [];
     await page.route(
@@ -636,7 +636,7 @@ for (const { label, href, fromLink } of [
                 isVideo: false,
                 content: { excerpt: null },
                 access: "PUBLIC",
-                todos: null,
+                actions: null,
               }
             : { id: folder.id, name: folder.name, emoji: folder.emoji, myLinkCounts: 0 };
           return json(route, envelope(read));

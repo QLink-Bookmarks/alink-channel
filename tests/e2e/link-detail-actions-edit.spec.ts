@@ -458,9 +458,11 @@ test.describe("editing actions in place", () => {
     expect(
       state.requests.find((r) => r.method === "PATCH" && r.path === "/api/links/1/actions")?.body,
     ).toMatchObject({
-      todosToCreate: [{ title: "공항 픽업 예약" }],
-      todosToUpdate: [{ id: 22, title: "항공권 최저가 확인", repeatDays: null, reminderAt: null }],
-      todoIdsToDelete: [23],
+      actionsToCreate: [{ title: "공항 픽업 예약" }],
+      actionsToUpdate: [
+        { id: 22, title: "항공권 최저가 확인", repeatDays: null, reminderAt: null },
+      ],
+      actionIdsToDelete: [23],
     });
     await expect(card(page, "항공권 최저가 확인")).toBeVisible();
     await expect(card(page, "항공권 최저가 확인").getByTestId("action-item-reminder")).toHaveCount(
@@ -494,7 +496,7 @@ test.describe("editing actions in place", () => {
     await expect(row.getByText("이미 지난 시간이에요", { exact: true })).toHaveCount(0);
     await row.getByPlaceholder("액션 제목").fill("물때 확인함");
     await expect(page.getByTestId("action-error-summary")).toHaveCount(0);
-    const reminderAt = state.details[4].todos[0].reminderAt;
+    const reminderAt = state.details[4].actions[0].reminderAt;
     await editorRow(page, "물때 확인함").getByRole("checkbox", { name: "완료 표시" }).click();
     await expect(page.getByTestId("action-error-summary")).toHaveCount(0);
     await page.getByTestId("link-detail-actions-save").click();
@@ -510,7 +512,7 @@ test.describe("editing actions in place", () => {
       "/api/actions/41/completed",
     ]);
     expect(requests[0].body).toMatchObject({
-      todosToUpdate: [{ id: 41, title: "물때 확인함", reminderAt }],
+      actionsToUpdate: [{ id: 41, title: "물때 확인함", reminderAt }],
     });
     await expect(card(page, "물때 확인함").getByRole("checkbox")).toHaveAccessibleName(
       "완료 취소, 물때 확인함",
@@ -526,13 +528,13 @@ test.describe("editing actions in place", () => {
     await openDetail(page, 4);
     await card(page, "물때 확인").getByTestId("action-item-title").click();
     const input = editorRow(page, "물때 확인").getByPlaceholder("액션 제목");
-    const reminderAt = state.details[4].todos[0].reminderAt;
+    const reminderAt = state.details[4].actions[0].reminderAt;
     await input.fill("물때 확인 완");
     await page.keyboard.insertText("료");
     await expect(page.getByTestId("action-error-summary")).toHaveCount(0);
     await page.getByTestId("link-detail-actions-save").click();
     await expect(card(page, "물때 확인 완료")).toContainText("(지남)");
-    expect(state.details[4].todos[0]).toMatchObject({ title: "물때 확인 완료", reminderAt });
+    expect(state.details[4].actions[0]).toMatchObject({ title: "물때 확인 완료", reminderAt });
   });
 
   test("a changed past time blocks saving until reverted", async ({ page }) => {
@@ -541,7 +543,7 @@ test.describe("editing actions in place", () => {
     yesterday.setDate(yesterday.getDate() - 1);
     yesterday.setHours(9, 0, 0, 0);
     const reminderAt = yesterday.toISOString();
-    state.details[4].todos[0].reminderAt = reminderAt;
+    state.details[4].actions[0].reminderAt = reminderAt;
     await openDetail(page, 4);
     await card(page, "물때 확인").getByTestId("action-item-title").click();
     const row = editorRow(page, "물때 확인");
@@ -561,7 +563,7 @@ test.describe("editing actions in place", () => {
     await expect(row.getByText("이미 지난 시간이에요", { exact: true })).toHaveCount(0);
     await save.click();
     await expect(card(page, "물때 확인")).toContainText("(지남)");
-    expect(state.details[4].todos[0].reminderAt).toBe(reminderAt);
+    expect(state.details[4].actions[0].reminderAt).toBe(reminderAt);
   });
 
   test("saving unchanged closes the editor without writing, and deleting all leaves the add button", async ({
@@ -581,7 +583,7 @@ test.describe("editing actions in place", () => {
     await expect(editor(page)).toHaveCount(0);
     await expect(actionsRow(page).getByTestId(/^action-item(-overdue)?$/)).toHaveCount(0);
     await expect(actionsRow(page).getByRole("button", { name: "액션 추가" })).toBeVisible();
-    expect(state.details[4].todos).toEqual([]);
+    expect(state.details[4].actions).toEqual([]);
   });
 
   test("title-only changes keep the recurring schedule from another timezone", async ({ page }) => {
@@ -597,7 +599,7 @@ test.describe("editing actions in place", () => {
     await expect(card(page, "항공권 가격 비교").getByTestId("action-item-reminder")).toHaveText(
       label,
     );
-    expect(state.details[1].todos.find(({ id }) => id === 22)).toEqual({
+    expect(state.details[1].actions.find(({ id }) => id === 22)).toEqual({
       ...FULL_ACTIONS[1],
       title: "항공권 가격 비교",
     });
@@ -613,7 +615,7 @@ test.describe("editing actions in place", () => {
     await expect(
       editor(page).getByText("액션 제목을 입력해 주세요", { exact: true }),
     ).toBeVisible();
-    expect(state.details[1].todos).toEqual(FULL_ACTIONS);
+    expect(state.details[1].actions).toEqual(FULL_ACTIONS);
     expect(writes(state)).toHaveLength(0);
   });
 
@@ -629,7 +631,7 @@ test.describe("editing actions in place", () => {
     await expect(page.getByText(SAVE_FAILED)).toBeVisible();
     await expect(editor(page).getByPlaceholder("액션 제목")).toHaveValue("연결 복구 후 저장");
     await expect(page.getByTestId("action-error-summary")).toHaveCount(0);
-    expect(state.details[2].todos).toEqual([]);
+    expect(state.details[2].actions).toEqual([]);
     await page.unroute(batch, offline);
     await page.getByTestId("link-detail-actions-save").click();
     await expect(card(page, "연결 복구 후 저장")).toBeVisible();
@@ -743,7 +745,7 @@ test.describe("editing actions in place", () => {
     await page.getByTestId("link-detail-actions-save").click();
     await expect(editor(page)).toHaveCount(0);
     expect(writes(state)).toEqual(["PATCH /api/links/2/actions", "PATCH /api/links/2/actions"]);
-    expect(state.details[2].todos.map(({ title }) => title)).toEqual(["첫 액션", "둘째 액션!"]);
+    expect(state.details[2].actions.map(({ title }) => title)).toEqual(["첫 액션", "둘째 액션!"]);
     await expect(card(page, "첫 액션")).toHaveCount(1);
     await expect(card(page, "둘째 액션!")).toHaveCount(1);
   });
@@ -762,7 +764,7 @@ test.describe("editing actions in place", () => {
     await editorRow(page, "숙소 2박 결제").getByRole("button", { name: "액션 삭제" }).click();
     await actionsRow(page).getByRole("button", { name: "액션 추가" }).click();
     await editor(page).getByPlaceholder("액션 제목").last().fill("새 액션");
-    state.details[1].todos = state.details[1].todos.filter((action) => action.id !== 21);
+    state.details[1].actions = state.details[1].actions.filter((action) => action.id !== 21);
 
     const save = page.getByTestId("link-detail-actions-save");
     const summary = page.getByTestId("action-error-summary");
@@ -779,7 +781,7 @@ test.describe("editing actions in place", () => {
       await expect(editorRow(page, "새 액션")).toBeVisible();
       await expect(editorRow(page, "숙소 2박 결제")).toHaveCount(0);
       expect(writes(state)).toHaveLength(attempt);
-      expect(state.details[1].todos).toEqual(FULL_ACTIONS.slice(1));
+      expect(state.details[1].actions).toEqual(FULL_ACTIONS.slice(1));
       expect(state.requests.filter((request) => request.path.endsWith("/completed"))).toHaveLength(
         0,
       );
@@ -815,7 +817,7 @@ test.describe("editing actions in place", () => {
       await editorRow(page, "항공권 가격 확인").getByRole("checkbox").click();
       await actionsRow(page).getByRole("button", { name: "액션 추가" }).click();
       await editor(page).getByPlaceholder("액션 제목").last().fill("저장하지 못한 새 액션");
-      state.details[1].todos = state.details[1].todos.filter((action) => action.id !== 21);
+      state.details[1].actions = state.details[1].actions.filter((action) => action.id !== 21);
       await page.getByTestId("link-detail-actions-save").click();
       await expect(page.getByText("액션을 확인해주세요.", { exact: true })).toBeVisible();
       if (exit === "cancel") await page.getByTestId("link-detail-actions-cancel").click();
@@ -836,13 +838,13 @@ test.describe("editing actions in place", () => {
     await card(page, "렌터카 예약 확인").getByTestId("action-item-title").click();
     await editorRow(page, "렌터카 예약 확인").getByRole("button", { name: "액션 삭제" }).click();
     await editorRow(page, "항공권 가격 확인").getByPlaceholder("액션 제목").fill("다른 수정");
-    state.details[1].todos = state.details[1].todos.filter((action) => action.id !== 21);
+    state.details[1].actions = state.details[1].actions.filter((action) => action.id !== 21);
     for (const attempt of [1, 2]) {
       await page.getByTestId("link-detail-actions-save").click();
       await expect(page.getByText(SAVE_FAILED)).toBeVisible();
       await expect(page.getByTestId("action-error-summary")).toHaveCount(0);
       expect(writes(state)).toHaveLength(attempt);
-      expect(state.details[1].todos).toEqual(FULL_ACTIONS.slice(1));
+      expect(state.details[1].actions).toEqual(FULL_ACTIONS.slice(1));
     }
     await page.getByTestId("link-detail-actions-cancel").click();
     await expect(card(page, "항공권 가격 확인")).toBeVisible();
@@ -855,7 +857,7 @@ test.describe("editing actions in place", () => {
     if (!isWideProject()) await page.setViewportSize({ width: 320, height: 844 });
     const { state } = await setUpDetail(page);
     const longTitle = "공항 셔틀 첫차, 렌터카 반납 장소와 주차 요금까지 한 번에 확인하기";
-    state.details[1].todos = [
+    state.details[1].actions = [
       ...Array.from({ length: 11 }, (_, index) => ({
         id: 100 + index,
         title: `여행 준비 ${index + 1}`,
@@ -867,7 +869,7 @@ test.describe("editing actions in place", () => {
     await openDetail(page, 1);
     await card(page, longTitle).getByTestId("action-item-title").click();
     await editorRow(page, longTitle).getByPlaceholder("액션 제목").fill(`${longTitle}!`);
-    state.details[1].todos = state.details[1].todos.filter((action) => action.id !== 111);
+    state.details[1].actions = state.details[1].actions.filter((action) => action.id !== 111);
     const save = page.getByTestId("link-detail-actions-save");
     const alert = page.getByText("액션을 확인해주세요.", { exact: true });
     await save.click();
@@ -921,9 +923,9 @@ test.describe("editing actions in place", () => {
     await page.getByTestId("link-detail-actions-save").click();
     await expect(page.getByText(SAVE_FAILED)).toBeVisible();
     await expect(page.getByTestId("action-error-summary")).toHaveCount(0);
-    const created = state.details[1].todos.find((action) => action.title === "픽업 완료");
+    const created = state.details[1].actions.find((action) => action.title === "픽업 완료");
     expect(created?.completedAt).toBeNull();
-    expect(state.details[1].todos.find((action) => action.id === 21)?.title).toBe(
+    expect(state.details[1].actions.find((action) => action.id === 21)?.title).toBe(
       "렌터카 확인 변경",
     );
     await page.getByTestId("link-detail-actions-save").click();

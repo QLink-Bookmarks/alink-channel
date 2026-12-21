@@ -375,7 +375,7 @@ test("handles loading, retry and empty states on direct list entry", async ({ pa
       json: envelope({
         linkCount: 1,
         favoriteCount: 0,
-        dueTodoCount: 0,
+        dueActionCount: 0,
         recentLinkCount: 1,
         forgottenLinkCount: 1,
       }),

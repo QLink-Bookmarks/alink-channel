@@ -35,7 +35,7 @@ function buildFixtures() {
     folderName: "공부",
     folderEmoji: "📚",
     tags: ["React Native"],
-    todoCounts: countActions(DETAIL_ACTIONS),
+    actionCounts: countActions(DETAIL_ACTIONS),
   });
   const tall = makeLink({
     id: 2,
@@ -70,7 +70,7 @@ function buildFixtures() {
   });
   const links: MockLink[] = [video, tall, noImage, broken, shared];
   const details: Record<number, MockDetail> = {
-    1: makeDetail(video, { memo: "12분부터 핵심 예제", todos: DETAIL_ACTIONS }),
+    1: makeDetail(video, { memo: "12분부터 핵심 예제", actions: DETAIL_ACTIONS }),
     2: makeDetail(tall),
     3: makeDetail(noImage, { summary: null }),
     4: makeDetail(broken),
@@ -752,7 +752,7 @@ test.describe("action cards and saving edits (#27)", () => {
     ];
     await mockApi(page, {
       links,
-      details: { ...details, [link.id]: { ...details[link.id], todos: longActions } },
+      details: { ...details, [link.id]: { ...details[link.id], actions: longActions } },
     });
     await openDetail(page, 1);
     const section = page.getByTestId("link-detail-actions");

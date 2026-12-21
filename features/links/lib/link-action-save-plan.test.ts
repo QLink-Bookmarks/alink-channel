@@ -118,7 +118,16 @@ describe("planActionSave", () => {
     });
     expect(getRejectedActionDraftId(plan, "todosToCreate[0]")).toBe(fresh.id);
     expect(getRejectedActionDraftId(plan, "todosToUpdate[0]")).toBe(2);
-    for (const target of [null, "todosToUpdate[2]", "todosToUpdate[-1]", "todoIdsToDelete[0]"]) {
+    expect(getRejectedActionDraftId(plan, "actionsToCreate[0]")).toBe(fresh.id);
+    expect(getRejectedActionDraftId(plan, "actionsToUpdate[0]")).toBe(2);
+    for (const target of [
+      null,
+      "todosToUpdate[2]",
+      "actionsToUpdate[2]",
+      "todosToUpdate[-1]",
+      "todoIdsToDelete[0]",
+      "actionIdsToDelete[0]",
+    ]) {
       expect(getRejectedActionDraftId(plan, target)).toBeUndefined();
     }
   });

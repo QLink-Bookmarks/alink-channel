@@ -61,7 +61,7 @@ async function mockPublicFolder(page: Page) {
           isVideo: false,
           content: { excerpt: null },
           access: "PUBLIC",
-          todos: null,
+          actions: null,
         });
       } else if (url.pathname.endsWith("/links")) {
         const next = url.searchParams.has("cursor");

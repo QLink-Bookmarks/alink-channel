@@ -151,7 +151,7 @@ async function createSharedLink(input: {
     tags: [],
     sourceType: "INPUT",
     folderId: input.folderId,
-    todos: [],
+    actions: [],
   };
   return authed<CreateLinkResponse>({ method: "post", url: "/api/links", data: body });
 }
@@ -172,7 +172,7 @@ async function requestSharedAiSummary(input: {
     folderId: input.folderId,
     userProviderId: input.userProviderId,
     modelId: input.modelId,
-    generateTodo: input.generateAction,
+    generateAction: input.generateAction,
   };
   return authed<AiSummaryResponse>({ method: "put", url: "/api/links/ai", data: body });
 }

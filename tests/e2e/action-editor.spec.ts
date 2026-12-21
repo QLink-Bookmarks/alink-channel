@@ -399,7 +399,7 @@ test.describe("action editor in the create form (wide)", () => {
     await saveButton(page).click();
     await expect.poll(() => server.linkCreates.length).toBe(1);
     expect(server.linkCreates[0]).toMatchObject({
-      todos: [
+      actions: [
         expect.objectContaining({ title: "렌터카 예약" }),
         expect.objectContaining({ title: "숙소 2박 결제" }),
       ],
@@ -458,7 +458,7 @@ test.describe("action editor in the create form (wide)", () => {
     await saveButton(page).click();
     await expect.poll(() => server.linkCreates.length).toBe(1);
     expect(server.linkCreates[0]).toMatchObject({
-      todos: [expect.objectContaining({ title: "남길 액션", reminderAt: null })],
+      actions: [expect.objectContaining({ title: "남길 액션", reminderAt: null })],
     });
   });
 
@@ -484,7 +484,7 @@ test.describe("action editor in the link detail (mobile)", () => {
     page,
   }) => {
     const link = makeLink({ id: 2, url: LINK_URL, title: "액션 편집 확인" });
-    await mockApi(page, { links: [link], details: { 2: makeDetail(link, { todos: [] }) } });
+    await mockApi(page, { links: [link], details: { 2: makeDetail(link, { actions: [] }) } });
     await page.goto("/links/2");
     // #74: the 액션 row's + 추가 opens the editor in place with a new row.
     await page

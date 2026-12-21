@@ -718,7 +718,7 @@ test("keeps an explicit private link and its action when the folder is reselecte
     .toMatchObject({
       folderId: folder.id,
       isPublic: false,
-      todos: [{ title: "나만 볼 할 일" }],
+      actions: [{ title: "나만 볼 할 일" }],
     });
 });
 
@@ -873,7 +873,7 @@ for (const kind of [
       if (needsPrivateWrite) {
         expect(request.body).toMatchObject({ id: newLink.id, title: null });
         expect(request.body).not.toHaveProperty("memo");
-        expect(request.body).not.toHaveProperty("todos");
+        expect(request.body).not.toHaveProperty("actions");
         expect(state.requests.indexOf(request)).toBeGreaterThan(
           state.requests.indexOf(creates()[0]),
         );
@@ -890,7 +890,7 @@ for (const kind of [
         sourceType: "INPUT",
         tags: [],
         title: "example.com/private-ai",
-        todos: [{ title: "숨길 액션" }],
+        actions: [{ title: "숨길 액션" }],
         url,
       });
     }

@@ -464,9 +464,9 @@ test.describe("leaving the detail action editor, wide (#88)", () => {
         method: "PATCH",
         path: "/api/links/1/actions",
         body: {
-          todosToCreate: [],
-          todosToUpdate: [expect.objectContaining({ id: 21, title: EDITED })],
-          todoIdsToDelete: [],
+          actionsToCreate: [],
+          actionsToUpdate: [expect.objectContaining({ id: 21, title: EDITED })],
+          actionIdsToDelete: [],
         },
       }),
     ]);

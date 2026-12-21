@@ -105,7 +105,7 @@ describe("share extension API", () => {
         folderId: null,
         userProviderId: 101,
         modelId: 12,
-        generateTodo: true,
+        generateAction: true,
       },
     });
 
@@ -119,7 +119,7 @@ describe("share extension API", () => {
       thumbnailUrl: null,
     });
     expect(lastRequest().body).toEqual(
-      expect.objectContaining({ folderId: 7, title: "한라산", generateTodo: false }),
+      expect.objectContaining({ folderId: 7, title: "한라산", generateAction: false }),
     );
   });
 });

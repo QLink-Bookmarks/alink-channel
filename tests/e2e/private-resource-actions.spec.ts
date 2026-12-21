@@ -49,7 +49,7 @@ for (const [role, actorId] of [
         ownerId: entry.ownerId,
         title: entry.title,
         isPublic: true,
-        todoCounts: { open: 1, dueSoon: 0, overdue: 0, completed: 0 },
+        actionCounts: { open: 1, dueSoon: 0, overdue: 0, completed: 0 },
       }),
     );
     const details = Object.fromEntries(
@@ -57,7 +57,7 @@ for (const [role, actorId] of [
         entry.id,
         makeDetail(rows[index], {
           isOwner: actorId === entry.ownerId,
-          todos: [
+          actions: [
             { id: entry.actionId, title: entry.actionTitle, completedAt: null, reminderAt: null },
           ],
         }),
@@ -84,17 +84,17 @@ for (const [role, actorId] of [
           entries.map((entry) => [
             `PATCH /api/links/${entry.id}/actions`,
             (route: Route) => {
-              const { todosToUpdate: actionsToUpdate } = route.request().postDataJSON();
+              const { actionsToUpdate } = route.request().postDataJSON();
               expect(actionsToUpdate).toHaveLength(1);
               const [{ id, title }] = actionsToUpdate;
               expect(id).toBe(entry.actionId);
               writes.push(title);
               const updated = {
                 ...details[entry.id],
-                todos: [{ ...details[entry.id].todos[0], title }],
+                actions: [{ ...details[entry.id].actions[0], title }],
               };
               details[entry.id] = updated;
-              return route.fulfill({ json: envelope({ todos: updated.todos }) });
+              return route.fulfill({ json: envelope({ actions: updated.actions }) });
             },
           ]),
         ),
@@ -145,7 +145,7 @@ for (const [role, actorId] of [
               ...folderFields,
               content: { excerpt: null },
               access: "PUBLIC",
-              todos: null,
+              actions: null,
             }),
           });
         });

@@ -56,7 +56,7 @@ function detailOf(server: AiServer): MockDetail {
   return makeDetail(linkItem(server), {
     summary: server.summary,
     memo: server.memo,
-    todos: server.actions,
+    actions: server.actions,
   });
 }
 
@@ -96,7 +96,7 @@ async function setUpAiServer(page: Page): Promise<AiServer> {
     if (path === "/api/links/ai" && method === "PUT") {
       const body = request.postDataJSON() as {
         memo?: string | null;
-        todos?: Omit<StoredAction, "id" | "completedAt">[] | null;
+        actions?: Omit<StoredAction, "id" | "completedAt">[] | null;
       };
       server.aiRequests.push(body);
       await new Promise((resolve) => setTimeout(resolve, server.aiDelayMs));
@@ -106,20 +106,20 @@ async function setUpAiServer(page: Page): Promise<AiServer> {
       }
       server.isLinkCreated = true;
       server.memo = body.memo ?? null;
-      server.actions = storedActions(body.todos ?? []);
+      server.actions = storedActions(body.actions ?? []);
       await respond({ id: LINK_ID });
       return true;
     }
     if (path === "/api/links" && method === "POST") {
       const body = request.postDataJSON() as {
         memo?: string;
-        todos: Omit<StoredAction, "id" | "completedAt">[];
+        actions: Omit<StoredAction, "id" | "completedAt">[];
       };
       server.linkCreates.push(body);
       await new Promise((resolve) => setTimeout(resolve, server.saveDelayMs));
       server.isLinkCreated = true;
       server.memo = body.memo ?? null;
-      server.actions = storedActions(body.todos);
+      server.actions = storedActions(body.actions);
       await respond({ id: LINK_ID }, 201);
       return true;
     }
@@ -135,7 +135,7 @@ async function setUpAiServer(page: Page): Promise<AiServer> {
     // AI 정리 must not save the memo or actions in follow-up calls; these only record.
     if (path === `/api/links/${LINK_ID}` && method === "PATCH") {
       server.memoPatches.push(request.postDataJSON() as Record<string, unknown>);
-      await respond({ folderId: null, memo: server.memo, tags: [], todos: server.actions });
+      await respond({ folderId: null, memo: server.memo, tags: [], actions: server.actions });
       return true;
     }
     if (path === `/api/links/${LINK_ID}/actions` && method === "PATCH") {
@@ -146,7 +146,7 @@ async function setUpAiServer(page: Page): Promise<AiServer> {
       server.actionPatches.push(body);
       server.actions.push(
         ...storedActions(
-          body.todosToCreate.map((action) => ({
+          body.actionsToCreate.map((action) => ({
             title: action.title,
             reminderAt: action.reminderAt ?? null,
             repeatUntil: action.repeatUntil ?? null,
@@ -155,7 +155,7 @@ async function setUpAiServer(page: Page): Promise<AiServer> {
           })),
         ),
       );
-      await respond({ todos: server.actions });
+      await respond({ actions: server.actions });
       return true;
     }
     if (path === "/api/actions" && method === "POST") {
@@ -346,7 +346,7 @@ test.describe("AI 정리 sends the memo and actions typed in the wide form (#67)
     expect(server.aiRequests[0]).toMatchObject({
       url: LINK_URL,
       memo: MEMO,
-      todos: [
+      actions: [
         {
           title: "회의 자료 읽기",
           reminderAt,
@@ -392,9 +392,9 @@ test.describe("AI 정리 sends the memo and actions typed in the wide form (#67)
 
     await expectOnNewLinkDetail(page);
     expect(server.aiRequests[0]).toMatchObject({
-      generateTodo: true,
+      generateAction: true,
       memo: MEMO,
-      todos: [expect.objectContaining({ title: "직접 쓴 액션" })],
+      actions: [expect.objectContaining({ title: "직접 쓴 액션" })],
     });
     await expect(page.getByTestId("link-detail-actions").getByText("직접 쓴 액션")).toBeVisible();
 
@@ -602,9 +602,9 @@ test.describe("AI 정리 sends the memo and actions typed in the wide form (#67)
     expect(server.actionPosts).toHaveLength(0);
     expect(server.actionPatches).toEqual([
       {
-        todosToCreate: [expect.objectContaining({ title: "새로 쓴 액션" })],
-        todosToUpdate: [],
-        todoIdsToDelete: [],
+        actionsToCreate: [expect.objectContaining({ title: "새로 쓴 액션" })],
+        actionsToUpdate: [],
+        actionIdsToDelete: [],
       },
     ]);
     await expect(
@@ -642,7 +642,7 @@ test.describe("AI 정리 sends the memo and actions typed in the wide form (#67)
     expect(server.linkCreates).toEqual([
       expect.objectContaining({
         memo: MEMO,
-        todos: [expect.objectContaining({ title: "저장으로 만든 액션", reminderAt: null })],
+        actions: [expect.objectContaining({ title: "저장으로 만든 액션", reminderAt: null })],
       }),
     ]);
     expect(server.aiRequests).toHaveLength(0);
@@ -666,6 +666,6 @@ test("AI 정리 without a memo or actions leaves both fields out and opens the n
   await expectOnNewLinkDetail(page);
   expect(server.aiRequests).toHaveLength(1);
   expect(server.aiRequests[0]).not.toHaveProperty("memo");
-  expect(server.aiRequests[0]).not.toHaveProperty("todos");
+  expect(server.aiRequests[0]).not.toHaveProperty("actions");
   expectNoFollowUpSaves(server);
 });

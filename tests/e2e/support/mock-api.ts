@@ -28,7 +28,7 @@ type MockLink = {
   folderName: string | null;
   folderEmoji: string | null;
   createdAt: string;
-  todoCounts: ActionCounts;
+  actionCounts: ActionCounts;
   /** Who put the link in; the signed-in user (1) when omitted. */
   ownerId?: number;
 };
@@ -44,14 +44,14 @@ type MockDetailAction = {
   repeatTimezone?: string | null;
 };
 
-type MockDetail = Omit<MockLink, "todoCounts"> & {
+type MockDetail = Omit<MockLink, "actionCounts"> & {
   access: "MEMBER";
   isOwner?: boolean;
   aiFailure?: AiFailure | null;
   summary: string | null;
   memo: string | null;
   sourceType: "INPUT" | "QR";
-  todos: MockDetailAction[];
+  actions: MockDetailAction[];
 };
 
 type MockAction = {
@@ -291,13 +291,13 @@ function makeLink(overrides: Partial<MockLink> & Pick<MockLink, "id">): MockLink
     folderName: null,
     folderEmoji: null,
     createdAt: "2026-10-29T10:00:00.000Z",
-    todoCounts: { open: 0, dueSoon: 0, overdue: 0, completed: 0 },
+    actionCounts: { open: 0, dueSoon: 0, overdue: 0, completed: 0 },
     ...overrides,
   };
 }
 
 function makeDetail(link: MockLink, overrides: Partial<MockDetail> = {}): MockDetail {
-  const { todoCounts: _actionCounts, ...rest } = link;
+  const { actionCounts: _actionCounts, ...rest } = link;
   return {
     ...rest,
     access: "MEMBER",
@@ -305,7 +305,7 @@ function makeDetail(link: MockLink, overrides: Partial<MockDetail> = {}): MockDe
     summary: "요약 문장",
     memo: null,
     sourceType: "INPUT",
-    todos: [],
+    actions: [],
     ...overrides,
   };
 }
@@ -800,7 +800,7 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
             linkCount: state.links.length,
             favoriteCount: state.links.filter((link) => link.isFavorite).length,
             recentLinkCount: state.links.filter((link) => isRecentLink(link, now)).length,
-            dueTodoCount: state.actions.filter((action) => isDueAction(action, now)).length,
+            dueActionCount: state.actions.filter((action) => isDueAction(action, now)).length,
             failedLinkCount: state.links.filter(
               (link) => link.status === "F" && isMockLinkOwner(link),
             ).length,
@@ -996,7 +996,7 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
         const forgotten = url.searchParams.getAll("isForgotten");
         const owner = url.searchParams.getAll("isOwner");
         const status = url.searchParams.getAll("status");
-        const includeActions = url.searchParams.getAll("includeTodos");
+        const includeActions = url.searchParams.getAll("includeActions");
         if (
           (isRecent != null && isRecent !== "true" && isRecent !== "false") ||
           status.length > 1 ||
@@ -1030,7 +1030,7 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
           includeActions[0] === "false"
             ? page.contents.map((link) => ({
                 ...link,
-                todoCounts: { open: 0, dueSoon: 0, overdue: 0, completed: 0 },
+                actionCounts: { open: 0, dueSoon: 0, overdue: 0, completed: 0 },
               }))
             : page.contents;
         return json(scroll(contents, page.nextCursor));
@@ -1296,12 +1296,12 @@ async function mockApi(page: Page, options: MockApiOptions = {}) {
           action.id === id ? { ...action, completedAt } : action,
         );
         for (const detail of Object.values(state.details)) {
-          if (!detail.todos.some((action) => action.id === id)) continue;
-          detail.todos = detail.todos.map((action) =>
+          if (!detail.actions.some((action) => action.id === id)) continue;
+          detail.actions = detail.actions.map((action) =>
             action.id === id ? { ...action, completedAt } : action,
           );
           state.links = state.links.map((link) =>
-            link.id === detail.id ? { ...link, todoCounts: countActions(detail.todos) } : link,
+            link.id === detail.id ? { ...link, actionCounts: countActions(detail.actions) } : link,
           );
         }
         return json(envelope({ completedAt }));

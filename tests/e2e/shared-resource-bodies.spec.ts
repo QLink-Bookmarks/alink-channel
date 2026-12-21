@@ -60,7 +60,7 @@ const membersRows = publicRows.map((row, index) => ({
 const details = {
   [publicVideo.id]: makeDetail(membersRows[0], {
     memo: "회원만 보는 메모",
-    todos: [{ id: 302, title: action, completedAt: null, reminderAt: null }],
+    actions: [{ id: 302, title: action, completedAt: null, reminderAt: null }],
   }),
 };
 
@@ -107,7 +107,7 @@ for (const member of [true, false]) {
             ...folderFields,
             content: { excerpt: savedExcerpt },
             access: "PUBLIC",
-            todos: null,
+            actions: null,
           }),
         });
       },
@@ -367,7 +367,7 @@ for (const role of ["guest", "outsider", "former-member-owner"] as const) {
               title,
               content: { excerpt },
               access: "PUBLIC",
-              todos: null,
+              actions: null,
             };
       return route.fulfill({ json: envelope(data) });
     });
@@ -439,7 +439,7 @@ for (const withdrawal of ["404", "public-projection"] as const) {
         });
       }
       const data = withdrawn
-        ? { ...publicVideo, ...folderFields, content: { excerpt }, access: "PUBLIC", todos: null }
+        ? { ...publicVideo, ...folderFields, content: { excerpt }, access: "PUBLIC", actions: null }
         : { ...details[publicVideo.id], isOwner: true };
       return route.fulfill({ json: envelope(data) });
     });

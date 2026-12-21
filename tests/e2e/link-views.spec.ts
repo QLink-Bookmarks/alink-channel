@@ -227,7 +227,7 @@ test("opens non-member public links without recording views even when signed in"
 }) => {
   const folderId = 120;
   const folderName = "공개 산책 폴더";
-  const publicDetail = { ...detail, folderId, folderName, access: "PUBLIC", todos: null };
+  const publicDetail = { ...detail, folderId, folderName, access: "PUBLIC", actions: null };
   const state = await mockApi(page);
   await page.route(
     (url) =>

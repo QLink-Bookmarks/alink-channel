@@ -52,7 +52,7 @@ export function buildDetailFixtures() {
     folderEmoji: "☕",
     tags: ["제주", "여행코스", "렌터카"],
     workModel: "gemini-2.5-flash",
-    todoCounts: countActions(FULL_ACTIONS),
+    actionCounts: countActions(FULL_ACTIONS),
   });
   const bare = makeLink({
     id: 2,
@@ -82,7 +82,7 @@ export function buildDetailFixtures() {
     title: "협재 해수욕장 주차·물때 정보",
     tags: ["제주"],
     workModel: "claude-sonnet-4",
-    todoCounts: countActions(overdueActions),
+    actionCounts: countActions(overdueActions),
   });
   const aiOnly = makeLink({
     id: 5,
@@ -100,7 +100,7 @@ export function buildDetailFixtures() {
       summary:
         "제주 동쪽에서 서쪽으로 돌며 성산일출봉·쇠소깍·협재를 묶은 2박 3일 코스와 실제 비용.",
       memo: "연말 연휴에 갈 때 참고.\n둘째 날 숙소는 성산 쪽으로.",
-      todos: FULL_ACTIONS,
+      actions: FULL_ACTIONS,
       content: { excerpt: EXCERPT, isPending: false },
     } as Partial<MockDetail>),
     2: makeDetail(bare, {
@@ -108,7 +108,7 @@ export function buildDetailFixtures() {
       content: { excerpt: EXCERPT, isPending: false },
     } as Partial<MockDetail>),
     3: makeDetail(progress, { summary: null }),
-    4: makeDetail(overdue, { summary: "물때표 보는 법과 주차장 세 곳.", todos: overdueActions }),
+    4: makeDetail(overdue, { summary: "물때표 보는 법과 주차장 세 곳.", actions: overdueActions }),
     5: makeDetail(aiOnly, {
       summary: "v4에서 v5로 옮길 때 바뀌는 이름과 옵션을 한 장으로 정리했다.",
     }),
