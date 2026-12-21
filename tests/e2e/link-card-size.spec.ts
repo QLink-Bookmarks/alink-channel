@@ -50,7 +50,7 @@ const EDGE_LINKS: MockLink[] = [
   makeLink({
     id: 203,
     title: "액션이 있는 카드",
-    todoCounts: { open: 12, dueSoon: 3, overdue: 2, completed: 1 },
+    actionCounts: { open: 12, dueSoon: 3, overdue: 2, completed: 1 },
   }),
   makeLink({ id: 204, title: "썸네일 없는 카드", thumbnailUrl: null, faviconUrl: null }),
   makeLink({ id: 205, title: "썸네일 깨진 카드", thumbnailUrl: BROKEN_IMAGE }),
@@ -94,7 +94,7 @@ async function pickSize(page: Page, label: "작게" | "크게") {
 }
 
 /** Wide: the sidebar button. Phones: the bottom tab, which has no button role. */
-function navItem(page: Page, label: "설정" | "홈") {
+function navItem(page: Page, label: "설정" | "링크") {
   return isWideProject()
     ? page.getByRole("button", { name: label, exact: true }).first()
     : page.getByText(label, { exact: true }).last();
@@ -105,8 +105,8 @@ async function openSettings(page: Page) {
   await expect(page.getByTestId("settings-link-card-size")).toBeVisible();
 }
 
-async function openHome(page: Page) {
-  await navItem(page, "홈").click();
+async function openLinks(page: Page) {
+  await navItem(page, "링크").click();
   await expect(cards(page).first()).toBeVisible();
 }
 
@@ -144,7 +144,7 @@ test.describe("settings row", () => {
     expect(await storedSize(page)).toBeNull();
   });
 
-  test("wide: a new 화면 표시 section under 프로필 holds only 링크 카드 크기, with 작게 selected at first", async ({
+  test("wide: 화면 표시 under 프로필 includes 링크 카드 크기 with 작게 selected at first", async ({
     page,
   }) => {
     test.skip(!isWideProject(), "wide settings");
@@ -167,7 +167,7 @@ test.describe("settings row", () => {
     // Mode and accent stay in the sidebar palette, not in this section.
     await expect(page.getByRole("switch", { name: "다크 모드" })).toHaveCount(0);
     const displayCard = row.locator("xpath=..");
-    await expect(displayCard.locator("> *")).toHaveCount(1);
+    await expect(displayCard.getByTestId("settings-entry-screen")).toBeVisible();
   });
 
   test("pressing a size selects only that one and saves it on this device", async ({ page }) => {
@@ -183,43 +183,43 @@ test.describe("settings row", () => {
 });
 
 test.describe("columns", () => {
-  test("before any choice: a 390 phone home shows one column, a 1280 wide home's 최근 저장 four", async ({
+  test("before any choice: a 390px link list shows one column and a 1280px list shows four", async ({
     page,
   }) => {
     await setup(page);
-    await page.goto("/home");
+    await page.goto("/links");
     await expectColumns(page, isWideProject() ? 4 : 1);
   });
 
   test("phones: 작게 gives two columns at 375 and 390, 크게 brings back one", async ({ page }) => {
     test.skip(isWideProject(), "mobile layout");
     await setup(page);
-    await page.goto("/home");
+    await page.goto("/links");
     await openSettings(page);
     await pickSize(page, "작게");
-    await openHome(page);
+    await openLinks(page);
     await expectColumns(page, 2);
     await page.setViewportSize({ width: 375, height: 812 });
     await expectColumns(page, 2);
 
     await openSettings(page);
     await pickSize(page, "크게");
-    await openHome(page);
+    await openLinks(page);
     await expectColumns(page, 1);
   });
 
-  test("1280 wide home: 크게 gives two columns in 최근 저장, 작게 four", async ({ page }) => {
+  test("1280px link list: 크게 gives two columns and 작게 four", async ({ page }) => {
     test.skip(!isWideProject(), "wide layout");
     await setup(page);
-    await page.goto("/home");
+    await page.goto("/links");
     await openSettings(page);
     await pickSize(page, "크게");
-    await openHome(page);
+    await openLinks(page);
     await expectColumns(page, 2);
 
     await openSettings(page);
     await pickSize(page, "작게");
-    await openHome(page);
+    await openLinks(page);
     await expectColumns(page, 4);
   });
 
@@ -248,12 +248,12 @@ test.describe("columns", () => {
     }
   });
 
-  test("phones: search results on home use the chosen size", async ({ page }) => {
-    test.skip(isWideProject(), "the mobile home search shows cards");
+  test("phones: search results in the link tab use the chosen size", async ({ page }) => {
+    test.skip(isWideProject(), "the mobile link search shows cards");
     await setup(page);
     await page.goto("/settings");
     await pickSize(page, "작게");
-    await page.goto("/home");
+    await page.goto("/links");
     await page.getByPlaceholder("링크 · 요약 · 태그 검색…").fill("링크");
     await expect(cards(page).first()).toBeVisible();
     await expect(page.getByTestId("link-card-title").first()).toContainText("링크");
@@ -261,7 +261,7 @@ test.describe("columns", () => {
 
     await page.goto("/settings");
     await pickSize(page, "크게");
-    await page.goto("/home");
+    await page.goto("/links");
     await page.getByPlaceholder("링크 · 요약 · 태그 검색…").fill("링크");
     await expectColumns(page, 1);
   });
@@ -333,7 +333,7 @@ test.describe("columns", () => {
     expect((await cards(page).first().boundingBox())!.width).toBeCloseTo(before!.width, 0);
   });
 
-  test("768px: 작게 four and 크게 two; widening to 769 switches to the wide home with the wide rule", async ({
+  test("768px: 작게 four and 크게 two; widening to 769 switches to the wide list with the wide rule", async ({
     page,
   }) => {
     test.skip(!isWideProject(), "resizes a desktop browser");
@@ -346,7 +346,7 @@ test.describe("columns", () => {
       await page.setViewportSize({ width: 768, height: 1000 });
       await page.goto("/settings");
       await pickSize(page, label);
-      await page.goto("/home");
+      await page.goto("/links");
       await expect(page.getByPlaceholder("링크 · 요약 · 태그 검색…")).toBeVisible();
       await expectColumns(page, columns);
 
@@ -365,7 +365,7 @@ test.describe("columns", () => {
     await page.setViewportSize({ width: 320, height: 700 });
     await page.goto("/settings");
     await pickSize(page, "작게");
-    await page.goto("/home");
+    await page.goto("/links");
     await expectColumns(page, 1);
     const box = await cards(page).first().boundingBox();
     expect(box!.x).toBeGreaterThanOrEqual(0);
@@ -398,7 +398,7 @@ test.describe("columns", () => {
     });
     await page.goto("/settings");
     await pickSize(page, isWideProject() ? "크게" : "작게");
-    await page.goto(isWideProject() ? "/links" : "/home");
+    await page.goto(isWideProject() ? "/links" : "/links");
     const skeletons = grid(page).getByTestId("link-card-skeleton");
     await expect(skeletons.first()).toBeVisible();
     const expected = await expectedColumns(
@@ -425,7 +425,7 @@ test.describe("columns", () => {
     ] as const) {
       await page.goto("/settings");
       await pickSize(page, label);
-      await page.goto(isWideProject() ? "/links" : "/home");
+      await page.goto(isWideProject() ? "/links" : "/links");
       await expect(cards(page)).toHaveCount(1);
       const gridBox = (await grid(page).boundingBox())!;
       const cardBox = (await cards(page).first().boundingBox())!;
@@ -443,7 +443,7 @@ test.describe("card content on wide", () => {
   }) => {
     test.skip(!isWideProject(), "wide layout");
     await setup(page, EDGE_LINKS);
-    await page.goto("/home");
+    await page.goto("/links");
     await expect(cards(page)).toHaveCount(EDGE_LINKS.length);
     await expectColumns(page, 4);
 
@@ -463,7 +463,7 @@ test.describe("card content in two small columns", () => {
     await setup(page, EDGE_LINKS);
     await page.goto("/settings");
     await pickSize(page, "작게");
-    await page.goto("/home");
+    await page.goto("/links");
     await expect(cards(page)).toHaveCount(EDGE_LINKS.length);
     await expectColumns(page, 2);
 
@@ -527,7 +527,7 @@ test.describe("card heights in a row", () => {
     await setup(page, [WITH_EXCERPT, WITHOUT_EXCERPT]);
     await page.goto("/settings");
     await pickSize(page, "작게");
-    await page.goto("/home");
+    await page.goto("/links");
     await expect(cards(page)).toHaveCount(2);
     await expectColumns(page, 2);
 
@@ -554,7 +554,7 @@ test.describe("card heights in a row", () => {
   test("phones: in one column each card keeps its own height", async ({ page }) => {
     test.skip(isWideProject(), "one column on a phone");
     await setup(page, [WITH_EXCERPT, WITHOUT_EXCERPT]);
-    await page.goto("/home");
+    await page.goto("/links");
     await expect(cards(page)).toHaveCount(2);
     await expectColumns(page, 1);
 
@@ -598,7 +598,7 @@ test.describe("short lists", () => {
         await setup(page, SHORT_LINKS.slice(0, count));
         await page.goto("/settings");
         await pickSize(page, size);
-        await page.goto(isWideProject() ? "/links" : "/home");
+        await page.goto(isWideProject() ? "/links" : "/links");
         await expect(cards(page)).toHaveCount(count);
         const columns = !isWideProject() && size === "크게" ? 1 : count;
         await expectColumns(page, columns);
@@ -628,49 +628,49 @@ test.describe("keeping the choice", () => {
     await pickSize(page, "작게");
     await page.reload();
     await expect(sizeOption(page, "작게")).toHaveAttribute("aria-checked", "true");
-    await page.goto("/home");
+    await page.goto("/links");
     await expectColumns(page, isWideProject() ? 4 : 2);
     await page.close();
 
     const next = await context.newPage();
     await setup(next);
-    await next.goto("/home");
+    await next.goto("/links");
     await expectColumns(next, isWideProject() ? 4 : 2);
     await next.goto("/settings");
     await expect(sizeOption(next, "작게")).toHaveAttribute("aria-checked", "true");
   });
 
-  test("signing out and back in on this device keeps the chosen size", async ({ page }) => {
+  test("signing out resets the device choice to the layout default", async ({ page }) => {
     await setup(page);
     await page.goto("/settings");
     await pickSize(page, isWideProject() ? "크게" : "작게");
     await page.getByRole("button", { name: "로그아웃", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "로그아웃" }).click();
-    await expect(page.getByText("로그아웃 되었어요")).toBeVisible();
-    expect(await storedSize(page)).toBe(isWideProject() ? "large" : "small");
+    await expect(page.getByTestId("toast-card").getByText("로그아웃 되었어요")).toBeVisible();
+    expect(await storedSize(page)).toBeNull();
 
     // The mock signs the page back in on the next load.
-    await page.goto("/home");
-    await expectColumns(page, 2);
+    await page.goto("/links");
+    await expectColumns(page, isWideProject() ? 4 : 1);
     await page.goto("/settings");
-    await expect(sizeOption(page, isWideProject() ? "크게" : "작게")).toHaveAttribute(
+    await expect(sizeOption(page, isWideProject() ? "작게" : "크게")).toHaveAttribute(
       "aria-checked",
       "true",
     );
   });
 
-  test("changing the size after scrolling home leaves a scrollable list without overlaps", async ({
+  test("changing the size after scrolling the link list leaves a scrollable list without overlaps", async ({
     page,
   }) => {
-    test.skip(isWideProject(), "the mobile home scrolls its cards");
+    test.skip(isWideProject(), "the mobile link tab scrolls its cards");
     await setup(page);
-    await page.goto("/home");
+    await page.goto("/links");
     await expectColumns(page, 1);
     await cards(page).nth(8).scrollIntoViewIfNeeded();
 
     await openSettings(page);
     await pickSize(page, "작게");
-    await openHome(page);
+    await openLinks(page);
     await expectColumns(page, 2);
     const overlaps = await cards(page).evaluateAll((nodes) => {
       const rects = nodes.map((node) => node.getBoundingClientRect());
@@ -695,7 +695,7 @@ test.describe("keeping the choice", () => {
     page,
   }) => {
     await setup(page);
-    await page.goto("/home");
+    await page.goto("/links");
     await openSettings(page);
     const order = ["작게", "크게", "작게", "크게", "작게", "크게", "작게"] as const;
     for (const label of order) {
@@ -704,7 +704,7 @@ test.describe("keeping the choice", () => {
     await expect(sizeOption(page, "작게")).toHaveAttribute("aria-checked", "true");
     await expect(sizeOption(page, "크게")).toHaveAttribute("aria-checked", "false");
     expect(await storedSize(page)).toBe("small");
-    await openHome(page);
+    await openLinks(page);
     await expectColumns(page, isWideProject() ? 4 : 2);
   });
 

@@ -129,7 +129,7 @@ describe("useFolderRemovalSuccess finish", () => {
   it("also invalidates actions and notifications after deleting links", () => {
     const { result } = renderSuccessHook("wide");
     act(() => result.current.finish({ toast: "폴더를 삭제했어요.", hasDeletedLinks: true }));
-    expect(mockEvents).toContain('invalidate:["todos","list"]');
+    expect(mockEvents).toContain('invalidate:["actions","list"]');
     expect(mockEvents).toContain('invalidate:["notifications"]');
   });
 

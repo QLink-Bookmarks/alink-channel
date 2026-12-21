@@ -3,9 +3,9 @@ import { type Locator, type Page, type Route, expect, test } from "@playwright/t
 import { isWideProject } from "./support/helpers";
 import {
   HOUR_MS,
+  type MockAction,
   type MockFolder,
-  type MockTodo,
-  countTodos,
+  countActions,
   iso,
   makeDetail,
   makeLink,
@@ -19,7 +19,7 @@ import {
   makeImportRecord,
 } from "./support/mock-import-api";
 
-// #47: the todo feature is called 액션 everywhere, Korean wraps at spaces on the web,
+// #47: the action feature is called 액션 everywhere, Korean wraps at spaces on the web,
 // no functional text is under 11px, status colours meet AA, and the dialog × is a 44px button.
 
 type Theme = "light" | "dark";
@@ -65,32 +65,32 @@ function buildFixtures() {
     title: LONG_TITLE,
     tags: [LONG_TAG, "react"],
   });
-  const todos: MockTodo[] = [
+  const actions: MockAction[] = [
     { id: 21, title: "토요일 2시 방문", reminderAt: iso(-3 * HOUR_MS), completedAt: null },
     { id: 22, title: "범위 정리", reminderAt: iso(5 * HOUR_MS), completedAt: null },
     { id: 23, title: "팀원에게 공유", reminderAt: null, completedAt: null },
-  ].map((todo) => ({
-    ...todo,
+  ].map((action) => ({
+    ...action,
     linkId: 1,
     linkUrl: link.url,
     linkTitle: link.title,
     linkThumbnailUrl: null,
     linkFaviconUrl: null,
   }));
-  const detailTodos = todos.map(({ id, title, reminderAt, completedAt }) => ({
+  const detailActions = actions.map(({ id, title, reminderAt, completedAt }) => ({
     id,
     title,
     reminderAt,
     completedAt,
   }));
-  link.todoCounts = countTodos(detailTodos);
+  link.actionCounts = countActions(detailActions);
   return {
     links: [link, longLink],
     details: {
-      1: makeDetail(link, { todos: detailTodos }),
-      2: makeDetail(longLink, { todos: [] }),
+      1: makeDetail(link, { actions: detailActions }),
+      2: makeDetail(longLink, { actions: [] }),
     },
-    todos,
+    actions,
   };
 }
 
@@ -141,7 +141,7 @@ function importRecords(): MockImportRecord[] {
 type SetupOptions = {
   theme?: Theme;
   accent?: Accent;
-  todos?: MockTodo[];
+  actions?: MockAction[];
   failFolders?: boolean;
   handlers?: Record<string, (route: Route) => unknown>;
 };
@@ -167,7 +167,7 @@ async function setupWith(page: Page, options: SetupOptions) {
   const fixtures = buildFixtures();
   api = await mockApi(page, {
     ...fixtures,
-    todos: options.todos ?? fixtures.todos,
+    actions: options.actions ?? fixtures.actions,
     folders: FOLDERS,
     folderPages: options.failFolders ? { failAll: true } : undefined,
     handlers: imports.handlers,
@@ -352,10 +352,10 @@ async function noHorizontalOverflow(page: Page) {
   );
 }
 
-test.describe("the todo feature is called 액션", () => {
+test.describe("the action feature is called 액션", () => {
   test("navigation, the actions screen and its empty state use 액션", async ({ page }) => {
     await setup(page);
-    await page.goto("/todos");
+    await page.goto("/actions");
     if (isWideProject()) {
       await expect(page.getByRole("button", { name: /^액션$/ }).first()).toBeVisible();
     } else {
@@ -372,11 +372,7 @@ test.describe("the todo feature is called 액션", () => {
   test("home, link cards, link detail, notifications and settings use 액션", async ({ page }) => {
     await setup(page);
     await page.goto("/home");
-    await expect(page.getByText("TanStack Query v5 마이그레이션 정리").first()).toBeVisible();
-    if (isWideProject()) {
-      await expect(page.getByText("✅ 액션 3")).toBeVisible();
-      await expect(page.getByText("오늘의 액션")).toBeVisible();
-    }
+    await expect(page.getByTestId("home-content")).toBeVisible();
     expect(await visibleCopy(page)).not.toMatch(OLD_NAMES);
 
     await page.goto("/links");
@@ -386,16 +382,16 @@ test.describe("the todo feature is called 액션", () => {
     await page.goto(isWideProject() ? "/links?linkId=1" : "/links/1");
     await expect(page.getByTestId("link-detail-title")).toBeVisible();
     await expect(
-      page.getByTestId("link-detail-todos").getByText("액션", { exact: true }),
+      page.getByTestId("link-detail-actions").getByText("액션", { exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByTestId("link-detail-todos").getByRole("button", { name: "액션 추가" }),
+      page.getByTestId("link-detail-actions").getByRole("button", { name: "액션 추가" }),
     ).toBeVisible();
     expect(await visibleCopy(page)).not.toMatch(OLD_NAMES);
 
     await page.goto(isWideProject() ? "/links?linkId=2" : "/links/2");
     await expect(
-      page.getByTestId("link-detail-todos").getByRole("button", { name: "액션 추가" }),
+      page.getByTestId("link-detail-actions").getByRole("button", { name: "액션 추가" }),
     ).toBeVisible();
 
     await page.goto("/notifications");
@@ -412,19 +408,22 @@ test.describe("the todo feature is called 액션", () => {
   }) => {
     await setup(page);
     await page.route(
-      (url) => url.pathname.startsWith("/api/todos"),
+      (url) => url.pathname.startsWith("/api/actions"),
       (route) =>
         route.request().method() === "GET"
           ? route.fallback()
           : route.fulfill({ status: 500, contentType: "application/json", body: "{}" }),
     );
     await page.goto(isWideProject() ? "/links?linkId=2" : "/links/2");
-    await page.getByTestId("link-detail-todos").getByRole("button", { name: "액션 추가" }).click();
+    await page
+      .getByTestId("link-detail-actions")
+      .getByRole("button", { name: "액션 추가" })
+      .click();
     const field = page.getByPlaceholder("액션 제목").last();
     await expect(field).toBeVisible();
     expect(await visibleCopy(page)).not.toMatch(OLD_NAMES);
 
-    const save = page.getByTestId("link-detail-todos-save");
+    const save = page.getByTestId("link-detail-actions-save");
     await expect(save).toBeEnabled();
 
     await field.fill("마감 전에 제출");
@@ -485,14 +484,15 @@ test.describe("no functional text under 11px", () => {
         }),
     );
     const loaded: Record<string, string> = {
-      "/home": "TanStack Query v5 마이그레이션 정리",
+      "/home": "home-content",
       "/links": "TanStack Query v5 마이그레이션 정리",
-      "/todos": "토요일 2시 방문",
+      "/actions": "토요일 2시 방문",
       "/settings/imports": "일부 실패",
     };
     for (const [path, marker] of Object.entries(loaded)) {
       await page.goto(path);
-      await expect(page.getByText(marker).first()).toBeVisible({ timeout: 30_000 });
+      const content = path === "/home" ? page.getByTestId(marker) : page.getByText(marker).first();
+      await expect(content).toBeVisible({ timeout: 30_000 });
       await settle(page);
       if (path === "/home") {
         await expect(page.getByText("9+", { exact: true }).first()).toBeVisible();
@@ -543,7 +543,7 @@ test.describe("status colours meet AA", () => {
       await settle(page);
       expect(failing(await statusContrast(page, [reverseLabel]))).toEqual([]);
 
-      await page.goto("/todos");
+      await page.goto("/actions");
       await expect(page.getByText("토요일 2시 방문")).toBeVisible();
       await settle(page);
       findings = await statusContrast(page);
@@ -567,7 +567,7 @@ test.describe("status colours meet AA", () => {
     }) => {
       test.skip(isWideProject(), "the wide layout is covered above");
       await setup(page, theme, accent);
-      await page.goto("/todos");
+      await page.goto("/actions");
       await expect(page.getByText("토요일 2시 방문")).toBeVisible({ timeout: 30_000 });
       await expectTheme(page, theme, accent);
       await settle(page);
@@ -619,7 +619,7 @@ test.describe("status colours meet AA", () => {
       await settle(page);
       findings = await statusContrast(page, [
         failed,
-        page.getByText("잠시 후 다시 시도해주세요.").first(),
+        toast.getByText("잠시 후 다시 시도해주세요.", { exact: true }),
       ]);
       expect(findings.map((f) => f.text)).toContain("수정에 실패했어요.");
       expect(failing(findings)).toEqual([]);
@@ -740,14 +740,6 @@ test.describe("dialog close button", () => {
 });
 
 test.describe("more 액션 copy on screen", () => {
-  test("the wide home says 오늘의 액션이 없어요 when there are none", async ({ page }) => {
-    test.skip(!isWideProject(), "the today section is on the wide home");
-    await setupWith(page, { todos: [] });
-    await page.goto("/home");
-    await expect(page.getByText("오늘의 액션이 없어요")).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText("✅ 액션 0")).toBeVisible();
-  });
-
   test("the 액션 chip in notifications leaves only action notifications", async ({ page }) => {
     const notifications = Array.from({ length: 6 }, (_, index) => {
       const id = index + 1;
@@ -809,9 +801,13 @@ test.describe("more 액션 copy on screen", () => {
     expect(await visibleCopy(page)).not.toMatch(OLD_NAMES);
 
     await page.goto("/");
-    const badge = page.getByText("액션 2/3 완료");
-    await badge.scrollIntoViewIfNeeded({ timeout: 30_000 });
-    await expect(badge).toBeVisible();
+    const showcase = page.getByRole("region", { name: "Archive, Ask, Action" });
+    await showcase.getByRole("tab", { name: "Action", exact: true }).click();
+    await expect(
+      showcase
+        .getByText("액션과 알림을 더해 저장을 넘어 행동으로", { exact: true })
+        .filter({ visible: true }),
+    ).toBeVisible();
     for (let y = 0; y < 12; y += 1) await page.mouse.wheel(0, 900);
     expect(await visibleCopy(page)).not.toMatch(OLD_NAMES);
   });
@@ -860,7 +856,7 @@ test.describe("Korean line breaking in sheets, failures and empty states", () =>
       const summary = page.getByText(/지우고|옮겨요/).last();
       if (await summary.count()) expectBreaksAtSpaces(await renderedLines(summary));
 
-      await page.goto("/todos");
+      await page.goto("/actions");
       await expect(page.getByText("토요일 2시 방문")).toBeVisible();
       await page.getByRole("radio", { name: /^완료/ }).first().click();
       for (const text of ["해당하는 액션이 없어요", "다른 필터를 선택해보세요."]) {
@@ -901,7 +897,7 @@ test.describe("zoomed web mobile", () => {
     await expect(page.getByText("9+", { exact: true }).first()).toBeVisible({ timeout: 30_000 });
     await settle(page);
 
-    for (const label of ["홈", "폴더", "액션", "설정"]) {
+    for (const label of ["홈", "링크", "폴더", "액션", "설정"]) {
       const tab = page.getByText(label, { exact: true }).last();
       const fits = await tab.evaluate((node) => {
         const lineHeight = parseFloat(getComputedStyle(node).lineHeight) || 16;
@@ -918,7 +914,9 @@ test.describe("zoomed web mobile", () => {
     const circle = (await badge.locator("..").boundingBox())!;
     expect(badgeBox.x).toBeGreaterThanOrEqual(circle.x - 0.5);
     expect(badgeBox.x + badgeBox.width).toBeLessThanOrEqual(circle.x + circle.width + 0.5);
+    expect(await noHorizontalOverflow(page)).toBe(true);
 
+    await page.getByText("링크", { exact: true }).last().click();
     const card = page.getByTestId("link-card").first();
     await card.scrollIntoViewIfNeeded();
     const cardBox = (await card.boundingBox())!;
@@ -1036,7 +1034,7 @@ test.describe("warning toast", () => {
       test.skip(!isWideProject(), "one layout is enough for the toast colours");
       await setup(page, theme, accent);
       await page.goto("/home");
-      await expect(page.getByText("TanStack Query v5 마이그레이션 정리").first()).toBeVisible({
+      await expect(page.getByTestId("home-content")).toBeVisible({
         timeout: 30_000,
       });
       await expectTheme(page, theme, accent);
@@ -1055,7 +1053,7 @@ test.describe("warning toast", () => {
         (route) => route.fulfill(expired),
       );
       await page.route(
-        (url) => url.pathname === "/api/todos",
+        (url) => url.pathname === "/api/actions",
         (route) => route.fulfill(expired),
       );
       await page
@@ -1068,7 +1066,7 @@ test.describe("warning toast", () => {
       await expect(title).toBeVisible({ timeout: 30_000 });
       await expect(toast.getByRole("button", { name: "닫기" })).toBeVisible();
       await settle(page);
-      await expectTheme(page, theme, accent);
+      await expectTheme(page, "light", "gray");
       const findings = await statusContrast(page, [
         title,
         toast.getByText("인증 정보가 만료됐어요.", { exact: true }),

@@ -4,22 +4,22 @@ import {
   formatLinkStatus,
   formatSummaryModelLabel,
   getDomainFromUrl,
+  mapActionCounts,
   mapLinkListItem,
-  mapTodoCounts,
 } from "./link-card-mapper";
 
-describe("mapTodoCounts", () => {
-  it("returns null for a link without any todo, so the card shows nothing", () => {
-    expect(mapTodoCounts({ open: 0, dueSoon: 0, overdue: 0, completed: 0 })).toBeNull();
+describe("mapActionCounts", () => {
+  it("returns null for a link without any action, so the card shows nothing", () => {
+    expect(mapActionCounts({ open: 0, dueSoon: 0, overdue: 0, completed: 0 })).toBeNull();
   });
 
   it("returns null when the counts are missing", () => {
-    expect(mapTodoCounts(undefined)).toBeNull();
-    expect(mapTodoCounts(null)).toBeNull();
+    expect(mapActionCounts(undefined)).toBeNull();
+    expect(mapActionCounts(null)).toBeNull();
   });
 
-  it("splits open todos into default (open − dueSoon − overdue), due soon and overdue", () => {
-    expect(mapTodoCounts({ open: 5, dueSoon: 1, overdue: 2, completed: 3 })).toEqual({
+  it("splits open actions into default (open − dueSoon − overdue), due soon and overdue", () => {
+    expect(mapActionCounts({ open: 5, dueSoon: 1, overdue: 2, completed: 3 })).toEqual({
       normal: 2,
       dueSoon: 1,
       overdue: 2,
@@ -29,19 +29,19 @@ describe("mapTodoCounts", () => {
   });
 
   it("leaves zero kinds out of the sentence", () => {
-    expect(mapTodoCounts({ open: 1, dueSoon: 1, overdue: 0, completed: 0 })?.label).toBe(
+    expect(mapActionCounts({ open: 1, dueSoon: 1, overdue: 0, completed: 0 })?.label).toBe(
       "임박 1개",
     );
-    expect(mapTodoCounts({ open: 2, dueSoon: 0, overdue: 1, completed: 4 })?.label).toBe(
+    expect(mapActionCounts({ open: 2, dueSoon: 0, overdue: 1, completed: 4 })?.label).toBe(
       "액션 1개, 기한 지남 1개",
     );
-    expect(mapTodoCounts({ open: 3, dueSoon: 0, overdue: 0, completed: 0 })?.label).toBe(
+    expect(mapActionCounts({ open: 3, dueSoon: 0, overdue: 0, completed: 0 })?.label).toBe(
       "액션 3개",
     );
   });
 
-  it("marks a link whose todos are all completed", () => {
-    expect(mapTodoCounts({ open: 0, dueSoon: 0, overdue: 0, completed: 2 })).toEqual({
+  it("marks a link whose actions are all completed", () => {
+    expect(mapActionCounts({ open: 0, dueSoon: 0, overdue: 0, completed: 2 })).toEqual({
       normal: 0,
       dueSoon: 0,
       overdue: 0,
@@ -51,7 +51,7 @@ describe("mapTodoCounts", () => {
   });
 
   it("never shows a negative default count when the server counts disagree", () => {
-    const summary = mapTodoCounts({ open: 2, dueSoon: 2, overdue: 2, completed: 0 });
+    const summary = mapActionCounts({ open: 2, dueSoon: 2, overdue: 2, completed: 0 });
     expect(summary).toMatchObject({ normal: 0, dueSoon: 2, overdue: 0 });
     expect(summary?.label).toBe("임박 2개");
   });
@@ -100,7 +100,7 @@ describe("mapLinkListItem", () => {
     isVideo: false,
     tags: ["업무"],
     createdAt: "2026-10-29T10:00:00.000Z",
-    todoCounts: { open: 1, dueSoon: 0, overdue: 1, completed: 0 },
+    actionCounts: { open: 1, dueSoon: 0, overdue: 1, completed: 0 },
     status: "G",
     workModel: null,
     isFavorite: true,
@@ -116,7 +116,7 @@ describe("mapLinkListItem", () => {
       thumbnailUrl: null,
       faviconUrl: "https://cdn.example/dev-favicon-notion.png",
       isVideo: false,
-      todoCounts: { normal: 0, dueSoon: 0, overdue: 1, allDone: false, label: "기한 지남 1개" },
+      actionCounts: { normal: 0, dueSoon: 0, overdue: 1, allDone: false, label: "기한 지남 1개" },
       statusLabel: "AI 생성 중...",
       statusVariant: "progress",
       excerpt: null,

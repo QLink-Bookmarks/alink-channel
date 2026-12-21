@@ -6,11 +6,11 @@ import { LinkDetailActionsSection } from "./link-detail-actions-section";
 
 const mockEdit = jest.fn();
 
-jest.mock("../hooks/use-link-todo-edit", () => ({
-  useLinkTodoEdit: () => mockEdit(),
+jest.mock("../hooks/use-link-action-edit", () => ({
+  useLinkActionEdit: () => mockEdit(),
 }));
-jest.mock("@/features/todos/components/todo-draft-list-editor", () => ({
-  TodoDraftListEditor: () => null,
+jest.mock("@/features/actions/components/action-draft-list-editor", () => ({
+  ActionDraftListEditor: () => null,
 }));
 jest.mock("./link-detail-parts", () => ({ DetailRow: () => null, DetailRowAddButton: () => null }));
 jest.mock("./unsaved-changes-dialog", () => ({ UnsavedChangesDialog: () => null }));
@@ -29,7 +29,7 @@ it.each([
     <LinkDetailActionsSection
       linkId={1}
       mode="screen"
-      todos={[]}
+      actions={[]}
       onEditingChange={jest.fn()}
     />,
   );

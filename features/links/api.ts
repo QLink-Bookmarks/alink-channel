@@ -1,5 +1,6 @@
 import type { PublicFolderPage } from "@/features/folders/types";
 import { type ApiRequestConfig, api } from "@/lib/api-client";
+import { getAccessTokenFromStore } from "@/stores/auth";
 
 import { LinkAccessDenied } from "./lib/is-link-not-found";
 import type {
@@ -13,14 +14,15 @@ import type {
   GetLinksResponse,
   LinkDetail,
   LinkPreviewResponse,
+  PatchLinkActionsRequest,
+  PatchLinkActionsResponse,
   PatchLinkRequest,
   PatchLinkResponse,
-  PatchLinkTodosRequest,
-  PatchLinkTodosResponse,
   PublicLinkDetail,
   PublicLinkListItem,
   SetLinkFavoriteRequest,
   SetLinkFavoriteResponse,
+  SetLinkForgottenExclusionRequest,
   UpdateLinkRequest,
   UpdateLinkResponse,
 } from "./types";
@@ -38,7 +40,7 @@ async function getLinkDetail(linkId: string | number) {
   return { ...response, data: detail };
 }
 
-function getLinkAccess(linkId: number, read: ApiRequestConfig) {
+async function getLinkAccess(linkId: number, read: ApiRequestConfig) {
   return api.get<ApiEnvelope<LinkDetail | PublicLinkDetail>>(`/api/links/${linkId}`, read);
 }
 
@@ -78,9 +80,9 @@ async function patchLink(linkId: string | number, payload: PatchLinkRequest) {
   return api.patch<PatchLinkResponse, PatchLinkRequest>(`/api/links/${linkId}`, payload);
 }
 
-function patchLinkTodos(linkId: number, payload: PatchLinkTodosRequest) {
-  return api.patch<PatchLinkTodosResponse, PatchLinkTodosRequest>(
-    `/api/links/${linkId}/todos`,
+async function patchLinkActions(linkId: number, payload: PatchLinkActionsRequest) {
+  return api.patch<PatchLinkActionsResponse, PatchLinkActionsRequest>(
+    `/api/links/${linkId}/actions`,
     payload,
   );
 }
@@ -93,6 +95,26 @@ async function setLinkFavorite(linkId: string | number, payload: SetLinkFavorite
   return api.put<SetLinkFavoriteResponse, SetLinkFavoriteRequest>(
     `/api/links/${linkId}/favorite`,
     payload,
+  );
+}
+
+async function recordLinkView(linkId: number, authToken: string) {
+  const response = await api.post<ApiEnvelope<null>>(`/api/links/${linkId}/views`, undefined, {
+    authToken,
+    withCredentials: false,
+    // Keep this request out of the shared 401 refresh and sign-out path.
+    validateStatus: (status) => status === 201 || status === 401,
+  });
+  if (!response?.success) {
+    throw new Error("Link view could not be recorded");
+  }
+}
+
+function setLinkForgottenExclusion(linkId: number, payload: SetLinkForgottenExclusionRequest) {
+  return api.put<ApiEnvelope<null>, SetLinkForgottenExclusionRequest>(
+    `/api/links/${linkId}/forgotten-exclusion`,
+    payload,
+    { authToken: getAccessTokenFromStore(), withCredentials: false },
   );
 }
 
@@ -117,8 +139,10 @@ export {
   getLinkPreview,
   getLinks,
   patchLink,
-  patchLinkTodos,
+  patchLinkActions,
+  recordLinkView,
   setLinkFavorite,
+  setLinkForgottenExclusion,
   setLinkPrivacy,
   updateLink,
 };

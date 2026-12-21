@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { textContrast } from "./support/color";
+import { mockApi, settingsHandler } from "./support/mock-api";
 
 const extensionTitle = "제9조 (크롬 익스텐션 「링크 메이트」)";
 const articleNumbers = Array.from({ length: 11 }, (_, index) => `제${index + 1}조`);
@@ -38,12 +39,12 @@ test("guests can read the extension privacy article after opening and reloading 
 
     for (const disclosure of [
       /현재 페이지.*URL과 제목/,
-      /입력한 검색어만 에이링크 서버로 전송/,
+      /입력한 검색어만 아카링키 서버로 전송/,
       /저장 링크 목록과 비교해 기기 안에서 확인/,
       /익스텐션은 웹\(archivelink\.app\)에서 로그인한 세션을 함께 사용/,
       /크롬 동기화 저장소에 보관/,
       /계정 정보는 지워집니다/,
-      /에이링크 서버\(api\.archivelink\.app\)에만 정보를 보냅니다/,
+      /아카링키 서버\(api\.archivelink\.app\)에만 정보를 보냅니다/,
       /제한적 사용\(Limited Use\) 요건을 따릅니다/,
     ]) {
       const text = article.getByText(disclosure);
@@ -65,8 +66,8 @@ test("guests can read the extension privacy article after opening and reloading 
 test("the extension article title, numbering and body are readable in dark mode", async ({
   page,
 }) => {
-  await page.addInitScript(() => {
-    sessionStorage.setItem("qlink-settings", JSON.stringify({ display: { theme: "dark" } }));
+  await mockApi(page, {
+    handlers: { "GET /api/users/me/settings": settingsHandler("dark", "gray") },
   });
   await page.goto("/privacy");
 

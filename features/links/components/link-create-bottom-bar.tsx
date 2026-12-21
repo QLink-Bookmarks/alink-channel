@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
 import { Text } from "@/components/ui/text";
+import { ActionErrorSummary } from "@/features/actions/components/action-error-summary";
 import { AiProviderLogo } from "@/features/ai/components/ai-provider-logo";
 import {
   AiProviderPickerList,
@@ -19,7 +20,6 @@ import {
   PROVIDERS_LOADING_LABEL,
 } from "@/features/ai/components/ai-provider-picker-list";
 import { getAiProviderKind } from "@/features/ai/lib/provider-kind";
-import { TodoErrorSummary } from "@/features/todos/components/todo-error-summary";
 import { cn } from "@/lib/utils";
 import { useDisplaySettings } from "@/stores/display-settings";
 
@@ -29,7 +29,7 @@ import { ChevronDown, ChevronRight, CircleAlert, Save } from "lucide-react-nativ
 
 const AI_OPTIONS_LABEL = "AI 정리 옵션";
 const AI_ORGANIZE_CAPTION = "AI 정리는 요약·태그·폴더를 AI가 정해요";
-const GENERATE_TODO_LABEL = "액션 자동 추가";
+const GENERATE_ACTION_LABEL = "액션 자동 추가";
 const NO_PROVIDER_LABEL = "제공자 없음";
 const SAVING_LABEL = "저장하는 중";
 const SAVE_FAILED_MESSAGE = "링크 저장에 실패했습니다. 잠시 후 다시 시도해주세요.";
@@ -40,16 +40,27 @@ type LinkCreateProviderState =
   | { status: "ready"; selection: AiProviderSelection; isDefault: boolean };
 
 type LinkCreateBottomBarProps = {
+  actionErrorCount: number;
+  hasSaveError: boolean;
+} & Omit<
+  LinkFormBottomBarProps,
+  "form" | "afterButtons" | "beforeOptions" | "caption" | "aiDisabled"
+>;
+
+type LinkFormBottomBarProps = {
+  form: "create" | "edit";
   mode: "wide" | "mobile";
   provider: LinkCreateProviderState;
   /** Highlights the default provider's row in the wide provider list. */
   defaultProviderId: number | null;
-  generateTodo: boolean;
-  todoErrorCount: number;
-  hasSaveError: boolean;
+  generateAction: boolean;
+  aiDisabled?: boolean;
+  beforeOptions?: React.ReactNode;
+  afterButtons?: React.ReactNode;
+  caption?: React.ReactNode;
   /** The request in flight, if any: its button spins and every control waits. */
   pendingRequest: "save" | "ai" | null;
-  onGenerateTodoChange: (next: boolean) => void;
+  onGenerateActionChange: (next: boolean) => void;
   /** Wide: picks a provider in the popover. */
   onProviderSelect: (selection: AiProviderSelection) => void;
   /** Mobile: moves the sheet to its provider step. */
@@ -68,40 +79,60 @@ function getProviderName(provider: LinkCreateProviderState): string {
 // error count), the save failure notice and the two buttons. Wide pins it under the
 // dialog body; mobile renders it inside the sheet's fixed footer.
 function LinkCreateBottomBar({
+  actionErrorCount,
+  hasSaveError,
+  ...props
+}: LinkCreateBottomBarProps) {
+  return (
+    <LinkFormBottomBar
+      {...props}
+      beforeOptions={hasSaveError ? <SaveFailedNotice /> : null}
+      caption={
+        actionErrorCount > 0 ? (
+          <ActionErrorSummary
+            className={cn(props.mode === "mobile" ? "justify-center" : "min-w-0 flex-1")}
+            count={actionErrorCount}
+          />
+        ) : undefined
+      }
+      form="create"
+    />
+  );
+}
+
+function LinkFormBottomBar({
+  form,
   mode,
   provider,
   defaultProviderId,
-  generateTodo,
-  todoErrorCount,
-  hasSaveError,
+  generateAction,
+  aiDisabled,
+  beforeOptions,
+  afterButtons,
+  caption,
   pendingRequest,
-  onGenerateTodoChange,
+  onGenerateActionChange,
   onProviderSelect,
   onOpenProviderStep,
   onSave,
   onAiOrganize,
-}: LinkCreateBottomBarProps) {
+}: LinkFormBottomBarProps) {
   const isSheet = mode === "mobile";
-  const isBusy = pendingRequest != null;
-  const caption =
-    todoErrorCount > 0 ? (
-      <TodoErrorSummary
-        className={cn(isSheet ? "justify-center" : "min-w-0 flex-1")}
-        count={todoErrorCount}
-      />
-    ) : (
-      <Text
-        className={cn(
-          "text-xs leading-[17px] text-muted-foreground",
-          isSheet ? "text-center" : "min-w-0 flex-1",
-        )}
-        testID="link-create-caption"
-      >
-        {AI_ORGANIZE_CAPTION}
-      </Text>
-    );
+  const captionNode = caption ?? (
+    <Text
+      className={cn(
+        "text-xs leading-[17px] text-muted-foreground",
+        isSheet ? "text-center" : "min-w-0 flex-1",
+      )}
+      testID={`link-${form}-caption`}
+    >
+      {AI_ORGANIZE_CAPTION}
+    </Text>
+  );
   const buttons = (
-    <LinkCreateButtons
+    <LinkFormButtons
+      aiDisabled={aiDisabled}
+      form={form}
       isSheet={isSheet}
       pendingRequest={pendingRequest}
       onAiOrganize={onAiOrganize}
@@ -112,30 +143,32 @@ function LinkCreateBottomBar({
   return (
     <View
       className={cn(isSheet ? "gap-2" : "gap-2.5")}
-      testID="link-create-bottom-bar"
+      testID={`link-${form}-bottom-bar`}
     >
-      {hasSaveError ? <SaveFailedNotice /> : null}
+      {beforeOptions}
       <AiOptionsSurface
         defaultProviderId={defaultProviderId}
-        disabled={isBusy}
-        generateTodo={generateTodo}
+        disabled={pendingRequest != null}
+        form={form}
+        generateAction={generateAction}
         isSheet={isSheet}
         provider={provider}
-        onGenerateTodoChange={onGenerateTodoChange}
+        onGenerateActionChange={onGenerateActionChange}
         onOpenProviderStep={onOpenProviderStep}
         onProviderSelect={onProviderSelect}
       />
       {isSheet ? (
         <>
-          {caption}
+          {captionNode}
           {buttons}
         </>
       ) : (
         <View className="flex-row items-center gap-2">
-          {caption}
+          {captionNode}
           {buttons}
         </View>
       )}
+      {afterButtons}
     </View>
   );
 }
@@ -161,19 +194,21 @@ function SaveFailedNotice() {
 function AiOptionsSurface({
   defaultProviderId,
   disabled,
-  generateTodo,
+  form,
+  generateAction,
   isSheet,
   provider,
-  onGenerateTodoChange,
+  onGenerateActionChange,
   onOpenProviderStep,
   onProviderSelect,
 }: {
   defaultProviderId: number | null;
   disabled: boolean;
-  generateTodo: boolean;
+  form: LinkFormBottomBarProps["form"];
+  generateAction: boolean;
   isSheet: boolean;
   provider: LinkCreateProviderState;
-  onGenerateTodoChange: (next: boolean) => void;
+  onGenerateActionChange: (next: boolean) => void;
   onOpenProviderStep: () => void;
   onProviderSelect: (selection: AiProviderSelection) => void;
 }) {
@@ -186,7 +221,7 @@ function AiOptionsSurface({
       aria-label={AI_OPTIONS_LABEL}
       className="min-h-[52px] flex-row items-center gap-1 rounded-2xl bg-surface-elevated py-1.5 pl-3.5 pr-1.5"
       role="group"
-      testID="link-create-ai-options"
+      testID={`link-${form}-ai-options`}
     >
       <Text className="mr-1 shrink-0 text-xs font-semibold text-muted-foreground">
         {AI_OPTIONS_LABEL}
@@ -195,6 +230,7 @@ function AiOptionsSurface({
         <ProviderTrigger
           accessibilityLabel={triggerLabel}
           disabled={disabled}
+          form={form}
           isSheet
           provider={provider}
           onPress={onOpenProviderStep}
@@ -205,6 +241,7 @@ function AiOptionsSurface({
             <ProviderTrigger
               accessibilityLabel={triggerLabel}
               disabled={disabled}
+              form={form}
               isSheet={false}
               provider={provider}
             />
@@ -213,7 +250,10 @@ function AiOptionsSurface({
             align="start"
             side="top"
             sideOffset={8}
-            className="w-80 rounded-2xl p-3 web:max-h-[calc(var(--radix-popover-content-available-height)-16px)] web:overflow-y-auto"
+            className={cn(
+              "w-80 rounded-2xl p-3 web:max-h-[calc(var(--radix-popover-content-available-height)-16px)] web:overflow-y-auto",
+              form === "edit" && "shadow-none",
+            )}
           >
             <ProviderPopoverList
               defaultProviderId={defaultProviderId}
@@ -232,15 +272,15 @@ function AiOptionsSurface({
           className="h-10 justify-center rounded-lg pl-2.5"
           disabled={disabled}
           tabIndex={-1}
-          onPress={() => onGenerateTodoChange(!generateTodo)}
+          onPress={() => onGenerateActionChange(!generateAction)}
         >
-          <Text className="text-[13px] font-medium text-foreground">{GENERATE_TODO_LABEL}</Text>
+          <Text className="text-[13px] font-medium text-foreground">{GENERATE_ACTION_LABEL}</Text>
         </Pressable>
         <Switch
-          accessibilityLabel={GENERATE_TODO_LABEL}
-          checked={generateTodo}
+          accessibilityLabel={GENERATE_ACTION_LABEL}
+          checked={generateAction}
           disabled={disabled}
-          onCheckedChange={onGenerateTodoChange}
+          onCheckedChange={onGenerateActionChange}
         />
       </View>
     </View>
@@ -251,18 +291,25 @@ const ProviderTrigger = React.forwardRef<
   View,
   {
     accessibilityLabel: string;
+    form: LinkFormBottomBarProps["form"];
     isSheet: boolean;
     provider: LinkCreateProviderState;
     onPress?: React.ComponentProps<typeof Pressable>["onPress"];
   } & Omit<React.ComponentProps<typeof Pressable>, "children">
->(function ProviderTrigger({ accessibilityLabel, isSheet, provider, onPress, ...props }, ref) {
+>(function ProviderTrigger(
+  { accessibilityLabel, form, isSheet, provider, onPress, ...props },
+  ref,
+) {
   return (
     <Pressable
       ref={ref}
       accessibilityLabel={accessibilityLabel}
       accessibilityRole="button"
-      className="h-10 min-w-0 shrink flex-row items-center gap-2 rounded-xl px-2.5 web:hover:bg-card"
-      testID="link-create-provider-trigger"
+      className={cn(
+        "h-10 min-w-0 shrink flex-row items-center gap-2 rounded-xl px-2.5 web:hover:bg-card",
+        form === "edit" && isSheet && "h-11",
+      )}
+      testID={`link-${form}-provider-trigger`}
       onPress={onPress}
       {...props}
     >
@@ -327,12 +374,16 @@ function ProviderPopoverList({
   );
 }
 
-function LinkCreateButtons({
+function LinkFormButtons({
+  aiDisabled,
+  form,
   isSheet,
   pendingRequest,
   onAiOrganize,
   onSave,
 }: {
+  aiDisabled?: boolean;
+  form: LinkFormBottomBarProps["form"];
   isSheet: boolean;
   pendingRequest: "save" | "ai" | null;
   onAiOrganize: () => void;
@@ -371,14 +422,15 @@ function LinkCreateButtons({
         className={cn(
           "flex-row gap-2 rounded-xl",
           isSheet ? "h-12 flex-1 sm:h-12" : "h-10 min-w-[104px] px-[18px] sm:h-10",
+          form === "edit" && "shadow-none",
         )}
-        disabled={isBusy}
+        disabled={isBusy || aiDisabled}
         variant="gradient"
         onPress={onAiOrganize}
       >
         {pendingRequest === "ai" ? (
           <ActivityIndicator
-            accessibilityLabel={SAVING_LABEL}
+            accessibilityLabel={form === "edit" ? "AI 정리 요청 중" : SAVING_LABEL}
             tone="onPrimary"
           />
         ) : null}
@@ -388,5 +440,5 @@ function LinkCreateButtons({
   );
 }
 
-export { AI_ORGANIZE_CAPTION, LinkCreateBottomBar, SAVE_FAILED_MESSAGE };
+export { AI_ORGANIZE_CAPTION, LinkCreateBottomBar, LinkFormBottomBar, SAVE_FAILED_MESSAGE };
 export type { LinkCreateBottomBarProps, LinkCreateProviderState };

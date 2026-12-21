@@ -5,10 +5,12 @@ import type { Folder } from "@/features/folders/types";
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 
 import {
+  createSharedFolder,
   createSharedLink,
   fetchFolders,
   fetchProviderModels,
   hasAuth,
+  isDuplicateFolderError,
   requestSharedAiSummary,
 } from "./share-api";
 import * as shareLinkInfo from "./share-link-info";
@@ -59,15 +61,19 @@ jest.mock("react-native-gesture-handler", () => {
 
 jest.mock("expo-share-extension", () => ({ close: jest.fn(), openHostApp: jest.fn() }));
 jest.mock("./share-api", () => ({
+  createSharedFolder: jest.fn(),
   createSharedLink: jest.fn(),
   fetchFolders: jest.fn(),
   fetchProviderModels: jest.fn(),
   hasAuth: jest.fn(),
+  isDuplicateFolderError: jest.fn(),
   requestSharedAiSummary: jest.fn(),
   uploadSharedPreviewImage: jest.fn(),
 }));
 
 const mockCreateSharedLink = jest.mocked(createSharedLink);
+const mockCreateSharedFolder = jest.mocked(createSharedFolder);
+const mockIsDuplicateFolderError = jest.mocked(isDuplicateFolderError);
 const mockRequestSharedAiSummary = jest.mocked(requestSharedAiSummary);
 const mockFetchFolders = jest.mocked(fetchFolders);
 const mockFetchProviderModels = jest.mocked(fetchProviderModels);
@@ -77,6 +83,9 @@ const mockOpenHostApp = jest.mocked(openHostApp);
 
 const SHARED_URL = "https://www.jejutrail.kr/hallasan";
 const FAILURE_MESSAGE = "저장에 실패했어요. 잠시 후 다시 시도해주세요";
+const FOLDER_NAME = "새 폴더 이름";
+const CREATE_FOLDER_FAILURE = "폴더 생성에 실패했어요. 잠시 후 다시 시도해주세요.";
+const DUPLICATE_FOLDER_NAME = "같은 이름의 폴더가 이미 있어요";
 const PREPROCESSING = {
   title: "한라산 성판악 코스 완벽 가이드",
   url: SHARED_URL,
@@ -157,6 +166,8 @@ beforeEach(() => {
   mockHasAuth.mockResolvedValue(true);
   mockFetchFolders.mockResolvedValue(FOLDERS);
   mockFetchProviderModels.mockResolvedValue(PROVIDERS);
+  mockCreateSharedFolder.mockResolvedValue(99);
+  mockIsDuplicateFolderError.mockReturnValue(false);
   mockCreateSharedLink.mockResolvedValue({} as Awaited<ReturnType<typeof createSharedLink>>);
   mockRequestSharedAiSummary.mockResolvedValue(
     {} as Awaited<ReturnType<typeof requestSharedAiSummary>>,
@@ -397,7 +408,7 @@ describe("ShareSheet", () => {
       folderId: 2,
       userProviderId: 101,
       modelId: 12,
-      generateTodo: false,
+      generateAction: false,
       thumbnailUrl: null,
     });
   });
@@ -418,15 +429,171 @@ describe("ShareSheet", () => {
     expect(screen.getByText("미분류면 AI가 알맞은 폴더에 넣어요")).toBeTruthy();
   });
 
-  it("shows only 미분류 in the picker when the account has no folders", async () => {
+  it("creates and selects the first folder without saving the link", async () => {
     mockFetchFolders.mockResolvedValue([]);
     await renderReady();
 
     fireEvent.press(screen.getByLabelText("폴더, 미분류"));
 
     expect(screen.getByLabelText("미분류")).toBeTruthy();
-    expect(screen.queryByText("내 폴더")).toBeNull();
+    expect(screen.getByRole("button", { name: "내 폴더에 폴더 추가" })).toBeTruthy();
     expect(screen.queryByText("공유 폴더")).toBeNull();
+
+    openFolderInput();
+    fireEvent.changeText(screen.getByPlaceholderText(FOLDER_NAME), "한글 자료");
+    fireEvent.press(screen.getByRole("button", { name: "폴더 만들기" }));
+    await flush();
+    expect(mockCreateSharedFolder).toHaveBeenCalledWith("한글 자료");
+    expect(mockCreateSharedLink).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByLabelText("폴더, 한글 자료"));
+    expect(screen.getByRole("radio", { name: "한글 자료", checked: true })).toBeTruthy();
+    expect(screen.queryByPlaceholderText(FOLDER_NAME)).toBeNull();
+    fireEvent.press(screen.getByLabelText("뒤로"));
+    fireEvent.press(screen.getByText("저장"));
+    await flush();
+    expect(mockCreateSharedLink).toHaveBeenCalledWith(expect.objectContaining({ folderId: 99 }));
+  });
+
+  function openFolderInput() {
+    fireEvent.press(screen.getByRole("button", { name: "내 폴더에 폴더 추가" }));
+    return screen.getByPlaceholderText(FOLDER_NAME);
+  }
+
+  function submitFolderInput(text: string) {
+    fireEvent(screen.getByPlaceholderText(FOLDER_NAME), "submitEditing", { nativeEvent: { text } });
+  }
+
+  it("opens a folded personal section and accepts a Korean name up to the server limit", async () => {
+    await renderReady();
+    fireEvent.press(screen.getByLabelText("폴더, 미분류"));
+    fireEvent.press(screen.getByLabelText("공유 폴더 펼치기"));
+    expect(screen.queryByLabelText("공유 폴더에 폴더 추가")).toBeNull();
+    const input = openFolderInput();
+    expect(screen.getByLabelText("공유 폴더 펼치기")).toBeTruthy();
+    expect(input.props.autoFocus).toBe(true);
+    fireEvent.changeText(input, "  ");
+    expect(screen.getByRole("button", { name: "폴더 만들기", disabled: true })).toBeTruthy();
+    submitFolderInput("  ");
+    expect(mockCreateSharedFolder).not.toHaveBeenCalled();
+    const prefix = "가".repeat(99);
+    fireEvent.changeText(input, prefix + "바");
+    fireEvent.changeText(input, prefix + "받나");
+    expect(screen.getByDisplayValue(prefix + "받")).toBeTruthy();
+    submitFolderInput(prefix + "받");
+    await flush();
+    expect(mockCreateSharedFolder).toHaveBeenCalledWith(prefix + "받");
+    expect(screen.getByLabelText(`폴더, ${prefix}받`)).toBeTruthy();
+  });
+
+  it("resets and refocuses the input after a 101st character leaves the 100-character draft unchanged", async () => {
+    await renderReady();
+    fireEvent.press(screen.getByLabelText("폴더, 미분류"));
+    const name = "가".repeat(99) + "받";
+    fireEvent.changeText(openFolderInput(), name);
+
+    const input = screen.getByDisplayValue(name);
+    fireEvent.changeText(input, name + "ㄴ");
+
+    const resetInput = screen.getByDisplayValue(name);
+    expect(resetInput).not.toBe(input);
+    expect(resetInput.props.autoFocus).toBe(true);
+    fireEvent.press(screen.getByRole("button", { name: "폴더 만들기" }));
+    await flush();
+    expect(mockCreateSharedFolder).toHaveBeenCalledWith(name);
+  });
+
+  it("clears the draft on second add, folder changes, or back", async () => {
+    await renderReady();
+    fireEvent.press(screen.getByLabelText("폴더, 미분류"));
+    fireEvent.changeText(openFolderInput(), "작성 중");
+    fireEvent.press(screen.getByRole("button", { name: "내 폴더에 폴더 추가" }));
+    expect(screen.queryByPlaceholderText(FOLDER_NAME)).toBeNull();
+    expect(screen.getByLabelText("내 폴더 접기")).toBeTruthy();
+    expect(openFolderInput().props.value).toBe("");
+    fireEvent.press(screen.getByLabelText("내 폴더 접기"));
+    expect(screen.queryByPlaceholderText(FOLDER_NAME)).toBeNull();
+    fireEvent.changeText(openFolderInput(), "작성 중");
+    fireEvent.press(screen.getByLabelText("공유 폴더 펼치기"));
+    expect(screen.queryByPlaceholderText(FOLDER_NAME)).toBeNull();
+    fireEvent.changeText(openFolderInput(), "작성 중");
+    fireEvent.press(screen.getByLabelText("✈️ 제주 여행"));
+    fireEvent.press(screen.getByLabelText("폴더, 제주 여행"));
+    fireEvent.changeText(openFolderInput(), "작성 중");
+    fireEvent.press(screen.getByLabelText("뒤로"));
+    expect(screen.getByLabelText("폴더, 제주 여행")).toBeTruthy();
+    fireEvent.press(screen.getByLabelText("폴더, 제주 여행"));
+    expect(screen.queryByPlaceholderText(FOLDER_NAME)).toBeNull();
+    expect(mockCreateSharedFolder).not.toHaveBeenCalled();
+  });
+
+  it("keeps the input on duplicate and other failures and allows retrying the same name", async () => {
+    mockCreateSharedFolder
+      .mockRejectedValueOnce(new Error("duplicate"))
+      .mockRejectedValueOnce(new Error("offline"));
+    mockIsDuplicateFolderError.mockReturnValueOnce(true);
+    await renderReady();
+    fireEvent.press(screen.getByLabelText("폴더, 미분류"));
+    fireEvent.changeText(openFolderInput(), "읽을거리");
+    submitFolderInput("읽을거리");
+    await flush();
+    expect(screen.getByDisplayValue("읽을거리")).toBeTruthy();
+    expect(screen.getByRole("alert", { name: DUPLICATE_FOLDER_NAME })).toBeTruthy();
+    fireEvent.changeText(screen.getByPlaceholderText(FOLDER_NAME), "새 이름");
+    expect(screen.queryByRole("alert")).toBeNull();
+    submitFolderInput("새 이름");
+    await flush();
+    expect(screen.getByDisplayValue("새 이름")).toBeTruthy();
+    expect(screen.getByRole("alert", { name: CREATE_FOLDER_FAILURE })).toBeTruthy();
+    submitFolderInput("새 이름");
+    await flush();
+    expect(screen.getByLabelText("폴더, 새 이름")).toBeTruthy();
+  });
+
+  it.each(["닫기", "뒤로", "이름 수정", "수정 후 원래 이름"])(
+    "adds a late result to the list without selecting it after %s",
+    async (action) => {
+      const creation = deferred<number>();
+      mockCreateSharedFolder.mockReturnValueOnce(creation.promise);
+      await renderReady();
+      fireEvent.press(screen.getByLabelText("폴더, 미분류"));
+      fireEvent.changeText(openFolderInput(), "요청한 이름");
+      submitFolderInput("요청한 이름");
+      fireEvent.press(screen.getByRole("button", { name: "폴더 만들기", disabled: true }));
+      submitFolderInput("요청한 이름");
+      expect(mockCreateSharedFolder).toHaveBeenCalledTimes(1);
+
+      if (action === "닫기") {
+        fireEvent.press(screen.getByLabelText("내 폴더에 폴더 추가"));
+      } else if (action === "뒤로") {
+        fireEvent.press(screen.getByLabelText("뒤로"));
+      } else {
+        fireEvent.changeText(screen.getByPlaceholderText(FOLDER_NAME), "바꾼 이름");
+        if (action === "수정 후 원래 이름") {
+          fireEvent.changeText(screen.getByPlaceholderText(FOLDER_NAME), "요청한 이름");
+        }
+      }
+      creation.resolve(99);
+      await flush();
+
+      if (action === "뒤로") fireEvent.press(screen.getByLabelText("폴더, 미분류"));
+      if (action === "이름 수정") expect(screen.getByDisplayValue("바꾼 이름")).toBeTruthy();
+      expect(screen.getByRole("radio", { name: "요청한 이름", checked: false })).toBeTruthy();
+      expect(screen.getByRole("radio", { name: "미분류", checked: true })).toBeTruthy();
+    },
+  );
+
+  it("ignores a previous request's error after the draft name changes", async () => {
+    const creation = deferred<number>();
+    mockCreateSharedFolder.mockReturnValueOnce(creation.promise);
+    await renderReady();
+    fireEvent.press(screen.getByLabelText("폴더, 미분류"));
+    fireEvent.changeText(openFolderInput(), "요청한 이름");
+    submitFolderInput("요청한 이름");
+    fireEvent.changeText(screen.getByPlaceholderText(FOLDER_NAME), "바꾼 이름");
+    creation.reject(new Error("offline"));
+    await flush();
+    expect(screen.getByDisplayValue("바꾼 이름")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("picks a provider from the popover and sends it with the action switch", async () => {
@@ -460,7 +627,7 @@ describe("ShareSheet", () => {
         folderId: null,
         userProviderId: 201,
         modelId: 21,
-        generateTodo: true,
+        generateAction: true,
       }),
     );
   });
@@ -577,7 +744,7 @@ describe("ShareSheet", () => {
     await flush();
 
     expect(mockRequestSharedAiSummary).toHaveBeenLastCalledWith(
-      expect.objectContaining({ userProviderId: 201, modelId: 21, generateTodo: true }),
+      expect.objectContaining({ userProviderId: 201, modelId: 21, generateAction: true }),
     );
     expect(within(screen.getByTestId("share-sheet")).getByLabelText("저장됨")).toBeTruthy();
   });

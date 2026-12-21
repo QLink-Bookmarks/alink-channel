@@ -1,39 +1,22 @@
 import * as React from "react";
-import { ActivityIndicator, BackHandler, Pressable, View } from "react-native";
+import { BackHandler, Pressable, View } from "react-native";
 
-import { Sheet } from "@/components/layout/sheet";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Icon } from "@/components/ui/icon";
 import { PressableHitSlopArea } from "@/components/ui/icon-button";
-import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
-import { Textarea } from "@/components/ui/textarea";
 import { useMyProfileQuery } from "@/features/account/queries";
 import { FolderPickerDialog } from "@/features/folders/components/folder-picker-dialog";
 import {
   type FolderPickerSelection,
   UNCATEGORIZED_PICKER_OPTION,
 } from "@/features/folders/components/folder-picker-list";
-import { VisibilityField } from "@/features/folders/components/visibility-field";
 import { getMoveTargetFolderId } from "@/features/folders/lib/folder-pages";
 import { useFoldersQuery } from "@/features/folders/queries";
+import {
+  type LinkFieldsOverride,
+  buildUpdateLinkPayload,
+} from "@/features/links/hooks/use-link-edit";
+import { useRecordLinkView } from "@/features/links/hooks/use-record-link-view";
 import { buildShareText } from "@/features/links/lib/build-share-text";
 import { shareLink } from "@/features/links/lib/share-link";
 import {
@@ -45,7 +28,7 @@ import {
   useUpdateLinkMutation,
 } from "@/features/links/mutations";
 import { getLinkDetailQueryKey, useLinkDetailExcerptRecheck } from "@/features/links/queries";
-import type { LinkDetail, UpdateLinkRequest } from "@/features/links/types";
+import type { LinkDetail } from "@/features/links/types";
 import { reportError } from "@/lib/error-reporting";
 import { cn } from "@/lib/utils";
 import type { FolderSection } from "@/stores/folder-navigation";
@@ -53,107 +36,22 @@ import { hasLeaveGuard, requestLeave } from "@/stores/leave-guard";
 import { useToastStore } from "@/stores/toast-store";
 import { useQueryClient } from "@tanstack/react-query";
 
+import { LinkDeleteConfirm } from "./link-delete-confirm";
 import { LinkDetailActionsSection } from "./link-detail-actions-section";
 import { LinkDetailContent } from "./link-detail-content";
 import { LinkDetailMyNotes, type LinkFieldsUpdate } from "./link-detail-my-notes";
 import { FOCUS_RING_CLASS_NAME } from "./link-detail-parts";
 import { LinkDetailToolbar } from "./link-detail-toolbar";
+import { LinkEditForm } from "./link-edit-form";
 import { LinkShareSurface } from "./link-share-surface";
-import { UnsavedChangesDialog } from "./unsaved-changes-dialog";
 
 import { type Href, useRouter } from "expo-router";
 import { Trash2 } from "lucide-react-native/icons";
 
 type ShareOutcome = "shared" | "copied" | "cancelled" | "failed";
-type LinkFieldsOverride = Partial<Pick<UpdateLinkRequest, "memo" | "summary" | "tags" | "title">>;
 
 const PERSONAL_FOLDER_SECTIONS: FolderSection[] = ["mine"];
 const DELETE_HIT_SLOP = 4;
-
-function buildUpdateLinkPayload(
-  detail: LinkDetail,
-  overrides: LinkFieldsOverride = {},
-): UpdateLinkRequest {
-  // PUT replaces the whole link, so every preserved field (esp. folderId) must be
-  // resent — otherwise the server drops the link back to uncategorized, and clears
-  // the representative image, the favicon and the video flag.
-  return {
-    faviconUrl: detail.faviconUrl ?? null,
-    folderId: detail.folderId ?? null,
-    isVideo: detail.isVideo ?? false,
-    thumbnailUrl: detail.thumbnailUrl ?? null,
-    memo: overrides.memo !== undefined ? overrides.memo : detail.memo,
-    sourceType: detail.sourceType,
-    summary: overrides.summary !== undefined ? overrides.summary : detail.summary,
-    tags: overrides.tags ?? detail.tags,
-    title: overrides.title ?? detail.title,
-    url: detail.url,
-  };
-}
-
-function LinkEditFields({
-  title,
-  summary,
-  visibility,
-  onChangeTitle,
-  onChangeSummary,
-  onCancel,
-  onSave,
-  saving,
-  canSave,
-}: {
-  title: string;
-  summary: string;
-  visibility: React.ReactNode;
-  onChangeTitle: (value: string) => void;
-  onChangeSummary: (value: string) => void;
-  onCancel: () => void;
-  onSave: () => void;
-  saving: boolean;
-  canSave: boolean;
-}) {
-  return (
-    <View className="gap-4">
-      <View className="gap-2">
-        <Text className="text-sm font-semibold text-muted-foreground">제목</Text>
-        <Input
-          className="h-11 rounded-xl px-4 text-base"
-          value={title}
-          maxLength={300}
-          placeholder="링크 제목"
-          onChangeText={onChangeTitle}
-        />
-      </View>
-      <View className="gap-2">
-        <Text className="text-sm font-semibold text-muted-foreground">한 줄 요약</Text>
-        <Textarea
-          className="min-h-24 rounded-xl bg-card px-4 py-3 text-base dark:bg-card"
-          value={summary}
-          placeholder="한 줄 요약을 입력해주세요"
-          onChangeText={onChangeSummary}
-        />
-      </View>
-      {visibility}
-      <View className="flex-row gap-3 pt-1">
-        <Button
-          className="h-11 flex-1"
-          variant="outline"
-          disabled={saving}
-          onPress={onCancel}
-        >
-          <Text>취소</Text>
-        </Button>
-        <Button
-          className="h-11 flex-1"
-          disabled={saving || !canSave}
-          onPress={onSave}
-        >
-          {saving ? <ActivityIndicator /> : <Text>저장</Text>}
-        </Button>
-      </View>
-    </View>
-  );
-}
 
 function mergeLinkDetail(base: LinkDetail, incoming: Partial<LinkDetail>): LinkDetail {
   return {
@@ -173,13 +71,14 @@ function mergeLinkDetail(base: LinkDetail, incoming: Partial<LinkDetail>): LinkD
     // PUT/PATCH responses carry no page body; keep the excerpt the detail already has.
     content: incoming.content ?? base.content ?? null,
     tags: incoming.tags ?? base.tags ?? [],
-    todos: incoming.todos ?? base.todos ?? [],
+    actions: incoming.actions ?? base.actions ?? [],
   };
 }
 
-function DeleteLinkButton({ onPress }: { onPress: () => void }) {
+function DeleteLinkButton({ onPress, ref }: { onPress: () => void; ref: React.Ref<View> }) {
   return (
     <Pressable
+      ref={ref}
       accessibilityLabel="링크 삭제"
       accessibilityRole="button"
       className={cn(
@@ -218,36 +117,28 @@ function LinkDetailView({
   const setFavoriteMutation = useSetLinkFavoriteMutation();
   const myProfileQuery = useMyProfileQuery();
   const foldersQuery = useFoldersQuery({ size: 15 });
-  const { refetch: refetchFolders } = foldersQuery;
   const copyLinkMutation = useCopyLinkMutation(detail.id);
   const patchLinkMutation = usePatchLinkMutation(detail.id);
   const showToast = useToastStore((state) => state.showToast);
   const dismissToast = useToastStore((state) => state.dismissToast);
   const deleteLinkMutation = useDeleteLinkMutation(detail.id);
+  const recordLinkView = useRecordLinkView();
+  const handleOpenOriginal = React.useCallback(
+    () => recordLinkView(detail.id),
+    [detail.id, recordLinkView],
+  );
   const [isRefreshing, setIsRefreshing] = React.useState(false);
   const [hasRefreshFailed, setHasRefreshFailed] = React.useState(false);
   const [isEditingActions, setIsEditingActions] = React.useState(false);
   const isRefreshingRef = React.useRef(false);
-  const isSavingEditRef = React.useRef(false);
-  // Covers the detail refetch before the PUT too, which the mutation's own state does not.
-  const [isSavingEdit, setIsSavingEdit] = React.useState(false);
   const tags = React.useMemo(() => detail.tags ?? [], [detail.tags]);
-  const todos = React.useMemo(() => detail.todos ?? [], [detail.todos]);
+  const actions = React.useMemo(() => detail.actions ?? [], [detail.actions]);
   const [isFolderMoveOpen, setIsFolderMoveOpen] = React.useState(false);
   const [isCopyFolderOpen, setIsCopyFolderOpen] = React.useState(false);
   const [isEditOpen, setIsEditOpen] = React.useState(false);
-  // isEditOpenRef lets handleRequestCloseEdit ignore close requests that arrive after the sheet is already closed; a backstop now that sheet.tsx (#32) no longer echoes code-driven closes.
-  const isEditOpenRef = React.useRef(false);
-  const setEditSheetOpen = React.useCallback((open: boolean) => {
-    isEditOpenRef.current = open;
-    setIsEditOpen(open);
-  }, []);
-  const [titleDraft, setTitleDraft] = React.useState("");
-  const [summaryDraft, setSummaryDraft] = React.useState("");
-  const [privacyDraft, setPrivacyDraft] = React.useState<boolean>();
-  const initialEditText = React.useRef({ title: "", summary: "" });
-  const [isUnsavedEditOpen, setIsUnsavedEditOpen] = React.useState(false);
+  const editButtonRef = React.useRef<View>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
+  const deleteButtonRef = React.useRef<View>(null);
   useLinkDetailExcerptRecheck(detail.id, detail.content);
 
   const currentFolder = React.useMemo(
@@ -265,21 +156,10 @@ function LinkDetailView({
   const isLinkOwner = detail.isOwner === true;
   const canCopyFromSharedFolder = isSharedFolder && !isFolderOwner;
   const hasLinkVisibility = typeof detail.isPublic === "boolean";
-  const folderPublic =
-    detail.folderId == null
-      ? false
-      : typeof currentFolder?.isPublic === "boolean"
-        ? currentFolder.isPublic
-        : undefined;
-  const canChangePrivacy = isLinkOwner && folderPublic === true && hasLinkVisibility;
-  const savedPublic = detail.isPublic === true;
-  const isPublic = folderPublic === true && (privacyDraft ?? savedPublic);
-  const changedPrivacy = isLinkOwner && privacyDraft !== savedPublic ? privacyDraft : undefined;
-  const unavailablePrivacyDraft = privacyDraft === true && !canChangePrivacy;
   const privacyMutation = useSetLinkPrivacyMutation();
 
   const handleChangeLinkPrivacy = async (next: boolean) => {
-    if (!isLinkOwner || !hasLinkVisibility || privacyMutation.isPending || isSavingEdit) return;
+    if (!isLinkOwner || !hasLinkVisibility || privacyMutation.isPending) return;
     try {
       await privacyMutation.mutateAsync({ id: detail.id, isPublic: next });
     } catch (error: unknown) {
@@ -407,7 +287,7 @@ function LinkDetailView({
   }, [detail, handleDetailUpdated, queryClient, setFavoriteMutation]);
 
   const handleShare = React.useCallback(async () => {
-    const nickname = myProfileQuery.data?.nickname?.trim() || "ALINKer";
+    const nickname = myProfileQuery.data?.nickname?.trim() || "ArcaLinker";
     const payload = buildShareText({
       nickname,
       linkTitle: detail.title,
@@ -488,17 +368,6 @@ function LinkDetailView({
     [copyLinkMutation, detail.folderId, detail.id, navigateToLink, queryClient, showToast],
   );
 
-  const openEditSheet = React.useCallback(() => {
-    initialEditText.current = {
-      title: detail.title.trim(),
-      summary: (detail.summary ?? "").trim(),
-    };
-    setTitleDraft(detail.title);
-    setSummaryDraft(detail.summary ?? "");
-    setPrivacyDraft(undefined);
-    setEditSheetOpen(true);
-  }, [detail.summary, detail.title, setEditSheetOpen]);
-
   const dismissLinkDetailToasts = React.useCallback(() => {
     for (const item of useToastStore.getState().items) {
       if (item.sourceKey?.startsWith("link-detail-")) {
@@ -517,132 +386,13 @@ function LinkDetailView({
     setIsCopyFolderOpen(true);
   }, [dismissLinkDetailToasts]);
 
-  const isEditDirty =
-    titleDraft.trim() !== initialEditText.current.title ||
-    summaryDraft.trim() !== initialEditText.current.summary ||
-    changedPrivacy !== undefined;
-
-  const handleSaveEdit = React.useCallback(async () => {
-    if (isSavingEditRef.current || unavailablePrivacyDraft) {
-      return;
-    }
-    const nextTitle = titleDraft.trim();
-    if (!nextTitle) {
-      showToast({
-        title: "제목을 입력해주세요.",
-        variant: "info",
-        sourceKey: "link-detail-edit",
-      });
-      return;
-    }
-    isSavingEditRef.current = true;
-    setIsSavingEdit(true);
-    let savingPrivacy = false;
-    try {
-      const summary = summaryDraft.trim();
-      const titleChanged = nextTitle !== initialEditText.current.title;
-      const summaryChanged = summary !== initialEditText.current.summary;
-      if (summaryChanged) {
-        await updateLinkFields({
-          ...(titleChanged ? { title: nextTitle } : {}),
-          summary: summary || null,
-        });
-        initialEditText.current = { title: nextTitle, summary };
-      } else if (titleChanged) {
-        const { data } = await patchLinkMutation.mutateAsync({ title: nextTitle });
-        handleDetailUpdated({ title: data.title });
-        initialEditText.current = { title: nextTitle, summary };
-      }
-      if (changedPrivacy !== undefined) {
-        savingPrivacy = true;
-        await privacyMutation.mutateAsync({ id: detail.id, isPublic: changedPrivacy });
-      }
-      setIsUnsavedEditOpen(false);
-      setEditSheetOpen(false);
-      showToast({
-        title: "수정했어요.",
-        variant: "success",
-        sourceKey: "link-detail-edit",
-      });
-    } catch (error: unknown) {
-      if (savingPrivacy) await refetchFolders();
-      reportError(error, { area: "link-detail-view:edit", extra: { linkId: detail.id } });
-      showToast({
-        title: savingPrivacy ? "공개 설정을 저장하지 못했어요." : "수정에 실패했어요.",
-        description: "잠시 후 다시 시도해주세요.",
-        variant: "error",
-        sourceKey: "link-detail-edit",
-      });
-    } finally {
-      isSavingEditRef.current = false;
-      setIsSavingEdit(false);
-    }
-  }, [
-    changedPrivacy,
-    detail.id,
-    handleDetailUpdated,
-    patchLinkMutation,
-    privacyMutation,
-    refetchFolders,
-    setEditSheetOpen,
-    showToast,
-    summaryDraft,
-    titleDraft,
-    unavailablePrivacyDraft,
-    updateLinkFields,
-  ]);
-
-  // Edits live in a modal, so the user can't scroll away and lose the save
-  // action. If they try to dismiss with unsaved changes, confirm first.
-  const handleRequestCloseEdit = React.useCallback(() => {
-    if (!isEditOpenRef.current || isSavingEditRef.current) {
-      return;
-    }
-    if (isEditDirty) {
-      if (mode !== "panel") {
-        setEditSheetOpen(false);
-      }
-      setIsUnsavedEditOpen(true);
-      return;
-    }
-    setEditSheetOpen(false);
-  }, [isEditDirty, mode, setEditSheetOpen]);
-
-  const handleUnsavedEditOpenChange = React.useCallback(
-    (open: boolean) => {
-      setIsUnsavedEditOpen(open);
-      if (!open) {
-        setEditSheetOpen(true);
-      }
-    },
-    [setEditSheetOpen],
-  );
-
-  const handleDiscardEdit = React.useCallback(() => {
-    setIsUnsavedEditOpen(false);
-    setEditSheetOpen(false);
-  }, [setEditSheetOpen]);
-
-  const handleDeleteLink = React.useCallback(async () => {
-    if (deleteLinkMutation.isPending) {
-      return;
-    }
-
-    try {
-      await deleteLinkMutation.mutateAsync();
-      setIsDeleteDialogOpen(false);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["links", "list"] }),
-        queryClient.invalidateQueries({ queryKey: ["folders"] }),
-      ]);
-      onDeleted?.();
-    } catch (error: unknown) {
-      reportError(error, {
-        area: "link-detail-view:delete-link",
-        extra: { linkId: detail.id },
-      });
-    }
-  }, [deleteLinkMutation, detail.id, onDeleted, queryClient]);
+  const handleLinkDeleted = React.useCallback(async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["links", "list"] }),
+      queryClient.invalidateQueries({ queryKey: ["folders"] }),
+    ]);
+    onDeleted?.();
+  }, [onDeleted, queryClient]);
 
   const handleBack = React.useCallback(() => {
     requestLeave(() => {
@@ -670,57 +420,11 @@ function LinkDetailView({
   }, [handleBack, mode]);
 
   const isPanel = mode === "panel";
-  let editVisibility: React.ReactNode = null;
-  if (unavailablePrivacyDraft) {
-    editVisibility = (
-      <View className="items-start gap-2">
-        <Text
-          accessibilityLiveRegion="polite"
-          className="text-sm text-muted-foreground"
-        >
-          현재 폴더 상태에서는 링크를 전체 공개할 수 없어요.
-        </Text>
-        <Button
-          disabled={isSavingEdit}
-          size="sm"
-          variant="outline"
-          onPress={() => setPrivacyDraft(undefined)}
-        >
-          <Text>공개 변경 취소</Text>
-        </Button>
-      </View>
-    );
-  } else if (isLinkOwner && (folderPublic === undefined || !hasLinkVisibility)) {
-    const help =
-      folderPublic !== undefined
-        ? "링크 공개 상태를 확인할 수 없어요."
-        : foldersQuery.isFetching
-          ? "폴더 공개 상태를 확인하는 중이에요."
-          : "폴더 공개 상태를 확인할 수 없어요.";
-    editVisibility = (
-      <View className="gap-2">
-        <Text className="text-sm font-semibold text-foreground">공개 설정</Text>
-        <Text className="text-xs text-muted-foreground">{help}</Text>
-      </View>
-    );
-  } else if (isLinkOwner) {
-    editVisibility = (
-      <VisibilityField
-        disabled={!canChangePrivacy || isSavingEdit}
-        help={
-          folderPublic
-            ? "전체 공개 링크와 연결된 할 일은 공개 페이지에 표시돼요."
-            : "전체 공개 폴더에서만 링크를 공개할 수 있어요."
-        }
-        isPublic={isPublic}
-        onChange={setPrivacyDraft}
-      />
-    );
-  }
   const toolbar = (
     <LinkDetailToolbar
       canCopy={canCopyFromSharedFolder}
-      canEdit={isLinkOwner || !canCopyFromSharedFolder}
+      canEdit={isLinkOwner}
+      editButtonRef={editButtonRef}
       isCopyPending={copyLinkMutation.isPending}
       isEditing={isEditingActions}
       isFavorite={detail.isFavorite}
@@ -736,7 +440,7 @@ function LinkDetailView({
           isPublic={detail.isPublic}
           linkId={detail.id}
           mode={mode}
-          pending={privacyMutation.isPending || isSavingEdit}
+          pending={privacyMutation.isPending}
           url={detail.url}
           onChange={handleChangeLinkPrivacy}
           onShare={handleShare}
@@ -744,7 +448,7 @@ function LinkDetailView({
       }
       onClose={onClose}
       onCopy={handleOpenCopyFolder}
-      onEdit={openEditSheet}
+      onEdit={() => setIsEditOpen(true)}
       onRefresh={handleRefresh}
       onToggleFavorite={handleToggleFavorite}
     />
@@ -765,6 +469,7 @@ function LinkDetailView({
         }}
         toolbar={toolbar}
         onBack={handleBack}
+        onOpenOriginal={handleOpenOriginal}
         ai={{
           excerpt: detail.content?.excerpt ?? null,
           status: detail.status,
@@ -787,14 +492,17 @@ function LinkDetailView({
               key={detail.id}
               linkId={detail.id}
               mode={mode}
-              todos={todos}
+              actions={actions}
               onEditingChange={setIsEditingActions}
             />
           </LinkDetailMyNotes>
         }
         footer={
           <View className="mt-1 border-t border-border-soft pt-3">
-            <DeleteLinkButton onPress={() => setIsDeleteDialogOpen(true)} />
+            <DeleteLinkButton
+              ref={deleteButtonRef}
+              onPress={() => setIsDeleteDialogOpen(true)}
+            />
           </View>
         }
       />
@@ -827,91 +535,23 @@ function LinkDetailView({
         onOpenChange={setIsCopyFolderOpen}
       />
 
-      <AlertDialog
+      <LinkDeleteConfirm
         open={isDeleteDialogOpen}
+        triggerRef={deleteButtonRef}
+        onDelete={() => deleteLinkMutation.mutateAsync()}
+        onDeleted={handleLinkDeleted}
         onOpenChange={setIsDeleteDialogOpen}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>링크를 삭제할까요?</AlertDialogTitle>
-            <AlertDialogDescription>
-              삭제하면 이 링크 상세를 다시 되돌릴 수 없습니다.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter className="flex-row justify-center">
-            <AlertDialogCancel className="native:px-3 flex-1 justify-center sm:flex-none">
-              <Text className="text-center">취소</Text>
-            </AlertDialogCancel>
-            <AlertDialogAction
-              className="native:px-3 flex-1 justify-center sm:flex-none"
-              variant="destructive"
-              onPress={handleDeleteLink}
-            >
-              <Text className="text-center">
-                {deleteLinkMutation.isPending ? "삭제 중..." : "삭제"}
-              </Text>
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      {isPanel ? (
-        <Dialog
-          open={isEditOpen}
-          onOpenChange={(next) => (next ? setEditSheetOpen(true) : handleRequestCloseEdit())}
-        >
-          <DialogContent className="max-w-md">
-            <DialogHeader>
-              <DialogTitle>수정하기</DialogTitle>
-              <DialogDescription>
-                {isLinkOwner
-                  ? "제목, 한 줄 요약과 공개 설정을 수정해요."
-                  : "제목과 한 줄 요약을 수정해요."}
-              </DialogDescription>
-            </DialogHeader>
-            <LinkEditFields
-              title={titleDraft}
-              summary={summaryDraft}
-              visibility={editVisibility}
-              saving={isSavingEdit}
-              canSave={isEditDirty && !unavailablePrivacyDraft}
-              onChangeTitle={setTitleDraft}
-              onChangeSummary={setSummaryDraft}
-              onCancel={handleRequestCloseEdit}
-              onSave={handleSaveEdit}
-            />
-          </DialogContent>
-        </Dialog>
-      ) : (
-        <Sheet
-          open={isEditOpen}
-          fitContent
-          onOpenChange={(next) => (next ? setEditSheetOpen(true) : handleRequestCloseEdit())}
-        >
-          <View className="gap-3">
-            <Text className="text-lg font-semibold text-foreground">수정하기</Text>
-            <LinkEditFields
-              title={titleDraft}
-              summary={summaryDraft}
-              visibility={editVisibility}
-              saving={isSavingEdit}
-              canSave={isEditDirty && !unavailablePrivacyDraft}
-              onChangeTitle={setTitleDraft}
-              onChangeSummary={setSummaryDraft}
-              onCancel={handleRequestCloseEdit}
-              onSave={handleSaveEdit}
-            />
-          </View>
-        </Sheet>
-      )}
-
-      <UnsavedChangesDialog
-        open={isUnsavedEditOpen}
-        saving={isSavingEdit}
-        onDiscard={handleDiscardEdit}
-        onOpenChange={handleUnsavedEditOpenChange}
-        onSave={handleSaveEdit}
       />
+
+      {isEditOpen && isLinkOwner ? (
+        <LinkEditForm
+          key={detail.id}
+          detail={detail}
+          mode={isPanel ? "wide" : "mobile"}
+          triggerRef={editButtonRef}
+          onClose={() => setIsEditOpen(false)}
+        />
+      ) : null}
     </>
   );
 }

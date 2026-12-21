@@ -4,9 +4,14 @@ type SourceType = "INPUT" | "QR" | "IMPORT" | "COPY";
 
 type LinkStatus = "G" | "A" | "F" | "C";
 
+type AiFailure = {
+  reason: string;
+  providerId: number | null;
+};
+
 type RepeatDay = "MON" | "TUE" | "WED" | "THU" | "FRI" | "SAT" | "SUN";
 
-type CreateLinkTodoRequest = {
+type CreateLinkActionRequest = {
   title: string;
   reminderAt?: string | null;
   repeatUntil?: string | null;
@@ -28,7 +33,7 @@ type CreateLinkRequest = {
   isVideo?: boolean;
   sourceType: Extract<SourceType, "INPUT" | "QR">;
   folderId?: number | null;
-  todos: CreateLinkTodoRequest[];
+  actions: CreateLinkActionRequest[];
 };
 
 type UpdateLinkRequest = {
@@ -50,6 +55,10 @@ type UpdateLinkRequest = {
 
 type SetLinkFavoriteRequest = {
   isFavorite: boolean;
+};
+
+type SetLinkForgottenExclusionRequest = {
+  isExcluded: boolean;
 };
 
 type CopyLinkRequest = {
@@ -79,7 +88,7 @@ type CreateLinkResponse = {
   };
 };
 
-type LinkTodo = {
+type LinkAction = {
   id: number | string;
   title?: string | null;
   content?: string | null;
@@ -94,13 +103,13 @@ type LinkTodo = {
   repeatTimezone?: string | null;
 };
 
-type PatchLinkTodosRequest = {
-  todosToCreate: CreateLinkTodoRequest[];
-  todosToUpdate: (CreateLinkTodoRequest & { id: number })[];
-  todoIdsToDelete: number[];
+type PatchLinkActionsRequest = {
+  actionsToCreate: CreateLinkActionRequest[];
+  actionsToUpdate: (CreateLinkActionRequest & { id: number })[];
+  actionIdsToDelete: number[];
 };
 
-type PatchLinkTodosResponse = ApiEnvelope<{ todos: LinkTodo[] }>;
+type PatchLinkActionsResponse = ApiEnvelope<{ actions: LinkAction[] }>;
 
 /** Fields the server matched a search query on; for app-side decisions only, never shown. */
 type MatchedField = "TITLE" | "URL" | "TAGS" | "SUMMARY" | "MEMO" | "CONTENT";
@@ -145,9 +154,10 @@ type LinkDetail = {
   folderId?: number | null;
   folderEmoji?: string | null;
   folderName?: string | null;
-  todos: LinkTodo[];
+  actions: LinkAction[];
   workModel?: string | null;
   status?: LinkStatus | null;
+  aiFailure?: AiFailure | null;
   isFavorite: boolean;
   /** null = no record (links saved before the feature); missing before the server ships it. */
   content?: LinkDetailContent | null;
@@ -173,7 +183,7 @@ type UpdateLinkResponse = ApiEnvelope<
   }
 >;
 type PatchLinkResponse = ApiEnvelope<
-  Pick<LinkDetail, "isPublic" | "tags" | "title" | "todos"> & {
+  Pick<LinkDetail, "isPublic" | "tags" | "title" | "actions"> & {
     folderId: number | null;
     memo: string | null;
   }
@@ -195,14 +205,14 @@ type PublicLinkDetail = PublicLinkSource & {
   folderName: string;
   folderEmoji: string | null;
   content: { excerpt: string | null };
-  todos: null;
+  actions: null;
 };
 type DeleteLinkResponse = ApiEnvelope<null>;
 
 /**
- * Todo counts of a link in the list response. `open` includes `dueSoon` and `overdue`.
+ * Action counts of a link in the list response. `open` includes `dueSoon` and `overdue`.
  */
-type LinkTodoCounts = {
+type LinkActionCounts = {
   open: number;
   dueSoon: number;
   overdue: number;
@@ -222,10 +232,12 @@ type LinkListItem = {
   isVideo: boolean;
   tags: string[];
   createdAt: string;
-  todoCounts: LinkTodoCounts;
+  actionCounts: LinkActionCounts;
   workModel?: string | null;
   status?: LinkStatus | null;
   isFavorite: boolean;
+  recentViewCount?: number;
+  lastViewedAt?: string | null;
   /** Same excerpt as the detail; null when there is none. */
   contentExcerpt?: string | null;
   /** Empty without a search query. */
@@ -243,17 +255,23 @@ type LinkScrollResponse = {
 
 type GetLinksResponse = ApiEnvelope<LinkScrollResponse>;
 
-type LinkOrderKey = "created_at" | "title";
+type LinkOrderKey = "created_at" | "title" | "recent_view_count" | "last_viewed_at";
 
 type GetLinksParams = {
   orderKey?: LinkOrderKey;
   order?: SortDirection;
+  isRecent?: boolean;
   query?: string;
   folderId?: number;
   cursor?: string;
   size?: number;
   isFavorite?: boolean;
   isPublic?: boolean;
+  isFrequent?: boolean;
+  isForgotten?: boolean;
+  status?: LinkStatus;
+  isOwner?: boolean;
+  includeActions?: boolean;
 };
 
 // A link preview holds at most one image: the stored main image (`thumbnailUrl`),
@@ -277,6 +295,7 @@ type LinkPreviewResponse = ApiEnvelope<{
 }>;
 
 export type {
+  AiFailure,
   PublicLinkDetail,
   PublicLinkListItem,
   ApiEnvelope,
@@ -285,7 +304,7 @@ export type {
   CreateLinkRequest,
   CreateLinkResponse,
   ContentSnippet,
-  CreateLinkTodoRequest,
+  CreateLinkActionRequest,
   DeleteLinkResponse,
   HighlightRange,
   LinkPreview,
@@ -299,16 +318,17 @@ export type {
   LinkListItem,
   PatchLinkRequest,
   PatchLinkResponse,
-  PatchLinkTodosRequest,
-  PatchLinkTodosResponse,
-  LinkTodoCounts,
+  PatchLinkActionsRequest,
+  PatchLinkActionsResponse,
+  LinkActionCounts,
   LinkOrderKey,
   LinkScrollResponse,
   LinkStatus,
-  LinkTodo,
+  LinkAction,
   MatchedField,
   SetLinkFavoriteRequest,
   SetLinkFavoriteResponse,
+  SetLinkForgottenExclusionRequest,
   SourceType,
   UpdateLinkRequest,
   UpdateLinkResponse,

@@ -17,9 +17,8 @@ import {
   makeLink,
   mockApi,
 } from "./support/mock-api";
-import { LONG_BODY, excerptOf, withContent } from "./support/mock-content";
 
-// #5 link card: image cell, todo counts, grid, open original vs detail.
+// #5 link card: image cell, action counts, grid, open original vs detail.
 
 const VIDEO = makeLink({
   id: 1,
@@ -28,7 +27,7 @@ const VIDEO = makeLink({
   isVideo: true,
   isFavorite: true,
   tags: ["React Native", "애니메이션"],
-  todoCounts: { open: 3, dueSoon: 1, overdue: 1, completed: 0 },
+  actionCounts: { open: 3, dueSoon: 1, overdue: 1, completed: 0 },
 });
 const PHOTO = makeLink({
   id: 2,
@@ -36,7 +35,7 @@ const PHOTO = makeLink({
   title:
     "TanStack Query v5 마이그레이션 정리 — 객체 시그니처, isPending, gcTime, 무한 스크롤 쿼리까지 바뀐 점을 한 번에 훑어보는 아주 긴 제목",
   tags: ["React Query", "프론트엔드", "마이그레이션", "아주 긴 태그 이름 하나", "더보기", "끝"],
-  todoCounts: { open: 0, dueSoon: 0, overdue: 0, completed: 0 },
+  actionCounts: { open: 0, dueSoon: 0, overdue: 0, completed: 0 },
 });
 const FAVICON_ONLY = makeLink({
   id: 3,
@@ -46,7 +45,7 @@ const FAVICON_ONLY = makeLink({
   faviconUrl: GOOD_FAVICON,
   status: "G",
   workModel: null,
-  todoCounts: { open: 0, dueSoon: 0, overdue: 0, completed: 2 },
+  actionCounts: { open: 0, dueSoon: 0, overdue: 0, completed: 2 },
 });
 const BROKEN = makeLink({
   id: 4,
@@ -55,7 +54,7 @@ const BROKEN = makeLink({
   thumbnailUrl: BROKEN_IMAGE,
   status: "F",
   workModel: "gpt-4o-mini",
-  todoCounts: { open: 1, dueSoon: 0, overdue: 0, completed: 0 },
+  actionCounts: { open: 1, dueSoon: 0, overdue: 0, completed: 0 },
 });
 const DOMAIN_ONLY = makeLink({
   id: 5,
@@ -103,7 +102,7 @@ test.describe("grid", () => {
   test("phones show one card per row, wider mobile screens two", async ({ page }) => {
     test.skip(isWideProject(), "mobile layout");
     await mockApi(page, { links: LINKS, details: DETAILS });
-    await page.goto("/home");
+    await page.goto("/links");
     const cards = page.getByTestId("link-card");
     await expect(cards).toHaveCount(LINKS.length);
     expect(await firstRowCount(cards)).toBe(1);
@@ -116,7 +115,7 @@ test.describe("grid", () => {
 test.describe("card content", () => {
   test.beforeEach(async ({ page }) => {
     await mockApi(page, { links: LINKS, details: DETAILS });
-    await page.goto(isWideProject() ? "/links" : "/home");
+    await page.goto("/links");
     await expect(page.getByTestId("link-card")).toHaveCount(LINKS.length);
   });
 
@@ -212,28 +211,28 @@ test.describe("card content", () => {
     expect(starBox.y - cell.y).toBeLessThan(20);
   });
 
-  test("cards with zero, one or several todos have the same height", async ({ page }) => {
+  test("cards with zero, one or several actions have the same height", async ({ page }) => {
     const heights = await page
       .getByTestId("link-card")
       .evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().height)));
     expect(new Set(heights).size).toBe(1);
   });
 
-  test("todo counts: hidden without todos, split by kind, a single check when all done", async ({
+  test("action counts: hidden without actions, split by kind, a single check when all done", async ({
     page,
   }) => {
-    await expect(card(page, "TanStack Query v5").getByTestId("todo-count-badge")).toHaveCount(0);
-    await expect(card(page, "캠핑 준비물").getByTestId("todo-count-badge")).toHaveCount(0);
+    await expect(card(page, "TanStack Query v5").getByTestId("action-count-badge")).toHaveCount(0);
+    await expect(card(page, "캠핑 준비물").getByTestId("action-count-badge")).toHaveCount(0);
 
-    const split = card(page, "Reanimated 3").getByTestId("todo-count-badge");
+    const split = card(page, "Reanimated 3").getByTestId("action-count-badge");
     await expect(split).toHaveAttribute("aria-label", "액션 1개, 임박 1개, 기한 지남 1개");
     await expect(split).toHaveText("111");
 
-    const normalOnly = card(page, "기록하는 습관").getByTestId("todo-count-badge");
+    const normalOnly = card(page, "기록하는 습관").getByTestId("action-count-badge");
     await expect(normalOnly).toHaveAttribute("aria-label", "액션 1개");
     await expect(normalOnly).toHaveText("1");
 
-    const allDone = card(page, "온보딩 문서").getByTestId("todo-count-badge");
+    const allDone = card(page, "온보딩 문서").getByTestId("action-count-badge");
     await expect(allDone).toHaveAttribute("aria-label", "액션 모두 완료");
     await expect(allDone).toHaveText("");
     await expect(allDone.locator("svg")).toHaveCount(1);
@@ -252,7 +251,7 @@ test.describe("wide hover", () => {
   test("hovering the counts shows the sentence as a tooltip", async ({ page }) => {
     await mockApi(page, { links: LINKS, details: DETAILS });
     await page.goto("/links");
-    await card(page, "Reanimated 3").getByTestId("todo-count-badge").hover();
+    await card(page, "Reanimated 3").getByTestId("action-count-badge").hover();
     await expect(
       page.getByText("액션 1개, 임박 1개, 기한 지남 1개", { exact: true }).first(),
     ).toBeVisible();
@@ -297,7 +296,7 @@ test.describe("opening", () => {
   }) => {
     await stubWindowOpen(page);
     await mockApi(page, { links: LINKS, details: DETAILS });
-    await page.goto(isWideProject() ? "/links" : "/home");
+    await page.goto("/links");
     await card(page, "TanStack Query v5").getByTestId("link-card-title").click();
     if (isWideProject()) {
       await expect(page).toHaveURL(/\/links\?linkId=2/);
@@ -316,13 +315,12 @@ test.describe("opening", () => {
   }) => {
     await stubWindowOpen(page);
     await mockApi(page, { links: LINKS, details: DETAILS });
-    const listPath = isWideProject() ? "/links" : "/home";
-    await page.goto(listPath);
+    await page.goto("/links");
     await card(page, "TanStack Query v5").getByTestId("link-card-image").click();
     await card(page, "캠핑 준비물").getByTestId("link-card-image").click();
     expect(await openedUrls(page)).toEqual([PHOTO.url, DOMAIN_ONLY.url]);
     await expect(page.getByTestId("link-detail")).toHaveCount(0);
-    expect(new URL(page.url()).pathname).toBe(listPath);
+    expect(new URL(page.url()).pathname).toBe("/links");
   });
 });
 
@@ -351,7 +349,7 @@ test.describe("states", () => {
         },
       },
     });
-    await page.goto(isWideProject() ? "/links" : "/home");
+    await page.goto("/links");
     const skeletons = page.getByTestId("link-card-skeleton");
     await expect(skeletons.first()).toBeVisible();
     const skeletonBox = await boxOf(skeletons.first());
@@ -371,7 +369,7 @@ test.describe("states", () => {
     const fast = makeLink({ id: 7, title: "빠른 이미지", thumbnailUrl: GOOD_IMAGE });
     await mockApi(page, { links: [slow, fast] });
     // The slow image never finishes, so do not wait for the load event.
-    await page.goto(isWideProject() ? "/links" : "/home", { waitUntil: "domcontentloaded" });
+    await page.goto("/links", { waitUntil: "domcontentloaded" });
     const slowCard = card(page, "느린 이미지");
     await expect(slowCard.getByTestId("link-thumbnail-image-loading")).toBeVisible();
     await expect(card(page, "빠른 이미지").getByTestId("link-thumbnail-image-loading")).toHaveCount(
@@ -384,7 +382,7 @@ test.describe("states", () => {
 
   test("an empty list shows the existing empty message", async ({ page }) => {
     await mockApi(page, { links: [] });
-    await page.goto(isWideProject() ? "/links" : "/home");
+    await page.goto("/links");
     await expect(
       page.getByText(isWideProject() ? "아직 링크가 없어요" : "아직 저장한 링크가 없어요"),
     ).toBeVisible();
@@ -397,59 +395,8 @@ test.describe("states", () => {
       if (request.url().includes("google.com/s2/favicons")) googleRequests.push(request.url());
     });
     await mockApi(page, { links: LINKS, details: DETAILS });
-    await page.goto(isWideProject() ? "/home" : "/home");
+    await page.goto("/links");
     await expect(page.getByTestId("link-card").first()).toBeVisible();
     expect(googleRequests).toEqual([]);
-  });
-});
-
-// #58: the page excerpt shows on link cards only, never on the wide home's shortcut tiles or
-// in the "바로가기 추가" list. Ids 1 and 6 have a collected body in `mock-content.ts`.
-test.describe("excerpt line stays off shortcuts", () => {
-  test.skip(() => !isWideProject(), "shortcut tiles and the add-shortcut list are wide only");
-
-  const EXCERPT = excerptOf(LONG_BODY) as string;
-  const SHORTCUT = makeLink({
-    id: 1,
-    url: "https://brunch.co.kr/@jeju/east-3days",
-    title: "제주 2박 3일 동쪽 일주 코스",
-    isFavorite: true,
-  });
-  const NOT_SHORTCUT = makeLink({
-    id: 6,
-    url: "https://blog.naver.com/cafe/east",
-    title: "제주 동부 카페 지도",
-    isFavorite: false,
-  });
-
-  test.beforeEach(async ({ page }) => {
-    await mockApi(page, {
-      ...withContent([SHORTCUT, NOT_SHORTCUT], {
-        1: makeDetail(SHORTCUT),
-        6: makeDetail(NOT_SHORTCUT),
-      }),
-    });
-    await page.goto("/home");
-    await expect(page.getByText("제주 2박 3일 동쪽 일주 코스").first()).toBeVisible();
-  });
-
-  test("shortcut tiles show their label only, and the excerpt appears only inside link cards", async ({
-    page,
-  }) => {
-    const everywhere = page.getByText(EXCERPT, { exact: true });
-    const inCards = page.getByTestId("link-card").getByText(EXCERPT, { exact: true });
-    // The shortcut's card shows the excerpt, so the comparison below is not 0 = 0.
-    await expect(inCards.first()).toBeVisible();
-    expect(await everywhere.count()).toBe(await inCards.count());
-    await expect(page.getByText(/본문|원문|발췌/)).toHaveCount(0);
-  });
-
-  test("the 바로가기 추가 list shows title and domain without an excerpt", async ({ page }) => {
-    await page.getByText("바로가기 추가", { exact: true }).last().click();
-    const dialog = page.getByRole("dialog");
-    await expect(dialog.getByText("제주 동부 카페 지도", { exact: true })).toBeVisible();
-    await expect(dialog.getByText("blog.naver.com", { exact: true })).toBeVisible();
-    await expect(dialog.getByText(excerptOf(LONG_BODY) as string)).toHaveCount(0);
-    await expect(dialog.getByText(/광치기해변/)).toHaveCount(0);
   });
 });

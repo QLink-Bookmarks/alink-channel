@@ -55,7 +55,7 @@ export const Variants: Story = {
         >
           <CardHeader>
             <CardTitle>{variant}</CardTitle>
-            <CardDescription>ALINK 카드 변형</CardDescription>
+            <CardDescription>ArcaLinki 카드 변형</CardDescription>
           </CardHeader>
         </Card>
       ))}

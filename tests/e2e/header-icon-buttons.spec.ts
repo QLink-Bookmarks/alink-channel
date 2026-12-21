@@ -303,7 +303,7 @@ test.describe("header icon buttons press on a 44×44 area", () => {
     page,
   }) => {
     test.skip(isWideProject(), "mobile header");
-    await mockApi(page);
+    await mockApi(page, { links: [makeLink({ id: 1 })] });
     await page.goto("/home");
     const search = page.getByRole("button", { name: "검색", exact: true });
     const bell = page.getByRole("button", { name: "알림", exact: true });
@@ -313,11 +313,11 @@ test.describe("header icon buttons press on a 44×44 area", () => {
     // 3px right of 검색 sits in the gap toward 알림 and must press 검색 only.
     const searchBox = await boxOf(search);
     await pressAt(page, searchBox.x + searchBox.width + 3, searchBox.y + searchBox.height / 2);
-    // 알림 must not be pressed: the page stays on home (the area check above shows it is 검색's).
-    await page.waitForTimeout(300);
-    await expect(page).toHaveURL(/\/home$/);
+    await expect(page).toHaveURL(/\/links$/);
+    await expect(page.getByPlaceholder("링크 · 요약 · 태그 검색…")).toBeFocused();
 
     // 3px left of 알림, from the other side of the gap, presses 알림.
+    await page.goto("/home");
     const bellBox = await boxOf(bell);
     await pressAt(page, bellBox.x - 3, bellBox.y + bellBox.height / 2);
     await expect(page).toHaveURL(/\/notifications/);
@@ -328,7 +328,8 @@ test.describe("header icon buttons press on a 44×44 area", () => {
     const link = makeLink({ id: 1 });
     await mockApi(page, { links: [link], details: { 1: makeDetail(link) } });
     await page.goto("/home");
-    await page.goto("/notifications");
+    await page.getByRole("button", { name: "알림", exact: true }).click();
+    await expect(page).toHaveURL(/\/notifications$/);
     const back = page.getByRole("button", { name: "뒤로" });
     const reference = await tokenColor(page, "--foreground");
     await expectReferenceLook(back, "뒤로", reference);

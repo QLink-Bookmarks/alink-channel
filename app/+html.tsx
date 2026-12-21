@@ -42,7 +42,7 @@ export default function Root({ children }: { children: React.ReactNode }) {
           content="width=device-width, initial-scale=1, shrink-to-fit=no"
         />
         <script dangerouslySetInnerHTML={{ __html: STORED_THEME_SCRIPT }} />
-        <title>에이링크 ALink — AI가 도와주는 북마크 아카이브</title>
+        <title>아카링키 ArcaLinki — AI가 도와주는 북마크 아카이브</title>
         <meta
           name="description"
           content="저장은 간편하게, 정리는 스마트하게 🧐 AI가 도와주는 북마크 아카이브"
@@ -66,7 +66,7 @@ export default function Root({ children }: { children: React.ReactNode }) {
         />
         <meta
           property="og:title"
-          content="에이링크 ALink — AI가 도와주는 북마크 아카이브"
+          content="아카링키 ArcaLinki — AI가 도와주는 북마크 아카이브"
         />
         <meta
           property="og:description"

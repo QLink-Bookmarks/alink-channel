@@ -116,7 +116,7 @@ function AnimatedSplash() {
       </View>
 
       <BrandHeader
-        title="ALINK"
+        title="ArcaLinki"
         size="lg"
         align="center"
         colors={BRAND_COLORS}

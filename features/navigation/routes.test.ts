@@ -1,6 +1,8 @@
 import {
   getBackHref,
   getMobileTabActiveItem,
+  getOverlayBaseHref,
+  getOverlayLinkId,
   getRedirectHref,
   getRouteTitle,
   getWideSidebarActiveItem,
@@ -13,18 +15,28 @@ function redirect(isWideView: boolean, pathname: string, searchParams: RoutePara
   return getRedirectHref({ isWideView, pathname, searchParams });
 }
 
+it("registers the failed links list under home on both layouts", () => {
+  const path = "/home/failed";
+  expect(isKnownShellPath(path)).toBe(true);
+  expect(getRouteTitle(path, {}, false)).toBe("리뷰가 필요한 AI 정리");
+  expect(getWideSidebarActiveItem(path)).toBe("home");
+  expect(getMobileTabActiveItem(path)).toBe("home");
+  expect(getOverlayLinkId(path, { linkId: "3" }, true)).toBe("3");
+  expect(getBackHref(path)).toBe("/home");
+});
+
 describe("getRedirectHref on mobile", () => {
   it("opens the link detail page for /links?linkId", () => {
     expect(redirect(false, "/links", { linkId: "5" })).toBe("/links/5");
     expect(redirect(false, "/links/", { linkId: "5" })).toBe("/links/5");
   });
 
-  it("sends /links without a link to home", () => {
-    expect(redirect(false, "/links")).toBe("/home");
-    expect(redirect(false, "/links/")).toBe("/home");
+  it("keeps /links without a linkId", () => {
+    expect(redirect(false, "/links")).toBeUndefined();
+    expect(redirect(false, "/links/")).toBeUndefined();
   });
 
-  it.each(["/home", "/folders", "/folders/3", "/todos", "/notifications"])(
+  it.each(["/home", "/folders", "/folders/3", "/actions", "/notifications"])(
     "opens the link detail page for %s?linkId",
     (pathname) => {
       expect(redirect(false, pathname, { linkId: "5" })).toBe("/links/5");
@@ -43,7 +55,7 @@ describe("getRedirectHref on mobile", () => {
     expect(redirect(false, "/links/5", { linkId: "5" })).toBeUndefined();
   });
 
-  it.each(["/home", "/folders", "/folders/3", "/todos", "/settings", "/links/5"])(
+  it.each(["/home", "/folders", "/folders/3", "/actions", "/settings", "/links/5"])(
     "keeps %s without a linkId",
     (pathname) => {
       expect(redirect(false, pathname)).toBeUndefined();
@@ -71,7 +83,7 @@ describe("getRedirectHref on wide", () => {
     expect(redirect(true, "/links", { linkId: "5" })).toBeUndefined();
   });
 
-  it.each(["/home", "/folders/3", "/todos"])("opens the overlay in place on %s", (pathname) => {
+  it.each(["/home", "/folders/3", "/actions"])("opens the overlay in place on %s", (pathname) => {
     expect(redirect(true, pathname, { linkId: "5" })).toBeUndefined();
   });
 
@@ -82,7 +94,7 @@ describe("getRedirectHref on wide", () => {
     },
   );
 
-  it.each(["/home", "/folders/3", "/todos", "/settings", "/links/5"])(
+  it.each(["/home", "/folders/3", "/actions", "/settings", "/links/5"])(
     "keeps %s without a linkId",
     (pathname) => {
       expect(redirect(true, pathname)).toBeUndefined();
@@ -95,7 +107,7 @@ describe("getRedirectHref on wide", () => {
 });
 
 describe("isMobileTabRootPath", () => {
-  it.each(["/home", "/folders", "/todos", "/settings", "/folders/", "/settings/"])(
+  it.each(["/home", "/links", "/folders", "/actions", "/settings", "/folders/", "/settings/"])(
     "treats %s as a bottom tab root",
     (pathname) => {
       expect(isMobileTabRootPath(pathname)).toBe(true);
@@ -104,11 +116,10 @@ describe("isMobileTabRootPath", () => {
 
   it.each([
     "/",
-    "/links",
     "/links/5",
     "/folders/3",
     "/folders/0",
-    "/todos/1",
+    "/actions/1",
     "/settings/profile",
     "/notifications",
     "/announcements",
@@ -116,6 +127,32 @@ describe("isMobileTabRootPath", () => {
     "/homepage",
   ])("does not treat %s as a bottom tab root", (pathname) => {
     expect(isMobileTabRootPath(pathname)).toBe(false);
+  });
+});
+
+describe("mobile links routes", () => {
+  it("selects the links tab on the list route", () => {
+    expect(getMobileTabActiveItem("/links")).toBe("links");
+  });
+});
+
+describe.each([
+  ["/home/frequent", "자주 찾는 링크"],
+  ["/home/forgotten", "잊고 있던 링크"],
+])("home list route %s", (pathname, title) => {
+  it("stays in the home section and goes back to home", () => {
+    expect(isKnownShellPath(pathname)).toBe(true);
+    expect(getRouteTitle(pathname, {}, false)).toBe(title);
+    expect(getMobileTabActiveItem(pathname)).toBe("home");
+    expect(getWideSidebarActiveItem(pathname)).toBe("home");
+    expect(isMobileTabRootPath(pathname)).toBe(false);
+    expect(getBackHref(pathname)).toBe("/home");
+  });
+
+  it("opens and closes the wide detail panel in place", () => {
+    expect(redirect(true, pathname, { linkId: "5" })).toBeUndefined();
+    expect(getOverlayLinkId(pathname, { linkId: "5" }, true)).toBe("5");
+    expect(getOverlayBaseHref(pathname)).toBe(pathname);
   });
 });
 

@@ -9,7 +9,7 @@ const meta = {
   component: LinkThumbnail,
   args: {
     domain: "velog.io",
-    thumbnailUrl: "https://picsum.photos/seed/alink-thumb/640/360",
+    thumbnailUrl: "https://picsum.photos/seed/arcalinki-thumb/640/360",
   },
   decorators: [
     (Story) => (
@@ -42,7 +42,7 @@ export const TallDetail: Story = {
   name: "세로 이미지 (상세, 칸에 맞춤)",
   args: {
     domain: "instagram.com",
-    thumbnailUrl: "https://picsum.photos/seed/alink-tall/360/640",
+    thumbnailUrl: "https://picsum.photos/seed/arcalinki-tall/360/640",
     isVideo: true,
     showHint: true,
     fallback: "domain",
@@ -52,7 +52,7 @@ export const TallDetail: Story = {
 
 export const Favicon: Story = {
   name: "이미지 없음, 파비콘",
-  args: { thumbnailUrl: null, faviconUrl: "https://picsum.photos/seed/alink-fav/64/64" },
+  args: { thumbnailUrl: null, faviconUrl: "https://picsum.photos/seed/arcalinki-fav/64/64" },
 };
 
 export const DomainOnly: Story = {
@@ -69,7 +69,7 @@ export const DetailImage: Story = {
   name: "상세 이미지 (작고 옅은 손 표시)",
   args: {
     domain: "tkdodo.eu",
-    thumbnailUrl: "https://picsum.photos/seed/alink-detail/640/360",
+    thumbnailUrl: "https://picsum.photos/seed/arcalinki-detail/640/360",
     showHint: true,
     fallback: "domain",
   },
@@ -92,11 +92,11 @@ export const Small: Story = {
       <LinkThumbnail
         domain="velog.io"
         size="small"
-        thumbnailUrl="https://picsum.photos/seed/alink-small/64/64"
+        thumbnailUrl="https://picsum.photos/seed/arcalinki-small/64/64"
       />
       <LinkThumbnail
         domain="velog.io"
-        faviconUrl="https://picsum.photos/seed/alink-fav/64/64"
+        faviconUrl="https://picsum.photos/seed/arcalinki-fav/64/64"
         size="small"
       />
       <LinkThumbnail

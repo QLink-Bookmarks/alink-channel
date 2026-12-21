@@ -110,7 +110,7 @@ describe("useStartImportMutation", () => {
 });
 
 describe("useReverseImportMutation", () => {
-  it("resolves with the summary and also invalidates todo lists", async () => {
+  it("resolves with the summary and also invalidates action lists", async () => {
     const reversed: ImportSummary = { ...SUMMARY, status: "UNDONE", isReversible: false };
     mockedReverseImport.mockResolvedValue(success(reversed));
     const { result, invalidatedKeys } = renderWithClient(() => useReverseImportMutation());
@@ -130,7 +130,7 @@ describe("useReverseImportMutation", () => {
       ["links"],
       ["folders"],
       ["search"],
-      ["todos", "list"],
+      ["actions", "list"],
     ]);
   });
 

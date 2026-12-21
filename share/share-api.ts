@@ -1,12 +1,11 @@
 import type {
   AiProviderWithModels,
-  AiSummaryRequest,
   AiSummaryResponse,
   GetAiProviderModelsResponse,
 } from "@/features/ai/types";
-import type { Folder, GetFoldersResponse } from "@/features/folders/types";
+import type { CreateFolderResponse, Folder, GetFoldersResponse } from "@/features/folders/types";
 import type { NativeImageFile, UploadImageResponse } from "@/features/images/types";
-import type { CreateLinkRequest, CreateLinkResponse } from "@/features/links/types";
+import type { CreateLinkResponse } from "@/features/links/types";
 import { REQUESTER_HEADERS } from "@/lib/requester-header";
 import { KEYCHAIN_OPTIONS } from "@/lib/session-storage";
 
@@ -116,6 +115,20 @@ async function fetchFolders(): Promise<Folder[]> {
   return res.data?.contents ?? [];
 }
 
+async function createSharedFolder(name: string): Promise<number> {
+  const res = await authed<CreateFolderResponse>({
+    method: "post",
+    url: "/api/folders",
+    data: { name },
+  });
+  return res.data.id;
+}
+
+function isDuplicateFolderError(error: unknown): boolean {
+  const code = isAxiosError<CreateFolderResponse>(error) ? error.response?.data?.error?.code : null;
+  return code === "FOLDER_409_0001";
+}
+
 async function fetchProviderModels(): Promise<AiProviderWithModels[]> {
   const res = await authed<GetAiProviderModelsResponse>({
     method: "get",
@@ -145,14 +158,14 @@ async function createSharedLink(input: {
   folderId: number | null;
   thumbnailUrl: string | null;
 }): Promise<CreateLinkResponse> {
-  const body: CreateLinkRequest = {
+  const body = {
     url: input.url,
     title: input.title,
     thumbnailUrl: input.thumbnailUrl,
     tags: [],
     sourceType: "INPUT",
     folderId: input.folderId,
-    todos: [],
+    actions: [],
   };
   return authed<CreateLinkResponse>({ method: "post", url: "/api/links", data: body });
 }
@@ -163,26 +176,28 @@ async function requestSharedAiSummary(input: {
   folderId: number | null;
   userProviderId: number;
   modelId: number;
-  generateTodo: boolean;
+  generateAction: boolean;
   thumbnailUrl: string | null;
 }): Promise<AiSummaryResponse> {
-  const body: AiSummaryRequest = {
+  const body = {
     url: input.url,
     thumbnailUrl: input.thumbnailUrl,
     title: input.title || null,
     folderId: input.folderId,
     userProviderId: input.userProviderId,
     modelId: input.modelId,
-    generateTodo: input.generateTodo,
+    generateAction: input.generateAction,
   };
   return authed<AiSummaryResponse>({ method: "put", url: "/api/links/ai", data: body });
 }
 
 export {
+  createSharedFolder,
   createSharedLink,
   fetchFolders,
   fetchProviderModels,
   hasAuth,
+  isDuplicateFolderError,
   requestSharedAiSummary,
   uploadSharedPreviewImage,
 };

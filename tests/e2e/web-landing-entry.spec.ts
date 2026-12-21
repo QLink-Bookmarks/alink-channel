@@ -10,7 +10,7 @@ const FEATURES_TITLE = "반복되는 저장도, 갑작스러운 검색도 더욱
 const FINAL_TITLE = "흩어진 북마크, 하나로 Archive";
 const INTRO = "한 곳에서 쉽게 찾는 북마크 아카이브";
 const EXTENSION_NAME = "Chrome Extension 다운로드 하기 (새 탭)";
-const APP_STORE_NAME = "App Store에서 에이링크 다운로드";
+const APP_STORE_NAME = "App Store에서 아카링키 다운로드";
 const START_NAME = "웹으로 시작하기";
 const SUPPORT_EMAIL = "qlinkk1004@gmail.com";
 const APP_STORE_URL =
@@ -75,6 +75,20 @@ async function expectBackAt(page: Page, link: Locator, destination: RegExp, posi
   await expect.poll(() => scroll.evaluate((node) => node.scrollTop)).toBe(previous);
 }
 
+test("keeps the signed-in root on the landing when links is the entry setting", async ({
+  page,
+}) => {
+  const state = await mockApi(page, { entryScreen: "LINKS" });
+  await page.goto("/");
+  await expect
+    .poll(() => state.requests.some(({ path }) => path === "/api/users/me/settings"))
+    .toBe(true);
+  const { hero } = getLanding(page);
+  await expect(hero.getByRole("heading", { name: HERO_TITLE })).toBeVisible();
+  await expect(page).toHaveURL("/");
+  await expect(hero.getByRole("link", { name: START_NAME })).toHaveAttribute("href", "/home");
+});
+
 test("renders the text-only landing in named regions on direct entry and refresh", async ({
   page,
 }) => {
@@ -83,7 +97,7 @@ test("renders the text-only landing in named regions on direct entry and refresh
 
   for (const reload of [false, true]) {
     if (reload) await page.reload({ waitUntil: "domcontentloaded" });
-    await expect(header.getByRole("link")).toHaveText(["ALINK", "로그인", "시작하기"]);
+    await expect(header.getByRole("link")).toHaveText(["ArcaLinki", "로그인", "시작하기"]);
     await expect(header.getByRole("navigation")).toHaveCount(0);
     const rows = await Promise.all((await header.getByRole("link").all()).map(boxOf));
     const midpoints = rows.map(({ y, height }) => y + height / 2);
@@ -135,7 +149,7 @@ test("returns to the top from the brand link without adding a history entry", as
     node.scrollTop = 240;
   });
   expect(await scroll.evaluate((node) => node.scrollTop)).toBe(240);
-  await activate(header.getByRole("link", { name: "ALINK", exact: true }));
+  await activate(header.getByRole("link", { name: "ArcaLinki", exact: true }));
   await expect.poll(() => scroll.evaluate((node) => node.scrollTop)).toBe(0);
   await page.goBack();
   await expect(page).toHaveURL(/\/privacy$/);
@@ -330,7 +344,7 @@ test("renders the approved features and footer in the normal scroll flow", async
       await expect(circle).toHaveCSS("pointer-events", "none");
     }
   }
-  await expect(footer.getByText("에이링크 ALink")).toBeInViewport();
+  await expect(footer.getByText("아카링키 ArcaLinki")).toBeInViewport();
   const mail = footer.getByRole("link", { name: new RegExp(SUPPORT_EMAIL) });
   await expect(mail).toHaveAttribute("href", `mailto:${SUPPORT_EMAIL}`);
   await expect(mail).toBeInViewport();

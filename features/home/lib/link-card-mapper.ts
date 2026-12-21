@@ -1,9 +1,9 @@
 import type { LinkCardStatusVariant } from "@/features/links/components/link-card/link-card";
 import type {
   ContentSnippet,
+  LinkActionCounts,
   LinkListItem,
   LinkStatus,
-  LinkTodoCounts,
 } from "@/features/links/types";
 
 function getDomainFromUrl(url: string): string {
@@ -15,11 +15,11 @@ function getDomainFromUrl(url: string): string {
 }
 
 /**
- * Card-ready todo counts. `normal` excludes the due-soon and overdue todos, so the three
- * kinds never overlap. `allDone` is true when every linked todo is completed.
+ * Card-ready action counts. `normal` excludes the due-soon and overdue actions, so the three
+ * kinds never overlap. `allDone` is true when every linked action is completed.
  * `label` is the tooltip text and the accessible name, e.g. "액션 1개, 임박 1개, 기한 지남 1개".
  */
-type TodoCountSummary = {
+type ActionCountSummary = {
   normal: number;
   dueSoon: number;
   overdue: number;
@@ -27,8 +27,8 @@ type TodoCountSummary = {
   label: string;
 };
 
-/** Returns null when the link has no todo at all, so the card shows nothing. */
-function mapTodoCounts(counts: LinkTodoCounts | null | undefined): TodoCountSummary | null {
+/** Returns null when the link has no action at all, so the card shows nothing. */
+function mapActionCounts(counts: LinkActionCounts | null | undefined): ActionCountSummary | null {
   if (!counts) {
     return null;
   }
@@ -63,7 +63,7 @@ type MappedLink = {
   thumbnailUrl: string | null;
   faviconUrl: string | null;
   isVideo: boolean;
-  todoCounts: TodoCountSummary | null;
+  actionCounts: ActionCountSummary | null;
   statusLabel: string | null;
   statusVariant: LinkCardStatusVariant;
   /** The card's one-line excerpt; null hides the line. */
@@ -128,7 +128,7 @@ function mapLinkListItem(item: LinkListItem): MappedLink {
     thumbnailUrl: item.thumbnailUrl ?? null,
     faviconUrl: item.faviconUrl ?? null,
     isVideo: Boolean(item.isVideo),
-    todoCounts: mapTodoCounts(item.todoCounts),
+    actionCounts: mapActionCounts(item.actionCounts),
     statusLabel: label,
     statusVariant: variant,
     excerpt: item.contentExcerpt || null,
@@ -142,6 +142,6 @@ export {
   getCardSnippet,
   getDomainFromUrl,
   mapLinkListItem,
-  mapTodoCounts,
+  mapActionCounts,
 };
-export type { MappedLink, TodoCountSummary };
+export type { MappedLink, ActionCountSummary };

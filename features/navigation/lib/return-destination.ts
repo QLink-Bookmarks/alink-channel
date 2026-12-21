@@ -3,7 +3,7 @@ import { SessionStorage } from "@/lib/session-storage";
 import { isKnownShellPath, normalizePathname } from "../routes";
 
 const RETURN_DESTINATION_KEY = "qlink-return-destination";
-const LINK_OVERLAY_PATHS = ["/home", "/folders", "/links", "/todos"];
+const LINK_OVERLAY_PATHS = ["/home", "/folders", "/links", "/actions"];
 let nativeDestination: string | null = null;
 
 function validateReturnDestination(value: string | null) {

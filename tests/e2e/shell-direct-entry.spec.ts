@@ -12,10 +12,10 @@ const link = makeLink({ id: 7, title: "바로 연 링크" });
 
 /** Visible markers of the screens a direct entry must never flash before its target. */
 const SCREEN_MARKERS = {
-  home: { label: "검색", text: "📚 전체 보기" },
+  home: { label: "검색", testId: "home-content" },
   // The 정렬·필터 button sits on every list, so it also catches a flash of another list.
   links: { text: "1개 링크", label: "정렬·필터 열기" },
-  todos: { text: "진행 중" },
+  actions: { text: "진행 중" },
   settings: { text: "로그아웃" },
 } as const;
 
@@ -61,7 +61,11 @@ async function recordEntry(page: Page) {
       for (const [name, marker] of Object.entries(markers)) {
         if (target.__seenScreens.includes(name)) continue;
         const label = "label" in marker ? marker.label : undefined;
-        if (hasVisibleText(marker.text) || (label != null && hasVisibleLabel(label))) {
+        const hasMarker =
+          "testId" in marker
+            ? isVisible(document.querySelector(`[data-testid="${marker.testId}"]`))
+            : hasVisibleText(marker.text);
+        if (hasMarker || (label != null && hasVisibleLabel(label))) {
           target.__seenScreens.push(name);
         }
       }
@@ -93,7 +97,8 @@ async function writtenAddresses(page: Page): Promise<string[]> {
 const detailTitle = (page: Page) => page.getByTestId("link-detail-title");
 const linkCards = (page: Page) => page.getByTestId("link-card");
 const wideTopbarSearch = (page: Page) => page.getByText("⌘/Ctrl + K").first();
-const mobileFab = (page: Page) => page.getByRole("button", { name: "새 링크", exact: true });
+const mobileHeaderAddLink = (page: Page) =>
+  page.getByTestId("app-header").getByRole("button", { name: "새 링크", exact: true });
 const notFound = (page: Page) => page.getByText("찾으시는 링크가 없어요");
 
 async function expectMobileDetail(page: Page, id: number) {
@@ -136,7 +141,7 @@ test.describe("signed in direct entry", () => {
 
   const mobileEntries: [string, ScreenName][] = [
     ["/links?linkId=7", "links"],
-    ["/todos?linkId=7", "todos"],
+    ["/actions?linkId=7", "actions"],
     ["/home?linkId=7", "home"],
   ];
 
@@ -179,11 +184,11 @@ test.describe("signed in direct entry", () => {
 
   test("mobile reload keeps the redirected detail", async ({ page }) => {
     await page.setViewportSize(MOBILE);
-    await page.goto("/todos?linkId=7");
+    await page.goto("/actions?linkId=7");
     await expectMobileDetail(page, 7);
     await page.reload();
     await expectMobileDetail(page, 7);
-    await expectNoDetour(page, "todos");
+    await expectNoDetour(page, "actions");
   });
 
   test("wide reload keeps the detail overlay", async ({ page }) => {
@@ -209,20 +214,31 @@ test.describe("signed in direct entry", () => {
     await expect(wideTopbarSearch(page)).toBeVisible();
   });
 
-  test("mobile /links still goes to home", async ({ page }) => {
+  test("mobile /links stays on the links tab", async ({ page }) => {
     await page.setViewportSize(MOBILE);
     await page.goto("/links");
-    await expect(page).toHaveURL(/\/home$/);
-    await expect(mobileFab(page)).toBeVisible();
+    await expect(mobileHeaderAddLink(page)).toBeVisible();
+    await expect(page).toHaveURL(/\/links$/);
   });
 
-  test("mobile missing link shows not found instead of home", async ({ page }) => {
+  test("mobile missing link replaces the address with home and one toast", async ({ page }) => {
     test.setTimeout(60_000);
     await page.setViewportSize(MOBILE);
-    await page.goto("/todos?linkId=999");
-    await expect(page).toHaveURL(/\/links\/999$/);
-    await expect(notFound(page)).toBeVisible({ timeout: 30_000 });
-    await expectNoDetour(page, "todos");
+    await page.goto("/privacy");
+    const missingLink = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === "/api/links/999" && response.status() === 404,
+    );
+    await page.goto("/actions?linkId=999");
+    await missingLink;
+    await expect(page).toHaveURL("/home");
+    const toast = page.getByTestId("toast-card").filter({ has: notFound(page) });
+    await expect(toast).toHaveCount(1);
+    await expect(toast.getByText("찾으시는 링크가 없어요", { exact: true })).toBeVisible();
+    expect(await seenScreens(page)).not.toContain("actions");
+
+    await page.goBack();
+    await expect(page).toHaveURL("/privacy");
   });
 
   test("wide missing link shows not found in the overlay instead of home", async ({ page }) => {
@@ -242,21 +258,21 @@ test.describe("signed in direct entry", () => {
     await page.getByRole("button", { name: "닫기", exact: true }).click();
     await expect(page).toHaveURL(/\/home$/);
     await expect(notFound(page)).toHaveCount(0);
-    await expect(linkCards(page).first()).toBeVisible();
+    await expect(page.getByTestId("home-content")).toBeVisible();
   });
 
   test("mobile card tap still opens the detail", async ({ page }) => {
     await page.setViewportSize(MOBILE);
-    await page.goto("/home");
+    await page.goto("/links");
     await page.getByTestId("link-card-body").first().click();
     await expectMobileDetail(page, 7);
   });
 
   test("wide card tap still opens the detail overlay", async ({ page }) => {
     await page.setViewportSize(WIDE);
-    await page.goto("/home");
+    await page.goto("/links");
     await page.getByTestId("link-card-body").first().click();
-    await expectWideOverlay(page, 7, true);
+    await expectWideOverlay(page, 7);
   });
 
   test("crossing 768/769 on the detail swaps page and overlay", async ({ page }) => {
@@ -276,8 +292,7 @@ test.describe("signed out direct entry", () => {
   test.skip(() => !isWideProject(), "widths are set per test");
 
   for (const [path, viewport] of [
-    ["/todos?linkId=7", MOBILE],
-    ["/links/7", MOBILE],
+    ["/actions?linkId=7", MOBILE],
     ["/settings?linkId=7", WIDE],
   ] as const) {
     test(`${viewport.width}px ${path} goes to login`, async ({ page }) => {
@@ -287,4 +302,18 @@ test.describe("signed out direct entry", () => {
       await expect(page).toHaveURL(/\/login$/);
     });
   }
+
+  test("390px unavailable /links/7 returns to landing with one toast", async ({ page }) => {
+    await mockApi(page, { seedSession: false });
+    await page.setViewportSize(MOBILE);
+    await page.goto("/links/7");
+    await expect(page).toHaveURL("/");
+    await expect(page.getByRole("link", { name: "로그인", exact: true })).toBeVisible();
+    const toast = page.getByTestId("toast-card");
+    await expect(toast).toHaveCount(1);
+    await expect(toast.getByText("찾으시는 링크가 없어요", { exact: true })).toBeVisible();
+    await expect(
+      toast.getByText("삭제되었거나 접근 권한이 없어요.", { exact: true }),
+    ).toBeVisible();
+  });
 });

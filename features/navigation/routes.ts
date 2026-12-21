@@ -12,7 +12,7 @@ const folderLabels: Record<string, string> = {
   product: "Product",
 };
 
-const MOBILE_TAB_ROOT_PATHS = ["/home", "/folders", "/todos", "/settings"];
+const MOBILE_TAB_ROOT_PATHS = ["/home", "/links", "/folders", "/actions", "/settings"];
 
 function normalizePathname(pathname: string) {
   if (!pathname || pathname === "/") {
@@ -58,12 +58,18 @@ function isImportDetailPath(pathname: string) {
   return /^\/settings\/imports\/[^/]+$/.test(pathname);
 }
 
+function isHomePath(pathname: string) {
+  return ["/home", "/home/recent", "/home/frequent", "/home/forgotten", "/home/failed"].includes(
+    pathname,
+  );
+}
+
 function isKnownShellPath(pathname: string) {
   return (
-    pathname === "/home" ||
+    isHomePath(pathname) ||
     pathname === "/folders" ||
     isFolderDetailPath(pathname) ||
-    pathname === "/todos" ||
+    pathname === "/actions" ||
     pathname === "/notifications" ||
     pathname === "/links" ||
     isLinkDetailPath(pathname) ||
@@ -81,16 +87,16 @@ function isKnownShellPath(pathname: string) {
 
 function canOpenWideOverlayInPlace(pathname: string) {
   return (
-    pathname === "/home" ||
+    isHomePath(pathname) ||
     pathname === "/folders" ||
     isFolderDetailPath(pathname) ||
-    pathname === "/todos" ||
+    pathname === "/actions" ||
     pathname === "/links"
   );
 }
 
 function getWideSidebarActiveItem(pathname: string): WideSidebarKey | null {
-  if (pathname === "/home") {
+  if (isHomePath(pathname)) {
     return "home";
   }
 
@@ -98,8 +104,8 @@ function getWideSidebarActiveItem(pathname: string): WideSidebarKey | null {
     return "folders";
   }
 
-  if (pathname === "/todos") {
-    return "todos";
+  if (pathname === "/actions") {
+    return "actions";
   }
 
   if (pathname === "/links" || isLinkDetailPath(pathname)) {
@@ -110,16 +116,20 @@ function getWideSidebarActiveItem(pathname: string): WideSidebarKey | null {
 }
 
 function getMobileTabActiveItem(pathname: string): MobileTabKey | null {
-  if (pathname === "/home") {
+  if (isHomePath(pathname)) {
     return "home";
+  }
+
+  if (pathname === "/links") {
+    return "links";
   }
 
   if (pathname === "/folders" || isFolderDetailPath(pathname)) {
     return "folders";
   }
 
-  if (pathname === "/todos") {
-    return "todos";
+  if (pathname === "/actions") {
+    return "actions";
   }
 
   if (pathname === "/settings" || isImportsPath(pathname) || isImportDetailPath(pathname)) {
@@ -148,9 +158,17 @@ function getRouteTitle(pathname: string, params: RouteParams, isWideView: boolea
   switch (normalizedPathname) {
     case "/home":
       return "홈";
+    case "/home/recent":
+      return "최근에 저장한 링크";
+    case "/home/frequent":
+      return "자주 찾는 링크";
+    case "/home/forgotten":
+      return "잊고 있던 링크";
+    case "/home/failed":
+      return "리뷰가 필요한 AI 정리";
     case "/folders":
       return isWideView ? "홈" : "폴더";
-    case "/todos":
+    case "/actions":
       return "액션";
     case "/notifications":
       return "알림";
@@ -267,10 +285,6 @@ function getRedirectHref({ isWideView, pathname, searchParams }: ShellRouteState
     const targetHref = `/links/${encodeURIComponent(linkId)}`;
 
     return normalizedPathname === targetHref ? undefined : targetHref;
-  }
-
-  if (!isWideView && normalizedPathname === "/links") {
-    return "/home";
   }
 
   if (isWideView && linkId && !canOpenWideOverlayInPlace(normalizedPathname)) {

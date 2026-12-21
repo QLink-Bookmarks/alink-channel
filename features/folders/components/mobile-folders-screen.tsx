@@ -1,11 +1,9 @@
 import * as React from "react";
 import { Pressable, View } from "react-native";
 
-import { Fab } from "@/components/layout/fab";
 import { Emoji } from "@/components/ui/emoji";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
-import { useShellActions } from "@/features/navigation/hooks/use-shell-actions";
 import { useCreateFolderSheet } from "@/stores/create-folder-sheet";
 import {
   type FolderSection,
@@ -22,7 +20,7 @@ import { FolderSearchResults } from "./folder-search-results";
 import { FolderSections } from "./folder-sections";
 
 import { type Href, useRouter } from "expo-router";
-import { ChevronRight, Plus } from "lucide-react-native/icons";
+import { ChevronRight } from "lucide-react-native/icons";
 
 function getFolderRowLabel(folder: Folder) {
   const parts = [folder.name, `링크 ${folder.linkCounts}개`];
@@ -74,7 +72,6 @@ function MobileFolderRow({
 function MobileFoldersScreen() {
   const { folderQuery } = useListSearch();
   const router = useRouter();
-  const shellActions = useShellActions();
   const uncategorizedCount = useUncategorizedCount();
   const isCreateOpen = useCreateFolderSheet((state) => state.isOpen);
   const openCreateSheet = useCreateFolderSheet((state) => state.open);
@@ -160,16 +157,6 @@ function MobileFoldersScreen() {
             </Text>
           )}
         </Pressable>
-        <View className="w-[88px] shrink-0 justify-end pb-2 pr-6">
-          {shellActions ? (
-            <Fab
-              className="self-end"
-              icon={Plus}
-              label="새 링크"
-              onPress={shellActions.openNewLink}
-            />
-          ) : null}
-        </View>
       </View>
 
       <CreateFolderDialog

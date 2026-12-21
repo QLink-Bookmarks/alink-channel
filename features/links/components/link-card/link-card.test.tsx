@@ -1,4 +1,4 @@
-import { mapTodoCounts } from "@/features/home/lib/link-card-mapper";
+import { mapActionCounts } from "@/features/home/lib/link-card-mapper";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 
 import { LinkCard } from "./link-card";
@@ -12,7 +12,7 @@ function renderCard(overrides: Partial<React.ComponentProps<typeof LinkCard>> = 
       tags={["React Query", "#프론트엔드"]}
       thumbnailUrl="https://cdn.example/dev-preview-1.png"
       title="TanStack Query v5 마이그레이션 정리"
-      todoCounts={mapTodoCounts({ open: 1, dueSoon: 1, overdue: 0, completed: 0 })}
+      actionCounts={mapActionCounts({ open: 1, dueSoon: 1, overdue: 0, completed: 0 })}
       onImagePress={onImagePress}
       onPress={onPress}
       {...overrides}
@@ -54,14 +54,14 @@ describe("LinkCard", () => {
     expect(screen.queryByText(/요약 모델/)).toBeNull();
   });
 
-  it("shows the todo counts", () => {
+  it("shows the action counts", () => {
     renderCard();
     expect(screen.getByLabelText("임박 1개")).toBeOnTheScreen();
   });
 
-  it("hides the todo counts when the link has no todos", () => {
-    renderCard({ todoCounts: null });
-    expect(screen.queryByTestId("todo-count-badge")).toBeNull();
+  it("hides the action counts when the link has no actions", () => {
+    renderCard({ actionCounts: null });
+    expect(screen.queryByTestId("action-count-badge")).toBeNull();
   });
 
   it("has no excerpt line when the link has no excerpt", () => {

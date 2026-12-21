@@ -33,7 +33,7 @@ function AppStoreBadge({ className, storeUrl = APP_STORE_URL }: AppStoreBadgePro
   return (
     <LinkPressable
       accessibilityRole="link"
-      accessibilityLabel="App Store에서 에이링크 다운로드"
+      accessibilityLabel="App Store에서 아카링키 다운로드"
       href={storeUrl}
       hrefAttrs={{ target: "_blank", rel: "noopener noreferrer" }}
       className={cn(

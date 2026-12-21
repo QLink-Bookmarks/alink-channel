@@ -5,15 +5,15 @@ import { ActivityIndicator } from "@/components/ui/activity-indicator";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
-import { TodoDraftListEditor } from "@/features/todos/components/todo-draft-list-editor";
-import { TodoErrorSummary } from "@/features/todos/components/todo-error-summary";
-import { formatTodoSchedule } from "@/features/todos/lib/todo-schedule-label";
+import { ActionDraftListEditor } from "@/features/actions/components/action-draft-list-editor";
+import { ActionErrorSummary } from "@/features/actions/components/action-error-summary";
+import { formatActionSchedule } from "@/features/actions/lib/action-schedule-label";
 import { cn } from "@/lib/utils";
 import { type LeaveGuard, requestLeave, useLeaveGuard } from "@/stores/leave-guard";
 
-import { useLinkTodoEdit } from "../hooks/use-link-todo-edit";
-import { getLinkTodoTitle, isLinkTodoDone } from "../lib/link-todo-save-plan";
-import type { LinkTodo } from "../types";
+import { useLinkActionEdit } from "../hooks/use-link-action-edit";
+import { getLinkActionTitle, isLinkActionDone } from "../lib/link-action-save-plan";
+import type { LinkAction } from "../types";
 import { LinkDetailActionList, LinkDetailActionSection } from "./link-detail-action-list";
 import { DetailRow, DetailRowAddButton } from "./link-detail-parts";
 import { UnsavedChangesDialog } from "./unsaved-changes-dialog";
@@ -25,7 +25,7 @@ const SAVE_REJECTED_MESSAGE = "액션을 확인해주세요.";
 
 type LinkDetailActionsSectionProps = {
   linkId: number;
-  todos: LinkTodo[];
+  actions: LinkAction[];
   mode: "panel" | "screen";
   /** Tells the detail when editing starts and ends, to turn the other commands off. */
   onEditingChange: (editing: boolean) => void;
@@ -41,7 +41,7 @@ function SaveFailedAlert({ message }: { message: string }) {
       accessibilityLiveRegion="polite"
       accessibilityRole="alert"
       className="flex-row items-center gap-2 rounded-xl bg-destructive/10 px-3 py-2.5"
-      testID="link-detail-todos-save-failed"
+      testID="link-detail-actions-save-failed"
     >
       <Icon
         as={CircleAlert}
@@ -57,11 +57,11 @@ function SaveFailedAlert({ message }: { message: string }) {
 // with `취소`·`저장`.
 function LinkDetailActionsSection({
   linkId,
-  todos,
+  actions,
   mode,
   onEditingChange,
 }: LinkDetailActionsSectionProps) {
-  const edit = useLinkTodoEdit({ linkId, todos });
+  const edit = useLinkActionEdit({ linkId, actions });
   const isEditing = edit.mode === "edit";
   const isWide = mode === "panel";
 
@@ -138,15 +138,15 @@ function LinkDetailActionsSection({
     />
   );
 
-  if (!isEditing && todos.length === 0) {
+  if (!isEditing && actions.length === 0) {
     return (
       <DetailRow
         label="액션"
-        testID="link-detail-todos"
+        testID="link-detail-actions"
       >
         <DetailRowAddButton
           accessibilityLabel="액션 추가"
-          testID="link-detail-todos-add"
+          testID="link-detail-actions-add"
           onPress={edit.startAdd}
         />
       </DetailRow>
@@ -162,7 +162,7 @@ function LinkDetailActionsSection({
           accessibilityLabel="액션 추가"
           align="end"
           disabled={edit.isSaving}
-          testID="link-detail-todos-add"
+          testID="link-detail-actions-add"
           onPress={edit.startAdd}
         />
       }
@@ -170,25 +170,25 @@ function LinkDetailActionsSection({
       {isEditing ? (
         <View
           className="gap-3"
-          testID="link-detail-todos-editor"
+          testID="link-detail-actions-editor"
         >
-          <TodoDraftListEditor
+          <ActionDraftListEditor
             check
             disabled={edit.isSaving}
-            focusTodoId={edit.focusTodoId}
+            focusActionId={edit.focusActionId}
             host={isWide ? "surface" : "background"}
-            openTodoId={edit.openTodoId}
+            openActionId={edit.openActionId}
             pickerMode={isWide ? "wide" : "mobile"}
             showAddButton={false}
-            todos={edit.drafts}
-            onChangeTodoDate={edit.handleChangeDate}
-            onChangeTodoDone={edit.handleChangeDone}
-            onChangeTodoMode={edit.handleChangeMode}
-            onChangeTodoTime={edit.handleChangeTime}
-            onChangeTodoTitle={edit.handleChangeTitle}
-            onChangeTodoWeekdays={edit.handleChangeWeekdays}
-            onOpenTodoChange={edit.setOpenTodoId}
-            onRemoveTodo={edit.handleRemove}
+            actions={edit.drafts}
+            onChangeActionDate={edit.handleChangeDate}
+            onChangeActionDone={edit.handleChangeDone}
+            onChangeActionMode={edit.handleChangeMode}
+            onChangeActionTime={edit.handleChangeTime}
+            onChangeActionTitle={edit.handleChangeTitle}
+            onChangeActionWeekdays={edit.handleChangeWeekdays}
+            onOpenActionChange={edit.setOpenActionId}
+            onRemoveAction={edit.handleRemove}
           />
           {leaveConfirm}
           {edit.saveError ? (
@@ -196,10 +196,10 @@ function LinkDetailActionsSection({
               message={edit.saveError === "rejected" ? SAVE_REJECTED_MESSAGE : SAVE_FAILED_MESSAGE}
             />
           ) : null}
-          {isWide ? null : <TodoErrorSummary count={edit.errorCount} />}
+          {isWide ? null : <ActionErrorSummary count={edit.errorCount} />}
           <View className="flex-row items-center gap-3 pt-1">
             {isWide ? (
-              <TodoErrorSummary
+              <ActionErrorSummary
                 className="min-w-0 flex-1"
                 count={edit.errorCount}
               />
@@ -208,7 +208,7 @@ function LinkDetailActionsSection({
               <Button
                 className={cn("min-w-[72px] rounded-xl", isWide ? "h-10" : "h-11")}
                 disabled={edit.isSaving}
-                testID="link-detail-todos-cancel"
+                testID="link-detail-actions-cancel"
                 variant="outline"
                 onPress={edit.cancel}
               >
@@ -218,7 +218,7 @@ function LinkDetailActionsSection({
                 accessibilityState={{ busy: edit.isSaving }}
                 className={cn("min-w-[72px] rounded-xl", isWide ? "h-10" : "h-11")}
                 disabled={edit.isSaving}
-                testID="link-detail-todos-save"
+                testID="link-detail-actions-save"
                 variant="gradient"
                 onPress={() => void edit.save()}
               >
@@ -236,19 +236,19 @@ function LinkDetailActionsSection({
         </View>
       ) : (
         <LinkDetailActionList
-          items={todos.map((todo) => {
-            const done = isLinkTodoDone(todo);
-            const schedule = formatTodoSchedule({ ...todo, done }, nowMs);
+          items={actions.map((action) => {
+            const done = isLinkActionDone(action);
+            const schedule = formatActionSchedule({ ...action, done }, nowMs);
             return {
-              id: todo.id,
+              id: action.id,
               done,
               overdue: schedule.overdue,
               pressHint: "고치기",
               reminderLabel: schedule.label,
               scheduleKind: schedule.kind,
-              text: getLinkTodoTitle(todo),
-              onPress: () => edit.startEdit(todo.id),
-              onToggle: (next) => edit.toggleDone(todo.id, next),
+              text: getLinkActionTitle(action),
+              onPress: () => edit.startEdit(action.id),
+              onToggle: (next) => edit.toggleDone(action.id, next),
             };
           })}
         />

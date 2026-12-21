@@ -1,7 +1,7 @@
-import { type Locator, type Page, type Route, expect, test } from "@playwright/test";
+import { type Locator, type Page, expect, test } from "@playwright/test";
 
 import { boxOf, cssOf, isWideProject } from "./support/helpers";
-import { type MockFolder, envelope, makeDetail, makeLink, mockApi } from "./support/mock-api";
+import { type MockFolder, makeDetail, makeLink, mockApi, scroll } from "./support/mock-api";
 
 // #57 follow-up: on the mobile folder detail header the title sits right after the back button
 // (8px gap), so its left edge stays put whatever the role-dependent actions on the right are.
@@ -45,15 +45,12 @@ const LONG_NAME: MockFolder = {
 };
 const FOLDERS = [MINE, OWNED_SHARED, MEMBER_SHARED, LONG_NAME];
 
-type Handlers = NonNullable<Parameters<typeof mockApi>[1]>["handlers"];
-
-function setup(page: Page, handlers?: Handlers) {
+function setup(page: Page) {
   const link = makeLink({ id: 1 });
   return mockApi(page, {
     folders: FOLDERS.map((folder) => ({ ...folder })),
     links: [link],
     details: { 1: makeDetail(link) },
-    handlers,
   });
 }
 
@@ -115,40 +112,26 @@ test.describe("mobile folder detail header title", () => {
     expect(Math.max(...lefts) - Math.min(...lefts)).toBeLessThan(0.5);
   });
 
-  test("does not move when the role arrives and the actions appear", async ({ page }) => {
-    let releaseProfile: () => void = () => {};
-    const profileHeld = new Promise<void>((resolve) => {
-      releaseProfile = resolve;
-    });
-    await setup(page, {
-      "GET /api/users/me": async (route: Route) => {
-        await profileHeld;
-        await route.fulfill({
-          contentType: "application/json",
-          body: JSON.stringify(
-            envelope({
-              id: 1,
-              username: "e2e",
-              nickname: "테스터",
-              role: "USER",
-              avatarEmoji: "🌸",
-              allowsPrivacy: true,
-              allowsAiUsage: true,
-            }),
+  test("the shared folder title has the same position with ownership unknown or known", async ({
+    page,
+  }) => {
+    await setup(page);
+    const folderList = (url: URL) => url.pathname === "/api/folders";
+    await page.route(folderList, (route) =>
+      route.fulfill({
+        json: scroll(
+          FOLDERS.map((folder) =>
+            folder.id === OWNED_SHARED.id ? { ...folder, ownerId: undefined } : folder,
           ),
-        });
-      },
-    });
+        ),
+      }),
+    );
+    await openFolder(page, OWNED_SHARED);
+    await expect(rightActions(page)).toHaveCount(0);
+    const before = await expectTitleAfterBack(page, "owner unknown");
 
-    await page.goto(`/folders/${OWNED_SHARED.id}`);
-    await expect(headerTitle(page)).toHaveText(`${OWNED_SHARED.emoji} ${OWNED_SHARED.name}`, {
-      timeout: 15_000,
-    });
-    // Role unknown: the shared folder's actions wait.
-    await expect(header(page).getByRole("button", { name: "폴더 공유" })).toHaveCount(0);
-    const before = await expectTitleAfterBack(page, "role loading");
-
-    releaseProfile();
+    await page.unroute(folderList);
+    await openFolder(page, OWNED_SHARED);
     await expect(header(page).getByRole("button", { name: "폴더 공유" })).toBeVisible();
     const after = await expectTitleAfterBack(page, "owner");
     expect(Math.abs(after - before)).toBeLessThan(0.5);

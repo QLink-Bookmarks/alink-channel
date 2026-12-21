@@ -10,6 +10,7 @@ import { getThumbnailCandidatesFromMeta } from "@/features/links/lib/link-previe
 
 import { ArchivedSuccess } from "./archived-success";
 import {
+  createSharedFolder,
   createSharedLink,
   fetchFolders,
   fetchProviderModels,
@@ -39,6 +40,7 @@ import {
   type ShareStep,
   type ShareSubmitKind,
   UNCATEGORIZED_CHOICE,
+  toFolderChoice,
   toModelOptions,
 } from "./share-options";
 import { ShareProviderPopover } from "./share-provider-popover";
@@ -119,7 +121,7 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
   const [models, setModels] = React.useState<ShareModelOption[]>([]);
   const [folder, setFolder] = React.useState<ShareFolderChoice>(UNCATEGORIZED_CHOICE);
   const [model, setModel] = React.useState<ShareModelOption | null>(null);
-  const [generateTodo, setGenerateTodo] = React.useState(false);
+  const [generateAction, setGenerateAction] = React.useState(false);
   const [step, setStep] = React.useState<ShareStep>("main");
   const [isProviderOpen, setIsProviderOpen] = React.useState(false);
   const providerTriggerRef = React.useRef<View>(null);
@@ -130,6 +132,7 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
   const sheetPanRef = React.useRef<GestureType>(undefined);
   const submitLockRef = React.useRef(false);
   const [availableHeight, setAvailableHeight] = React.useState(DEFAULT_SHEET_HEIGHT);
+  const [folderInputHeight, setFolderInputHeight] = React.useState(0);
   const [measuredHeights, setMeasuredHeights] = React.useState<MeasuredHeights>({});
   const isReducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
@@ -184,7 +187,7 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
             folderId: folder.id,
             userProviderId: model.userProviderId,
             modelId: model.modelId,
-            generateTodo,
+            generateAction,
             thumbnailUrl,
           });
         }
@@ -199,7 +202,7 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
     },
     [
       folder.id,
-      generateTodo,
+      generateAction,
       getThumbnailCandidates,
       isProviderOpen,
       model,
@@ -237,13 +240,13 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
     setIsProviderOpen(false);
   }, []);
 
-  const handleGenerateTodoChange = React.useCallback(
+  const handleGenerateActionChange = React.useCallback(
     (value: boolean) => {
       if (isProviderOpen) {
         setIsProviderOpen(false);
         return;
       }
-      if (!isInputLocked) setGenerateTodo(value);
+      if (!isInputLocked) setGenerateAction(value);
     },
     [isInputLocked, isProviderOpen],
   );
@@ -253,6 +256,20 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
   const handleFolderSelect = React.useCallback((choice: ShareFolderChoice) => {
     setFolder(choice);
     setStep("main");
+  }, []);
+
+  const handleCreateFolder = React.useCallback(async (name: string) => {
+    const created: Folder = {
+      id: await createSharedFolder(name),
+      name,
+      isPublic: false,
+      isShared: false,
+      shareCounts: 0,
+      linkCounts: 0,
+      myLinkCounts: 0,
+    };
+    setFolders((current) => [created, ...current]);
+    return toFolderChoice(created);
   }, []);
 
   const handleToastHide = React.useCallback((key: number) => {
@@ -291,11 +308,13 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
     const mineCount = folders.filter((entry) => !entry.isShared).length;
     const sharedCount = folders.length - mineCount;
     return getFolderStepHeight({
-      sectionRowCounts: [mineCount, sharedCount].filter((count) => count > 0),
+      mineCount,
+      sharedCount,
+      inputHeight: folderInputHeight,
       paddingBottom,
       maxHeight: availableHeight,
     });
-  }, [availableHeight, folders, paddingBottom]);
+  }, [availableHeight, folderInputHeight, folders, paddingBottom]);
   const stepHeight = step === "folder" ? folderStepHeight : measuredHeights[step];
   const header = (
     <ShareLinkHeader
@@ -374,7 +393,7 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
             )
           }
           folder={folder}
-          generateTodo={generateTodo}
+          generateAction={generateAction}
           header={header}
           isLoading={phase === "loading"}
           isLocked={hasSucceeded}
@@ -384,7 +403,7 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
           providerTriggerRef={providerTriggerRef}
           submitting={submitting}
           onAiSave={handleAiSave}
-          onGenerateTodoChange={handleGenerateTodoChange}
+          onGenerateActionChange={handleGenerateActionChange}
           onOpenFolder={handleOpenFolder}
           onOpenProviders={handleOpenProviders}
           onSave={handleSave}
@@ -402,6 +421,8 @@ function ShareSheet({ url, text, preprocessingResults }: ShareSheetProps) {
           folders={folders}
           selectedFolderId={folder.id}
           onBack={handleBack}
+          onCreate={handleCreateFolder}
+          onInputHeightChange={setFolderInputHeight}
           onSelect={handleFolderSelect}
         />
       </ShareStepLayer>

@@ -29,7 +29,7 @@ test.describe("folder detail lookup", () => {
     await page.goto(`/folders/${OLDEST_ID}`);
 
     await expectFolderOpened(page, `폴더 ${OLDEST_ID}`);
-    await expect(page).toHaveTitle(/폴더 1 · ALink/);
+    await expect(page).toHaveTitle(/폴더 1 · ArcaLinki/);
     await expect(page.getByText("폴더를 찾을 수 없어요")).toHaveCount(0);
     expect(folderRequests(state).map((request) => request.search)).toEqual([
       "?orderKey=created_at&order=desc&size=20",
@@ -68,7 +68,7 @@ test.describe("folder detail lookup", () => {
 
     await page.reload();
     await expectFolderOpened(page, `폴더 ${LATE_ID}`);
-    await expect(page).toHaveTitle(/폴더 3 · ALink/);
+    await expect(page).toHaveTitle(/폴더 3 · ArcaLinki/);
   });
 
   test("mobile header shows the folder name and the folder menu opens", async ({ page }) => {
@@ -124,7 +124,11 @@ test.describe("folder detail lookup", () => {
     await expect(page.getByRole("progressbar").first()).toBeVisible();
     finishLookup();
     await expect(page).toHaveURL("/home");
-    await expect(page.getByText("폴더를 찾을 수 없어요")).toBeVisible({ timeout: 15_000 });
+    const toast = page.getByTestId("toast-card");
+    await expect(toast.getByText("폴더를 찾을 수 없어요", { exact: true })).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(toast.getByText("삭제되었거나 접근 권한이 없어요.")).toBeVisible();
     expect(state.requests.some((request) => request.path === "/api/folders/9999")).toBe(true);
   });
 

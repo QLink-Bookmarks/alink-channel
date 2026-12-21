@@ -86,7 +86,7 @@ function defaultResponse(method: string, path: string): ApiResponse {
   if (path === "/api/ai/providers/models") {
     return ok(aiProviders);
   }
-  if (method === "GET" && /^\/api\/(links|folders|todos|notifications|posts)$/.test(path)) {
+  if (method === "GET" && /^\/api\/(links|folders|actions|notifications|posts)$/.test(path)) {
     return ok(emptyScroll);
   }
   if (method === "POST" && path === "/api/links") {

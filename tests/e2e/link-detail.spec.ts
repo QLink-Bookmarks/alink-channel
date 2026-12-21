@@ -5,19 +5,20 @@ import {
   BROKEN_IMAGE,
   GOOD_IMAGE,
   HOUR_MS,
+  ME_ID,
   type MockDetail,
   type MockLink,
   TALL_IMAGE,
-  countTodos,
+  countActions,
   iso,
   makeDetail,
   makeLink,
   mockApi,
 } from "./support/mock-api";
 
-// #5 link detail: order, image cell, icon actions, refresh, todos, closing.
+// #5 link detail: order, image cell, icon actions, refresh, actions, closing.
 
-const DETAIL_TODOS = [
+const DETAIL_ACTIONS = [
   { id: 11, title: "토요일 2시 방문", reminderAt: iso(-2 * HOUR_MS), completedAt: null },
   { id: 12, title: "예약 확인", reminderAt: iso(23 * HOUR_MS), completedAt: null },
   { id: 13, title: "사진 정리", reminderAt: null, completedAt: iso(-HOUR_MS) },
@@ -34,7 +35,7 @@ function buildFixtures() {
     folderName: "공부",
     folderEmoji: "📚",
     tags: ["React Native"],
-    todoCounts: countTodos(DETAIL_TODOS),
+    actionCounts: countActions(DETAIL_ACTIONS),
   });
   const tall = makeLink({
     id: 2,
@@ -60,6 +61,7 @@ function buildFixtures() {
   });
   const shared = makeLink({
     id: 5,
+    ownerId: 2,
     url: "https://ohou.se/projects/camping",
     title: "주말 캠핑 준비물",
     folderId: 9,
@@ -68,7 +70,7 @@ function buildFixtures() {
   });
   const links: MockLink[] = [video, tall, noImage, broken, shared];
   const details: Record<number, MockDetail> = {
-    1: makeDetail(video, { memo: "12분부터 핵심 예제", todos: DETAIL_TODOS }),
+    1: makeDetail(video, { memo: "12분부터 핵심 예제", actions: DETAIL_ACTIONS }),
     2: makeDetail(tall),
     3: makeDetail(noImage, { summary: null }),
     4: makeDetail(broken),
@@ -117,7 +119,7 @@ async function settledSheetBox(page: Page) {
 async function dragSheetDown(page: Page) {
   const box = await settledSheetBox(page);
   const x = box.x + box.width / 2;
-  const y = box.y - 14;
+  const y = (await boxOf(page.getByText("링크 수정", { exact: true }))).y + 5;
   await page.mouse.move(x, y);
   await page.mouse.down();
   for (let step = 1; step <= 12; step += 1) {
@@ -128,9 +130,7 @@ async function dragSheetDown(page: Page) {
 
 async function tapAboveSheet(page: Page) {
   await settledSheetBox(page);
-  await page
-    .getByRole("button", { name: "Bottom sheet backdrop" })
-    .click({ position: { x: 195, y: 40 } });
+  await page.getByTestId("sheet-backdrop-press").click({ position: { x: 195, y: 4 } });
 }
 
 test.describe("layout", () => {
@@ -149,7 +149,7 @@ test.describe("layout", () => {
       "link-detail-folder-row",
       "link-detail-tags",
       "link-detail-memo",
-      "link-detail-todos",
+      "link-detail-actions",
       "link-detail-delete",
     ];
     let previous = -Infinity;
@@ -161,7 +161,7 @@ test.describe("layout", () => {
     await expect(page.getByTestId("link-detail-refresh")).toBeVisible();
     const detail = page.getByTestId("link-detail");
     await expect(page.getByTestId("link-detail-url")).toHaveCount(0);
-    await expect(page.getByTestId("link-detail-actions")).toHaveCount(0);
+    await expect(detail.getByRole("button", { name: /^폴더 이동, 현재 / })).toHaveCount(0);
     await expect(detail.getByText(links[0].url, { exact: true })).toHaveCount(0);
     await expect(detail.getByText("원본 열기", { exact: true })).toHaveCount(0);
     await expect(detail.getByText("#React Native", { exact: true })).toBeVisible();
@@ -346,7 +346,7 @@ test.describe("actions", () => {
     const deleteButton = page.getByRole("button", { name: "링크 삭제" });
     await expect(deleteButton).toHaveText("링크 삭제");
     expect((await boxOf(deleteButton)).y).toBeGreaterThan(
-      (await boxOf(page.getByTestId("link-detail-todos"))).y,
+      (await boxOf(page.getByTestId("link-detail-actions"))).y,
     );
     const color = await cssOf(deleteButton.locator("svg"), "color");
     const [red, green, blue] = color.match(/\d+/g)!.map(Number);
@@ -377,6 +377,38 @@ test.describe("actions", () => {
     expect(name.x + name.width).toBeLessThanOrEqual(rowBox.x + rowBox.width);
     const pencil = await boxOf(row.getByRole("button", { name: "폴더 이동" }));
     expect(pencil.x).toBeGreaterThanOrEqual(name.x + name.width - 1);
+  });
+
+  test("only the link owner can edit a link in a folder they own", async ({ page }) => {
+    const folder = {
+      id: 9,
+      ownerId: ME_ID,
+      name: "공유 폴더",
+      emoji: null,
+      isShared: true,
+      shareCounts: 2,
+      linkCounts: 2,
+    };
+    const own = makeLink({ id: 1, folderId: folder.id, folderName: folder.name });
+    const member = makeLink({ ...own, id: 2, ownerId: 2 });
+    await mockApi(page, {
+      folders: [folder],
+      links: [own, member],
+      details: { 1: makeDetail(own), 2: makeDetail(member) },
+    });
+
+    const edit = page.getByRole("button", { name: "수정", exact: true });
+    await openDetail(page, member.id);
+    await expect(edit).toHaveCount(0);
+    const memo = page.getByTestId("link-detail-memo");
+    await memo.getByRole("button", { name: "메모 추가" }).click();
+    await expect(memo.getByPlaceholder("메모를 입력해주세요")).toBeVisible();
+    const addAction = page.getByRole("button", { name: "액션 추가" });
+    await addAction.click();
+    await expect(page.getByTestId("link-detail-actions-editor")).toBeVisible();
+
+    await openDetail(page, own.id);
+    await expect(edit).toBeVisible();
   });
 
   test("hovering the star shows 바로가기; the other commands carry their names", async ({
@@ -468,27 +500,27 @@ test.describe("actions", () => {
     await page.getByRole("button", { name: "삭제", exact: true }).click();
     await expect(page.getByTestId("link-detail")).toHaveCount(0);
     if (!isWideProject()) {
-      await page.goto("/home");
+      await page.goto("/links");
     }
     await expect(page.getByTestId("link-card").first()).toBeVisible();
     await expect(page.getByTestId("link-card").filter({ hasText: "기록하는 습관" })).toHaveCount(0);
   });
 });
 
-test.describe("todos in the detail", () => {
-  test("todos sit in one full-width column under the 액션 label with + 추가 at its right, without the link row", async ({
+test.describe("actions in the detail", () => {
+  test("actions sit in one full-width column under the 액션 label with + 추가 at its right, without the link row", async ({
     page,
   }) => {
     const { links, details } = buildFixtures();
     await mockApi(page, { links, details });
     await openDetail(page, 1);
-    const section = page.getByTestId("link-detail-todos");
-    const cards = section.getByTestId(/^todo-item(-overdue)?$/);
+    const section = page.getByTestId("link-detail-actions");
+    const cards = section.getByTestId(/^action-item(-overdue)?$/);
     await expect(cards).toHaveCount(3);
     await expect(section.getByText(/액션 \d+개/)).toHaveCount(0);
     await expect(section.getByText("+ 액션 추가 / 수정")).toHaveCount(0);
-    await expect(page.getByTestId("link-detail-todo-grid")).toHaveCount(0);
-    await expect(section.getByTestId("todo-item-link")).toHaveCount(0);
+    await expect(page.getByTestId("link-detail-action-grid")).toHaveCount(0);
+    await expect(section.getByTestId("action-item-link")).toHaveCount(0);
     const label = await boxOf(section.getByText("액션", { exact: true }));
     const add = await boxOf(section.getByRole("button", { name: "액션 추가" }));
     expect(Math.abs(add.y + add.height / 2 - (label.y + label.height / 2))).toBeLessThanOrEqual(2);
@@ -509,7 +541,7 @@ test.describe("todos in the detail", () => {
     }
   });
 
-  test("completing a todo in the detail updates the card's todo counts", async ({ page }) => {
+  test("completing a action in the detail updates the card's action counts", async ({ page }) => {
     test.skip(!isWideProject(), "the card stays visible behind the wide overlay");
     const { links, details } = buildFixtures();
     await mockApi(page, { links, details });
@@ -517,11 +549,11 @@ test.describe("todos in the detail", () => {
     const badge = page
       .getByTestId("link-card")
       .filter({ hasText: "Reanimated 3" })
-      .getByTestId("todo-count-badge");
+      .getByTestId("action-count-badge");
     await expect(badge).toHaveAttribute("aria-label", "임박 1개, 기한 지남 1개");
     await page
-      .getByTestId("link-detail-todos")
-      .getByTestId(/^todo-item(-overdue)?$/)
+      .getByTestId("link-detail-actions")
+      .getByTestId(/^action-item(-overdue)?$/)
       .filter({ hasText: "예약 확인" })
       .getByRole("checkbox")
       .click();
@@ -629,7 +661,10 @@ test.describe("open and close", () => {
     const { links, details } = buildFixtures();
     await mockApi(page, { links, details });
     await page.goto(isWideProject() ? "/links?linkId=999" : "/links/999");
-    await expect(page.getByText("찾으시는 링크가 없어요")).toBeVisible({ timeout: 30_000 });
+    const notFound = isWideProject() ? page : page.getByTestId("toast-card");
+    await expect(notFound.getByText("찾으시는 링크가 없어요", { exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
   });
 
   test("a direct address or a reload opens the same detail", async ({ page }) => {
@@ -687,7 +722,7 @@ test.describe("open and close", () => {
     test.skip(isWideProject(), "mobile screen");
     const { links, details } = buildFixtures();
     await mockApi(page, { links, details });
-    await page.goto("/home");
+    await page.goto("/links");
     await page
       .getByTestId("link-card")
       .filter({ hasText: "기록하는 습관" })
@@ -697,16 +732,16 @@ test.describe("open and close", () => {
     await expect(page.getByRole("button", { name: "뒤로" })).toBeVisible();
     await expect(page.getByText("기록하는 습관이 바꾼 것들").first()).toBeVisible();
     await page.getByRole("button", { name: "뒤로" }).click();
-    await expect(page).toHaveURL(/\/home$/);
+    await expect(page).toHaveURL(/\/links$/);
     await expect(page.getByTestId("link-card").first()).toBeVisible();
   });
 });
 
-test.describe("todo cards and saving edits (#27)", () => {
-  test("a long todo title wraps inside its full-width card", async ({ page }) => {
+test.describe("action cards and saving edits (#27)", () => {
+  test("a long action title wraps inside its full-width card", async ({ page }) => {
     const { links, details } = buildFixtures();
     const link = links[0];
-    const longTodos = [
+    const longActions = [
       {
         id: 21,
         title: "토요일 2시 방문 전에 예약 확인하고 주차 가능 여부와 대기 시간까지 미리 알아보기",
@@ -717,11 +752,11 @@ test.describe("todo cards and saving edits (#27)", () => {
     ];
     await mockApi(page, {
       links,
-      details: { ...details, [link.id]: { ...details[link.id], todos: longTodos } },
+      details: { ...details, [link.id]: { ...details[link.id], actions: longActions } },
     });
     await openDetail(page, 1);
-    const section = page.getByTestId("link-detail-todos");
-    const cards = section.getByTestId(/^todo-item(-overdue)?$/);
+    const section = page.getByTestId("link-detail-actions");
+    const cards = section.getByTestId(/^action-item(-overdue)?$/);
     await expect(cards).toHaveCount(2);
     const sectionBox = await boxOf(section);
     const [first, second] = await cards.evaluateAll((nodes) =>
@@ -763,10 +798,7 @@ test.describe("todo cards and saving edits (#27)", () => {
 
     await page.getByTestId("link-detail-edit").click();
     await title.fill("고친 제목");
-    await settledSheetBox(page);
-    await page
-      .getByRole("button", { name: "Bottom sheet backdrop" })
-      .click({ position: { x: 195, y: 40 } });
+    await tapAboveSheet(page);
     await expect(prompt).toBeVisible();
     await page.getByRole("button", { name: "저장 안 함" }).click();
     await expect(title).toHaveCount(0);
@@ -844,7 +876,7 @@ test.describe("todo cards and saving edits (#27)", () => {
     const { links, details } = buildFixtures();
     const state = await mockApi(page, { links, details });
     await page.route("**/api/links/1", async (route) => {
-      if (route.request().method() === "PATCH") {
+      if (route.request().method() === "PUT") {
         await new Promise((resolve) => setTimeout(resolve, 400));
       }
       await route.fallback();
@@ -858,7 +890,7 @@ test.describe("todo cards and saving edits (#27)", () => {
     await expect(savedToast).toBeVisible();
     await page.waitForTimeout(800);
     expect(
-      state.requests.filter((r) => r.method === "PATCH" && r.path === "/api/links/1"),
+      state.requests.filter((r) => r.method === "PUT" && r.path === "/api/links/1"),
     ).toHaveLength(1);
     await expect(savedToast).toHaveCount(1);
   });

@@ -60,7 +60,7 @@ const membersRows = publicRows.map((row, index) => ({
 const details = {
   [publicVideo.id]: makeDetail(membersRows[0], {
     memo: "회원만 보는 메모",
-    todos: [{ id: 302, title: action, completedAt: null, reminderAt: null }],
+    actions: [{ id: 302, title: action, completedAt: null, reminderAt: null }],
   }),
 };
 
@@ -107,7 +107,7 @@ for (const member of [true, false]) {
             ...folderFields,
             content: { excerpt: savedExcerpt },
             access: "PUBLIC",
-            todos: null,
+            actions: null,
           }),
         });
       },
@@ -155,10 +155,10 @@ for (const member of [true, false]) {
         "aria-current",
         "page",
       );
-      await expect(page.getByRole("button", { name: "새 링크" })).toHaveCount(member ? 1 : 0);
+      await expect(page.getByRole("button", { name: "새 링크", exact: true })).toHaveCount(0);
     }
     await expect(list.getByText(action)).toHaveCount(0);
-    expect(requests.some(({ url }) => url.pathname === "/api/todos")).toBe(false);
+    expect(requests.some(({ url }) => url.pathname === "/api/actions")).toBe(false);
     const favorites = list.getByTestId("link-filter-row-favorite");
     const filter = list.getByTestId("link-filter-row-button");
     await filter.click();
@@ -196,9 +196,9 @@ for (const member of [true, false]) {
       await expect(notes).toHaveCount(0);
     }
     await expect(detail.getByTestId("link-detail-folder-row")).toBeVisible();
-    await expect(detail.getByTestId("link-detail-todos")).toHaveCount(member ? 1 : 0);
+    await expect(detail.getByTestId("link-detail-actions")).toHaveCount(member ? 1 : 0);
     await expect(detail.getByText(action)).toHaveCount(member ? 1 : 0);
-    await expect(detail.getByTestId("link-detail-todos-add")).toHaveCount(member ? 1 : 0);
+    await expect(detail.getByTestId("link-detail-actions-add")).toHaveCount(member ? 1 : 0);
     await expect(detail.getByText("회원만 보는 메모")).toHaveCount(member ? 1 : 0);
     const ordered = await detail
       .locator("[data-testid]")
@@ -209,7 +209,7 @@ for (const member of [true, false]) {
       "link-detail-excerpt",
       ...(member ? ["link-detail-my-notes"] : []),
       "link-detail-folder-row",
-      ...(member ? ["link-detail-todos"] : []),
+      ...(member ? ["link-detail-actions"] : []),
     ];
     expect(ordered.filter((id) => ownBody.includes(id ?? ""))).toEqual(ownBody);
     const openedExcerpt = page.context().waitForEvent("page");
@@ -226,7 +226,7 @@ for (const member of [true, false]) {
       await expect(detail.getByTestId("link-detail-excerpt")).toHaveCount(0);
       await expect(notes).toHaveCount(0);
       await expect(detail.getByTestId("link-detail-folder-row")).toBeVisible();
-      await expect(detail.getByTestId("link-detail-todos")).toHaveCount(0);
+      await expect(detail.getByTestId("link-detail-actions")).toHaveCount(0);
       expect(requests.map(({ method, url, token }) => [method, url.pathname, token])).toEqual(
         expect.arrayContaining([["GET", `/api/folders/${folder.id}`, undefined]]),
       );
@@ -367,7 +367,7 @@ for (const role of ["guest", "outsider", "former-member-owner"] as const) {
               title,
               content: { excerpt },
               access: "PUBLIC",
-              todos: null,
+              actions: null,
             };
       return route.fulfill({ json: envelope(data) });
     });
@@ -401,7 +401,9 @@ for (const role of ["guest", "outsider", "former-member-owner"] as const) {
     }
     if (!canEdit) {
       expect(
-        account.requests.filter(({ path }) => /^\/api\/(?:folders|links|todos)(?:\/|$)/.test(path)),
+        account.requests.filter(({ path }) =>
+          /^\/api\/(?:folders|links|actions)(?:\/|$)/.test(path),
+        ),
       ).toEqual([]);
     }
   });
@@ -437,7 +439,7 @@ for (const withdrawal of ["404", "public-projection"] as const) {
         });
       }
       const data = withdrawn
-        ? { ...publicVideo, ...folderFields, content: { excerpt }, access: "PUBLIC", todos: null }
+        ? { ...publicVideo, ...folderFields, content: { excerpt }, access: "PUBLIC", actions: null }
         : { ...details[publicVideo.id], isOwner: true };
       return route.fulfill({ json: envelope(data) });
     });

@@ -10,12 +10,12 @@ describe("useListMemoryStore", () => {
   it("remembers positions and filters per key", () => {
     const store = useListMemoryStore.getState();
     store.savePosition("/home::mobile", 640);
-    store.savePosition("/todos::mobile", 120);
-    store.saveFilter("/todos::mobile::filter", "incomplete");
+    store.savePosition("/actions::mobile", 120);
+    store.saveFilter("/actions::mobile::filter", "incomplete");
 
     const state = useListMemoryStore.getState();
-    expect(state.positions).toEqual({ "/home::mobile": 640, "/todos::mobile": 120 });
-    expect(state.filters["/todos::mobile::filter"]).toBe("incomplete");
+    expect(state.positions).toEqual({ "/home::mobile": 640, "/actions::mobile": 120 });
+    expect(state.filters["/actions::mobile::filter"]).toBe("incomplete");
   });
 
   it("forgets everything on logout", () => {

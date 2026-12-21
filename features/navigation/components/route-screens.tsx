@@ -4,17 +4,17 @@ import { ActivityIndicator } from "@/components/ui/activity-indicator";
 import { EmptyState } from "@/components/ui/empty-state";
 import { isAdminRole } from "@/features/account/lib/roles";
 import { useMyProfileQuery } from "@/features/account/queries";
+import { ActionsScreen } from "@/features/actions/components/actions-screen/actions-screen";
 import { MobileFoldersScreen } from "@/features/folders/components/mobile-folders-screen";
+import { HomeScreen } from "@/features/home/components/home-screen";
 import { LinkListView } from "@/features/home/components/link-list-view";
-import { MobileHomeScreen } from "@/features/home/components/mobile-home-screen";
-import { WideHomeScreen } from "@/features/home/components/wide-home-screen";
 import { ImportDetailScreen } from "@/features/imports/components/history/import-detail-screen";
 import { ImportHistoryScreen } from "@/features/imports/components/history/import-history-screen";
+import { LinksScreen } from "@/features/links/components/links-screen/links-screen";
 import { NotificationInboxScreen } from "@/features/notifications/components/notification-inbox-screen";
 import { PostDetailScreen } from "@/features/posts/components/post-detail-screen";
 import { PostListScreen } from "@/features/posts/components/post-list-screen";
 import { SettingsScreen } from "@/features/settings/components/settings-screen";
-import { TodosScreen } from "@/features/todos/components/todos-screen/todos-screen";
 
 import { useShellRouteState } from "../hooks/use-shell-route-state";
 import { readParamValue } from "../routes";
@@ -24,12 +24,7 @@ import { BookCopyIcon } from "lucide-react-native";
 
 function HomeRouteScreen() {
   const { isWideView } = useShellRouteState();
-
-  if (isWideView) {
-    return <WideHomeScreen />;
-  }
-
-  return <MobileHomeScreen />;
+  return <HomeScreen isWide={isWideView} />;
 }
 
 function FoldersRouteScreen() {
@@ -43,9 +38,9 @@ function FoldersRouteScreen() {
   return <MobileFoldersScreen />;
 }
 
-function TodosRouteScreen() {
+function ActionsRouteScreen() {
   const { isWideView } = useShellRouteState();
-  return <TodosScreen mode={isWideView ? "wide" : "mobile"} />;
+  return <ActionsScreen mode={isWideView ? "wide" : "mobile"} />;
 }
 
 function NotificationsRouteScreen() {
@@ -58,9 +53,8 @@ function LinksRouteScreen() {
   const params = useLocalSearchParams<{ linkId?: string | string[] }>();
   const linkIdParam = readParamValue(params.linkId);
 
-  // Mobile has no full-links page — the shell redirects /links to /home.
   if (!isWideView) {
-    return <Redirect href={"/home" as Href} />;
+    return <LinksScreen focusSearch />;
   }
 
   return (
@@ -120,6 +114,7 @@ function AnnouncementDetailRouteScreen() {
     <PostDetailScreen
       postId={postId}
       backPath="/announcements"
+      showLinkIcons
     />
   );
 }
@@ -205,5 +200,5 @@ export {
   LinksRouteScreen,
   NotificationsRouteScreen,
   SettingsRouteScreen,
-  TodosRouteScreen,
+  ActionsRouteScreen,
 };

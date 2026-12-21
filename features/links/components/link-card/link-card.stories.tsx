@@ -1,7 +1,7 @@
 import { Pressable, View } from "react-native";
 
 import { Icon } from "@/components/ui/icon";
-import { mapTodoCounts } from "@/features/home/lib/link-card-mapper";
+import { mapActionCounts } from "@/features/home/lib/link-card-mapper";
 import type { Meta, StoryObj } from "@storybook/react-native";
 
 import { LinkCard } from "./link-card";
@@ -9,7 +9,7 @@ import { LinkCardSkeleton } from "./link-card-skeleton";
 
 import { ExternalLink, FolderOpen, Star, Trash2 } from "lucide-react-native/icons";
 
-const SAMPLE_IMAGE = "https://picsum.photos/seed/alink-card/640/360";
+const SAMPLE_IMAGE = "https://picsum.photos/seed/arcalinki-card/640/360";
 
 function HoverIconButton({
   icon,
@@ -50,7 +50,7 @@ const meta = {
     title: "TanStack Query v5 마이그레이션 정리",
     tags: ["React Query", "프론트엔드"],
     thumbnailUrl: SAMPLE_IMAGE,
-    todoCounts: mapTodoCounts({ open: 3, dueSoon: 1, overdue: 1, completed: 1 }),
+    actionCounts: mapActionCounts({ open: 3, dueSoon: 1, overdue: 1, completed: 1 }),
   },
   decorators: [
     (Story) => (
@@ -75,7 +75,7 @@ export const ReadOnly: Story = {
     bodyHref: "/links/1",
     tags: [],
     thumbnailUrl: null,
-    todoCounts: null,
+    actionCounts: null,
   },
 };
 
@@ -94,8 +94,8 @@ export const NoImage: Story = {
   name: "이미지 없음 (파비콘·도메인)",
   args: {
     thumbnailUrl: null,
-    faviconUrl: "https://picsum.photos/seed/alink-favicon/64/64",
-    todoCounts: null,
+    faviconUrl: "https://picsum.photos/seed/arcalinki-favicon/64/64",
+    actionCounts: null,
   },
 };
 
@@ -107,7 +107,7 @@ export const DomainOnly: Story = {
     thumbnailUrl: null,
     statusLabel: "AI 생성 중...",
     statusVariant: "progress",
-    todoCounts: mapTodoCounts({ open: 0, dueSoon: 0, overdue: 0, completed: 2 }),
+    actionCounts: mapActionCounts({ open: 0, dueSoon: 0, overdue: 0, completed: 2 }),
   },
 };
 
@@ -164,7 +164,7 @@ export const SearchSnippet: Story = {
     domain: "brunch.co.kr",
     title: "제주 2박 3일 동쪽 일주 코스와 비용 정리",
     tags: ["제주", "여행코스"],
-    todoCounts: null,
+    actionCounts: null,
     excerpt: "제주 동쪽은 해안도로를 따라 짰다…",
     snippet: {
       text: "…도로를 따라 짰다. 공항에서 성산일출봉으로 이동할 때 1132번 도로를 타면 1시간 10분, 중간에 함덕해수욕장과 김녕 해변에 들러도 점심 전…",
@@ -180,7 +180,7 @@ export const SearchTitleMatch: Story = {
     title: "성산일출봉 일출 시간표와 입장 마감 안내",
     domain: "visitjeju.net",
     tags: ["제주"],
-    todoCounts: null,
+    actionCounts: null,
     excerpt: "성산일출봉은 유네스코 세계자연유산으로 지정된 수성화산체로…",
     highlightQuery: "성산일출봉",
   },

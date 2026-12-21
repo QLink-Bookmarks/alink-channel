@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { homeQueryKeys } from "@/features/home/queries";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -7,19 +8,27 @@ import {
   createLink,
   deleteLink,
   patchLink,
-  patchLinkTodos,
+  patchLinkActions,
+  recordLinkView,
   setLinkFavorite,
+  setLinkForgottenExclusion,
   setLinkPrivacy,
   updateLink,
 } from "./api";
-import { getLinkDetailQueryKey, invalidateLinkListAndSearchQueries } from "./queries";
+import {
+  getLinkDetailQueryKey,
+  getLinkListsQueryKey,
+  invalidateLinkListAndSearchQueries,
+} from "./queries";
 import type {
   CopyLinkRequest,
   CreateLinkRequest,
+  GetLinksParams,
   LinkDetail,
+  PatchLinkActionsRequest,
   PatchLinkRequest,
-  PatchLinkTodosRequest,
   SetLinkFavoriteRequest,
+  SetLinkForgottenExclusionRequest,
   UpdateLinkRequest,
 } from "./types";
 
@@ -80,9 +89,9 @@ function usePatchLinkMutation(linkId: string | number) {
   });
 }
 
-function usePatchLinkTodosMutation(linkId: number) {
+function usePatchLinkActionsMutation(linkId: number) {
   return useMutation({
-    mutationFn: (payload: PatchLinkTodosRequest) => patchLinkTodos(linkId, payload),
+    mutationFn: (payload: PatchLinkActionsRequest) => patchLinkActions(linkId, payload),
     networkMode: "always",
   });
 }
@@ -120,6 +129,54 @@ function useSetLinkFavoriteMutation() {
     onSuccess: (_response, { linkId }) => {
       invalidateLinkQueries(linkId);
     },
+  });
+}
+
+function useRecordLinkViewMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ linkId, authToken }: { linkId: number; authToken: string }) =>
+      recordLinkView(linkId, authToken),
+    networkMode: "always",
+    retry: false,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: getLinkListsQueryKey(),
+        refetchType: "none",
+      });
+      void queryClient.invalidateQueries({
+        queryKey: homeQueryKeys.summary(),
+        refetchType: "none",
+      });
+    },
+  });
+}
+
+function useSetLinkForgottenExclusionMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      linkId,
+      payload,
+    }: {
+      linkId: number;
+      payload: SetLinkForgottenExclusionRequest;
+    }) => {
+      const response = await setLinkForgottenExclusion(linkId, payload);
+      if (!response.success) {
+        throw new Error("Link exclusion could not be updated");
+      }
+      return response;
+    },
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: getLinkListsQueryKey(),
+          predicate: ({ queryKey }) =>
+            typeof (queryKey[2] as GetLinksParams | undefined)?.isForgotten === "boolean",
+        }),
+        queryClient.invalidateQueries({ queryKey: homeQueryKeys.summary() }),
+      ]),
   });
 }
 
@@ -162,8 +219,10 @@ export {
   useCreateLinkMutation,
   useDeleteLinkMutation,
   usePatchLinkMutation,
-  usePatchLinkTodosMutation,
+  usePatchLinkActionsMutation,
+  useRecordLinkViewMutation,
   useSetLinkFavoriteMutation,
+  useSetLinkForgottenExclusionMutation,
   useSetLinkPrivacyMutation,
   useUpdateLinkMutation,
 };

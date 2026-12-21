@@ -1,18 +1,7 @@
 import * as React from "react";
 import { Pressable, View } from "react-native";
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Icon } from "@/components/ui/icon";
-import { Text } from "@/components/ui/text";
 import { FolderPickerDialog } from "@/features/folders/components/folder-picker-dialog";
 import {
   type FolderPickerSelection,
@@ -23,7 +12,9 @@ import { getDomainFromUrl, mapLinkListItem } from "@/features/home/lib/link-card
 import { deleteLink, patchLink } from "@/features/links/api";
 import { LinkCard } from "@/features/links/components/link-card/link-card";
 import { LinkCardSkeleton } from "@/features/links/components/link-card/link-card-skeleton";
+import { LinkDeleteConfirm } from "@/features/links/components/link-delete-confirm";
 import { useLinkCardSize } from "@/features/links/hooks/use-link-card-size";
+import { useRecordLinkView } from "@/features/links/hooks/use-record-link-view";
 import { type LinkCardSize, getLinkCardMinWidth } from "@/features/links/lib/link-card-size";
 import { isPreviewableUrl } from "@/features/links/lib/link-preview/link-preview-result";
 import { openLinkUrl } from "@/features/links/lib/open-link-url";
@@ -211,7 +202,9 @@ function LinkCardGrid({
 }: LinkCardGridProps) {
   const queryClient = useQueryClient();
   const [folderMoveLink, setFolderMoveLink] = React.useState<LinkListItem | null>(null);
-  const [deleteTargetLink, setDeleteTargetLink] = React.useState<LinkListItem | null>(null);
+  const [deleteDialog, setDeleteDialog] = React.useState<{ linkId: number; open: boolean } | null>(
+    null,
+  );
   const deleteMutation = useMutation({
     mutationFn: (id: number) => deleteLink(id),
   });
@@ -220,7 +213,13 @@ function LinkCardGrid({
       patchLink(id, { folderId }),
   });
   const favoriteMutation = useSetLinkFavoriteMutation();
+  const recordLinkView = useRecordLinkView();
   const { isWideView, linkCardSize } = useLinkCardSize();
+
+  const handleOpenOriginal = (item: LinkListItem) => {
+    openLinkUrl(item.url);
+    recordLinkView(item.id);
+  };
 
   const handleBookmark = React.useCallback(
     async (item: LinkListItem) => {
@@ -241,24 +240,10 @@ function LinkCardGrid({
     [favoriteMutation, queryClient],
   );
 
-  const handleConfirmDelete = React.useCallback(async () => {
-    if (!deleteTargetLink) {
-      return;
-    }
-    try {
-      await deleteMutation.mutateAsync(deleteTargetLink.id);
-      setDeleteTargetLink(null);
-      await Promise.all([
-        invalidateLinkListAndSearchQueries(queryClient),
-        queryClient.invalidateQueries({ queryKey: ["folders"] }),
-      ]);
-    } catch (error: unknown) {
-      reportError(error, {
-        area: "link-card-grid:delete",
-        extra: { linkId: deleteTargetLink.id },
-      });
-    }
-  }, [deleteMutation, deleteTargetLink, queryClient]);
+  const handleLinkDeleted = React.useCallback(() => {
+    void invalidateLinkListAndSearchQueries(queryClient);
+    void queryClient.invalidateQueries({ queryKey: ["folders"] });
+  }, [queryClient]);
 
   const handleFolderMoveConfirm = React.useCallback(
     async (selection: FolderPickerSelection) => {
@@ -312,7 +297,7 @@ function LinkCardGrid({
               <HoverActionButton
                 icon={ExternalLink}
                 label="원본 열기"
-                onPress={() => openLinkUrl(item.url)}
+                onPress={() => handleOpenOriginal(item)}
               />
               <HoverActionButton
                 icon={FolderOpen}
@@ -323,13 +308,13 @@ function LinkCardGrid({
                 icon={Trash2}
                 label="삭제"
                 tone="destructive"
-                onPress={() => setDeleteTargetLink(item)}
+                onPress={() => setDeleteDialog({ linkId: item.id, open: true })}
               />
             </>
           ) : undefined;
           return (
             <LinkCard
-              active={activeLinkId === mapped.id}
+              active={activeLinkId === mapped.id || deleteDialog?.linkId === item.id}
               bookmarkHoverAction={bookmarkHoverAction}
               bookmarkPinned={item.isFavorite}
               domain={mapped.domain}
@@ -343,9 +328,9 @@ function LinkCardGrid({
               tags={mapped.tags}
               thumbnailUrl={mapped.thumbnailUrl}
               title={mapped.title}
-              todoCounts={mapped.todoCounts}
+              actionCounts={mapped.actionCounts}
               trailingHoverActions={trailingHoverActions}
-              onImagePress={() => openLinkUrl(item.url)}
+              onImagePress={() => handleOpenOriginal(item)}
               onPress={() => onCardPress(item)}
             />
           );
@@ -366,35 +351,17 @@ function LinkCardGrid({
         onOpenChange={handleFolderMoveOpenChange}
       />
 
-      <AlertDialog
-        open={Boolean(deleteTargetLink)}
-        onOpenChange={(open) => {
-          if (!open) setDeleteTargetLink(null);
+      <LinkDeleteConfirm
+        open={deleteDialog?.open ?? false}
+        onCloseAutoFocus={() => setDeleteDialog(null)}
+        onDelete={async () => {
+          if (deleteDialog) await deleteMutation.mutateAsync(deleteDialog.linkId);
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>링크를 삭제할까요?</AlertDialogTitle>
-            <AlertDialogDescription>
-              삭제하면 이 링크를 다시 되돌릴 수 없습니다.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter className="flex-row justify-center">
-            <AlertDialogCancel className="native:px-3 flex-1 justify-center sm:flex-none">
-              <Text className="text-center">취소</Text>
-            </AlertDialogCancel>
-            <AlertDialogAction
-              className="native:px-3 flex-1 justify-center sm:flex-none"
-              variant="destructive"
-              onPress={handleConfirmDelete}
-            >
-              <Text className="text-center">
-                {deleteMutation.isPending ? "삭제 중..." : "삭제"}
-              </Text>
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        onDeleted={handleLinkDeleted}
+        onOpenChange={(open) => {
+          setDeleteDialog((current) => (current ? { ...current, open } : null));
+        }}
+      />
     </>
   );
 }
