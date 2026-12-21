@@ -71,7 +71,7 @@ const config: ExpoConfig = {
     usesAppleSignIn: true,
     googleServicesFile: iosGoogleServicesFile,
     infoPlist: {
-      CFBundleDisplayName: "아카링키",
+      CFBundleDisplayName: "ArcaLinki",
       ITSAppUsesNonExemptEncryption: false,
       NSCameraUsageDescription: "QR 코드를 스캔하려면 카메라 접근 권한이 필요해요.",
       UIBackgroundModes: ["remote-notification"],
