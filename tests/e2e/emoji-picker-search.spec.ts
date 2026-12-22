@@ -88,6 +88,18 @@ for (const viewport of viewportSizes) {
         const { field, area, cells } = await openPicker(page, screen, wide);
         await expect(page.locator("html")).toHaveClass(theme === "dark" ? /dark/ : /^(?!.*dark)/);
         await expect(cells).toHaveCount(150);
+        if (wide && screen !== "profile") {
+          const dialog = page.getByRole("dialog", {
+            name: screen === "create" ? "새 폴더" : "폴더 수정",
+          });
+          await expect(dialog.getByRole("button", { name: "취소", exact: true })).toBeInViewport({
+            ratio: 1,
+          });
+          await expect(dialog.getByRole("button", { name: "저장", exact: true })).toBeInViewport({
+            ratio: 1,
+          });
+          await expect(area).toBeInViewport({ ratio: 1 });
+        }
         await field.scrollIntoViewIfNeeded();
         const background = field.locator("xpath=../*[1]");
         const unfocusedBorder = await background.evaluate(
@@ -154,6 +166,39 @@ for (const viewport of viewportSizes) {
       });
     }
   }
+}
+
+for (const screen of ["create", "edit"] as const) {
+  test(`the ${screen} folder actions stay in place when the body scrolls`, async ({ page }) => {
+    test.skip(!isWideProject(), "Wide folder dialog");
+    await page.setViewportSize({ width: 1280, height: 650 });
+    await mockApi(page);
+    const { area, cells } = await openPicker(page, screen, true);
+    const dialog = page.getByRole("dialog", {
+      name: screen === "create" ? "새 폴더" : "폴더 수정",
+    });
+    const name = dialog.getByPlaceholder("예: 디자인 레퍼런스");
+    const cancel = dialog.getByRole("button", { name: "취소", exact: true });
+    const save = dialog.getByRole("button", { name: "저장", exact: true });
+    await expect(cells).toHaveCount(150);
+    await waitForOverlayLayout(page);
+    await expect(cancel).toBeInViewport({ ratio: 1 });
+    await expect(save).toBeInViewport({ ratio: 1 });
+    const initialName = await boxOf(name);
+    const initialCancel = await boxOf(cancel);
+    const initialSave = await boxOf(save);
+    const initialSize = await pickerDimensions(area);
+
+    await name.hover();
+    await page.mouse.wheel(0, 600);
+    await expect.poll(async () => (await boxOf(name)).y).toBeLessThan(initialName.y);
+    await expect(area).toBeInViewport({ ratio: 1 });
+    expect(await boxOf(cancel)).toEqual(initialCancel);
+    expect(await boxOf(save)).toEqual(initialSave);
+    expect(await pickerDimensions(area)).toEqual(initialSize);
+    await cancel.click();
+    await expect(dialog).toHaveCount(0);
+  });
 }
 
 test("the emoji area holds its size while the emoji index loads", async ({ page }) => {
