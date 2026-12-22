@@ -9,6 +9,7 @@ import { AppErrorBoundary } from "@/components/error/app-error-boundary";
 import { ToastViewport } from "@/components/ui/toast-viewport";
 import { useMySettingsQuery } from "@/features/account/queries";
 import { useScreenTracking } from "@/features/analytics";
+import { AppUpdateBridge } from "@/features/app-update/components/app-update-bridge";
 import { ShareIntentBridge } from "@/features/auth/components/share-intent-bridge";
 import { useSocialSdks } from "@/features/auth/hooks/use-social-sdks";
 import { useDocumentTitle } from "@/features/navigation/hooks/use-document-title";
@@ -152,6 +153,7 @@ export default function RootLayout() {
                   <DocumentTitleBridge />
                   <ShareIntentBridge />
                   <AppStack />
+                  {process.env.EXPO_OS === "ios" && <AppUpdateBridge platform="ios" />}
                   <PortalHost />
                   <ToastViewport />
                 </ThemeProvider>
