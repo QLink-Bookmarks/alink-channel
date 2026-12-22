@@ -128,7 +128,9 @@ test.describe("card content", () => {
     const title = await boxOf(photo.getByTestId("link-card-title"));
     expect(title.y).toBeGreaterThanOrEqual(cell.y + cell.height - 1);
     await expect(photo.getByText("velog.io", { exact: true })).toBeVisible();
-    await expect(photo.getByText("#React Query", { exact: true })).toBeVisible();
+    await expect(
+      photo.getByTestId("link-card-tags").getByText("#React Query", { exact: true }),
+    ).toBeVisible();
   });
 
   test("video links show the thumbnail and a video badge at the bottom left", async ({ page }) => {
@@ -176,9 +178,8 @@ test.describe("card content", () => {
     const tags = photo.getByTestId("link-card-tags");
     const tagsBox = await boxOf(tags);
     expect(tagsBox.height).toBeLessThanOrEqual(21);
-    // The last tags wrap out of the one-line row and are clipped.
-    const lastTag = await boxOf(photo.getByText("#끝", { exact: true }));
-    expect(lastTag.y).toBeGreaterThanOrEqual(tagsBox.y + tagsBox.height - 1);
+    await expect(tags.getByText("#React Query", { exact: true })).toBeVisible();
+    await expect(tags.getByText("#끝", { exact: true })).toHaveCount(0);
   });
 
   test("no favicon next to the domain, no summary model, and the AI status at the end of the domain row", async ({

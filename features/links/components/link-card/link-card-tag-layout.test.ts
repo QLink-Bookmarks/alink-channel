@@ -36,6 +36,8 @@ describe("fitLinkCardTags", () => {
 
   it("can truncate the first tag", () => {
     expect(fitLinkCardTags([tags[1], tags[0]], widths, 58)).toEqual([{ tag: tags[1], width: 58 }]);
+    expect(fitLinkCardTags([tags[1], tags[0]], widths, 36)).toEqual([{ tag: tags[1], width: 36 }]);
+    expect(fitLinkCardTags([tags[1], tags[0]], widths, 25)).toEqual([]);
   });
 
   it("waits for layout and preserves the prefix while a later tag is still being measured", () => {

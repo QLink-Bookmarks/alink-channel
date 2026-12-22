@@ -1,4 +1,5 @@
 const LINK_CARD_TAG_GAP = 6;
+const MIN_FIRST_TRUNCATED_TAG_WIDTH = 26;
 const MIN_TRUNCATED_TAG_WIDTH = 52;
 
 type FittedTag = {
@@ -19,7 +20,9 @@ function fitLinkCardTags(
     if (width === undefined || remainingWidth <= 0) break;
 
     if (width > remainingWidth) {
-      if (remainingWidth >= MIN_TRUNCATED_TAG_WIDTH) {
+      const minimumWidth =
+        fitted.length === 0 ? MIN_FIRST_TRUNCATED_TAG_WIDTH : MIN_TRUNCATED_TAG_WIDTH;
+      if (remainingWidth >= minimumWidth) {
         fitted.push({ tag, width: remainingWidth });
       }
       break;

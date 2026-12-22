@@ -472,12 +472,9 @@ test.describe("card content in two small columns", () => {
         const box = card.getBoundingClientRect();
         return Array.from(card.querySelectorAll("*"))
           .filter((child) => {
+            if (child.closest('[aria-hidden="true"]')) return false;
             const rect = child.getBoundingClientRect();
             if (rect.width === 0 || rect.height === 0) return false;
-            // Tags that do not fit wrap below the row's clipped area by design.
-            if (child.closest('[data-testid="link-card-tags"]') && rect.top >= box.bottom) {
-              return false;
-            }
             return rect.left < box.left - 1 || rect.right > box.right + 1;
           })
           .map((child) => `${card.textContent?.slice(0, 12)}: ${child.textContent?.slice(0, 20)}`);
