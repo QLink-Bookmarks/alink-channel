@@ -229,9 +229,13 @@ test("does not infer link visibility from a public folder when the detail omits 
   });
   await page.goto(isWideProject() ? "/links?linkId=1" : "/links/1");
   await page.getByTestId("link-detail-edit").click();
-  await expect(page.getByText("링크 공개 상태를 확인할 수 없어요.")).toBeVisible();
-  await expect(page.getByRole("button", { name: /^공개 설정, / })).toHaveCount(0);
-  await expect(page.getByRole("radio", { name: "전체 공개" })).toHaveCount(0);
+  const fields = page.getByTestId("link-edit-fields");
+  await expect(fields.getByRole("radio", { name: "나만 보기" })).toBeChecked();
+  await expect(fields.getByRole("radio", { name: "전체 공개" })).toBeEnabled();
+  await fields.getByRole("textbox", { name: "제목" }).fill("제목만 수정");
+  await page.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(fields).toHaveCount(0);
+  expect(state.details[link.id].title).toBe("제목만 수정");
   expect(
     state.requests.some(({ method, path }) => method === "PUT" && path.endsWith("/privacy")),
   ).toBe(false);
@@ -352,22 +356,25 @@ test("keeps link field edits after the current folder becomes private", async ({
   });
   await page.goto(isWideProject() ? "/links?linkId=1" : "/links/1");
   await page.getByTestId("link-detail-edit").click();
-  const title = page.getByRole("textbox", { name: "제목" });
-  const summary = page.getByPlaceholder("한 줄 요약을 입력해주세요");
+  const fields = page.getByTestId("link-edit-fields");
+  const title = fields.getByRole("textbox", { name: "제목" });
+  const summary = fields.getByRole("textbox", { name: "한 줄 요약" });
+  const everyone = fields.getByRole("radio", { name: "전체 공개" });
   const save = page.getByRole("button", { name: "저장", exact: true });
   await title.fill("유지할 제목");
   await summary.fill("유지할 요약");
-  await page.getByRole("radio", { name: "전체 공개" }).click();
+  await everyone.click();
   folderIsPublic = false;
   await save.click();
-  await expect(page.getByText("현재 폴더 상태에서는 링크를 전체 공개할 수 없어요.")).toBeVisible();
+  await expect(
+    page.getByTestId("toast-card").getByText("공개 설정을 저장하지 못했어요."),
+  ).toBeVisible();
   await expect(title).toHaveValue("유지할 제목");
   await expect(summary).toHaveValue("유지할 요약");
-  await expect(save).toBeDisabled();
-  await page.getByRole("button", { name: "공개 변경 취소" }).click();
-  await expect(save).toBeDisabled();
-  await page.getByRole("button", { name: "취소", exact: true }).click();
-  await expect(title).toHaveCount(0);
+  await expect(everyone).toBeChecked();
+  await fields.getByRole("radio", { name: "나만 보기" }).click();
+  await save.click();
+  await expect(fields).toHaveCount(0);
   expect(state.requests.filter(({ method }) => method === "PUT").map(({ body }) => body)).toEqual([
     expect.objectContaining({ title: "유지할 제목", summary: "유지할 요약" }),
     { isPublic: true },

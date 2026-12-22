@@ -140,6 +140,7 @@ function TopbarSearchField({
         className={cn(
           "h-7 min-w-0 flex-1 border-none px-0 py-0",
           variant === "default" ? "text-base" : "text-sm",
+          variant === "emoji" && "web:relative web:z-10",
           variant === "emoji" && !showClear && "pr-3",
           readOnly && "web:pointer-events-none",
         )}

@@ -68,16 +68,10 @@ async function loadEmojiIndex(): Promise<EmojiSearchEntry[]> {
 type EmojiPickerGridProps = {
   value: string | null;
   onChange: (emoji: string | null) => void;
-  maxHeight?: number;
-  fixedHeight?: boolean;
+  height: number;
 };
 
-function EmojiPickerGridBase({
-  value,
-  onChange,
-  maxHeight = 240,
-  fixedHeight = false,
-}: EmojiPickerGridProps) {
+function EmojiPickerGridBase({ value, onChange, height }: EmojiPickerGridProps) {
   const [entries, setEntries] = React.useState<EmojiSearchEntry[] | null>(cachedEmojiIndex);
   const [query, setQuery] = React.useState("");
   const [visibleCount, setVisibleCount] = React.useState(PAGE_SIZE);
@@ -147,26 +141,19 @@ function EmojiPickerGridBase({
       />
       <View
         className="w-full overflow-hidden rounded-2xl border border-border bg-card"
-        style={[{ minWidth: 320 }, fixedHeight ? { height: maxHeight } : undefined]}
+        style={{ minWidth: 320, height }}
       >
         {entries === null ? (
-          <View
-            className="items-center justify-center"
-            style={fixedHeight ? { flex: 1 } : { height: maxHeight }}
-          >
+          <View className="flex-1 items-center justify-center">
             <ActivityIndicator size="small" />
           </View>
         ) : filteredEntries.length === 0 ? (
-          <View
-            className="items-center justify-center"
-            style={fixedHeight ? { flex: 1 } : { height: maxHeight }}
-          >
+          <View className="flex-1 items-center justify-center">
             <Text className="text-sm text-muted-foreground">검색 결과가 없어요</Text>
           </View>
         ) : (
           <ScrollView
-            className="scrollbar-accent"
-            style={fixedHeight ? { flex: 1 } : { maxHeight }}
+            className="scrollbar-accent flex-1"
             showsVerticalScrollIndicator
             onScroll={handleScroll}
             scrollEventThrottle={64}

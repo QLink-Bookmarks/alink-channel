@@ -13,7 +13,13 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { EmojiPickerGrid } from "@/components/ui/emoji-picker-grid";
 import { Input } from "@/components/ui/input";
 import { PublicAddressRow } from "@/components/ui/public-address-row";
@@ -114,7 +120,13 @@ function CreateFolderDialog({
     if (!next && created) onCreated?.(created);
   };
 
-  const isMobile = mode === "mobile";
+  const actions = created ? null : (
+    <FolderFormActions
+      isPending={mutation.isPending}
+      onCancel={() => handleOpenChange(false)}
+      onSave={handleSave}
+    />
+  );
   const body = created ? (
     <View className="gap-3">
       <Text role="status">폴더를 만들었어요.</Text>
@@ -132,7 +144,6 @@ function CreateFolderDialog({
       errorMessage={
         mutation.error ? "폴더 생성에 실패했어요. 잠시 후 다시 시도해주세요." : undefined
       }
-      isPending={mutation.isPending}
       isShared={isShared}
       visibility={
         <VisibilityField
@@ -143,9 +154,7 @@ function CreateFolderDialog({
         />
       }
       name={name}
-      showActions={!isMobile}
       validationError={validationError}
-      onCancel={() => handleOpenChange(false)}
       onEmojiChange={setEmoji}
       onNameChange={(next) => {
         setName(next);
@@ -153,29 +162,20 @@ function CreateFolderDialog({
           setValidationError(undefined);
         }
       }}
-      onSave={handleSave}
       onSharedChange={setIsShared}
     />
   );
 
   if (mode === "wide") {
     return (
-      <Dialog
+      <WideFolderDialog
+        actions={actions}
         open={open}
+        title="새 폴더"
         onOpenChange={handleOpenChange}
       >
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>새 폴더</DialogTitle>
-          </DialogHeader>
-          <ScrollView
-            className="max-h-[65vh]"
-            keyboardShouldPersistTaps="handled"
-          >
-            {body}
-          </ScrollView>
-        </DialogContent>
-      </Dialog>
+        {body}
+      </WideFolderDialog>
     );
   }
 
@@ -188,15 +188,7 @@ function CreateFolderDialog({
       open={open}
       fitContent
       keyboardShouldPersistTaps="handled"
-      footer={
-        created ? undefined : (
-          <FolderFormActions
-            isPending={mutation.isPending}
-            onCancel={() => handleOpenChange(false)}
-            onSave={handleSave}
-          />
-        )
-      }
+      footer={actions}
       stackBehavior={stackBehavior}
       onOpenChange={handleOpenChange}
     >
@@ -315,6 +307,14 @@ function EditFolderDialog({ mode, open, folder, onOpenChange, onUpdated }: EditF
   const useSheetActions = mode === "mobile" && process.env.EXPO_OS !== "web";
   const isWriting = mutation.isPending || privacyMutation.isPending;
   const isPending = isWriting || (draftPrivacy !== undefined && privacy.isFetching);
+  const actions = notice ? null : (
+    <FolderFormActions
+      isPending={isPending}
+      saveButton={saveButton}
+      onCancel={() => handleOpenChange(false)}
+      onSave={() => void handleSave()}
+    />
+  );
   const body = notice ? (
     <View className="gap-3">
       <View
@@ -330,6 +330,7 @@ function EditFolderDialog({ mode, open, folder, onOpenChange, onUpdated }: EditF
     </View>
   ) : (
     <FolderFormBody
+      actions={mode === "mobile" && !useSheetActions ? actions : null}
       emoji={emoji}
       errorMessage={
         privacyMutation.isError
@@ -338,9 +339,7 @@ function EditFolderDialog({ mode, open, folder, onOpenChange, onUpdated }: EditF
             ? "폴더 수정에 실패했어요. 잠시 후 다시 시도해주세요."
             : undefined
       }
-      isPending={isPending}
       isShared={isShared}
-      saveButton={saveButton}
       visibility={
         <View className="gap-3">
           <VisibilityField
@@ -353,9 +352,7 @@ function EditFolderDialog({ mode, open, folder, onOpenChange, onUpdated }: EditF
         </View>
       }
       name={name}
-      showActions={!useSheetActions}
       validationError={validationError}
-      onCancel={() => handleOpenChange(false)}
       onEmojiChange={setEmoji}
       onNameChange={(next) => {
         setName(next);
@@ -363,7 +360,6 @@ function EditFolderDialog({ mode, open, folder, onOpenChange, onUpdated }: EditF
           setValidationError(undefined);
         }
       }}
-      onSave={() => void handleSave()}
       onSharedChange={setIsShared}
     />
   );
@@ -399,22 +395,14 @@ function EditFolderDialog({ mode, open, folder, onOpenChange, onUpdated }: EditF
   if (mode === "wide") {
     return (
       <>
-        <Dialog
+        <WideFolderDialog
+          actions={actions}
           open={open}
+          title="폴더 수정"
           onOpenChange={handleOpenChange}
         >
-          <DialogContent className="max-w-md">
-            <DialogHeader>
-              <DialogTitle>폴더 수정</DialogTitle>
-            </DialogHeader>
-            <ScrollView
-              className="max-h-[65vh]"
-              keyboardShouldPersistTaps="handled"
-            >
-              {body}
-            </ScrollView>
-          </DialogContent>
-        </Dialog>
+          {body}
+        </WideFolderDialog>
         {confirm}
       </>
     );
@@ -430,16 +418,7 @@ function EditFolderDialog({ mode, open, folder, onOpenChange, onUpdated }: EditF
         open={open}
         fitContent
         keyboardShouldPersistTaps="handled"
-        footer={
-          useSheetActions && !notice ? (
-            <FolderFormActions
-              isPending={isPending}
-              saveButton={saveButton}
-              onCancel={() => handleOpenChange(false)}
-              onSave={() => void handleSave()}
-            />
-          ) : undefined
-        }
+        footer={useSheetActions ? actions : undefined}
         onOpenChange={handleOpenChange}
       >
         <View className="gap-3">
@@ -449,6 +428,40 @@ function EditFolderDialog({ mode, open, folder, onOpenChange, onUpdated }: EditF
       </Sheet>
       {confirm}
     </>
+  );
+}
+
+function WideFolderDialog({
+  actions,
+  children,
+  open,
+  title,
+  onOpenChange,
+}: {
+  actions: React.ReactNode;
+  children: React.ReactNode;
+  open: boolean;
+  title: string;
+  onOpenChange: (open: boolean) => void;
+}) {
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={onOpenChange}
+    >
+      <DialogContent className="max-h-[90vh] w-[576px]">
+        <DialogHeader className="shrink-0">
+          <DialogTitle>{title}</DialogTitle>
+        </DialogHeader>
+        <ScrollView
+          className="min-h-0 shrink grow-0"
+          keyboardShouldPersistTaps="handled"
+        >
+          {children}
+        </ScrollView>
+        {actions ? <DialogFooter className="shrink-0">{actions}</DialogFooter> : null}
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -485,35 +498,27 @@ function FolderPrivacyStatus({
 }
 
 function FolderFormBody({
+  actions,
   name,
   emoji,
   isShared,
   validationError,
   errorMessage,
-  isPending,
-  showActions = true,
   visibility,
-  saveButton,
   onNameChange,
   onEmojiChange,
   onSharedChange,
-  onCancel,
-  onSave,
 }: {
+  actions?: React.ReactNode;
   name: string;
   emoji: string | null;
   isShared: boolean;
   validationError?: string;
   errorMessage?: string;
-  isPending: boolean;
-  showActions?: boolean;
   visibility: React.ReactNode;
-  saveButton?: React.RefObject<React.ComponentRef<typeof View> | null>;
   onNameChange: (name: string) => void;
   onEmojiChange: (emoji: string | null) => void;
   onSharedChange: (isShared: boolean) => void;
-  onCancel: () => void;
-  onSave: () => void;
 }) {
   return (
     <View className="gap-4">
@@ -552,17 +557,10 @@ function FolderFormBody({
         <EmojiPickerGrid
           value={emoji}
           onChange={onEmojiChange}
-          maxHeight={220}
+          height={222}
         />
       </View>
-      {showActions ? (
-        <FolderFormActions
-          isPending={isPending}
-          saveButton={saveButton}
-          onCancel={onCancel}
-          onSave={onSave}
-        />
-      ) : null}
+      {actions}
     </View>
   );
 }
