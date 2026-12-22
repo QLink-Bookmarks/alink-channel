@@ -9,7 +9,7 @@ import { LINK_CARD_TAG_GAP, fitLinkCardTags } from "./link-card-tag-layout";
 function readLayoutWidth({ nativeEvent }: LayoutChangeEvent): number {
   // React Native Web reports integer widths from onLayout, but tag and grid widths can be fractional.
   if (process.env.EXPO_OS === "web") {
-    const target = nativeEvent.target as unknown as HTMLElement | undefined;
+    const target = (nativeEvent as typeof nativeEvent & { target?: HTMLElement }).target;
     if (target?.getBoundingClientRect) return target.getBoundingClientRect().width;
   }
   return nativeEvent.layout.width;
