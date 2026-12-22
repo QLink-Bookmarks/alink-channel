@@ -18,6 +18,14 @@ function renderCard(overrides: Partial<React.ComponentProps<typeof LinkCard>> = 
       {...overrides}
     />,
   );
+  fireEvent(screen.getByTestId("link-card-tags"), "layout", {
+    nativeEvent: { layout: { width: 200 } },
+  });
+  for (const tag of ["#React Query", "#프론트엔드"]) {
+    fireEvent(screen.getByText(tag, { includeHiddenElements: true }), "layout", {
+      nativeEvent: { layout: { width: 80 } },
+    });
+  }
   return { onImagePress, onPress };
 }
 

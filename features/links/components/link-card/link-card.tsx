@@ -4,12 +4,12 @@ import { Text } from "@/components/ui/text";
 import type { ActionCountSummary } from "@/features/home/lib/link-card-mapper";
 import { cn } from "@/lib/utils";
 
-import { formatTagLabel } from "../../lib/format-tag-label";
 import type { ContentSnippet } from "../../types";
 import { LinkThumbnail } from "../link-thumbnail/link-thumbnail";
 import { HighlightedText } from "../snippet-text/highlighted-text";
 import { SnippetText, getSnippetLabel } from "../snippet-text/snippet-text";
 import { ActionCountBadge } from "./action-count-badge";
+import { LinkCardTags } from "./link-card-tags";
 
 import { type Href, Link } from "expo-router";
 
@@ -154,25 +154,7 @@ function LinkCard({
         </Text>
       ) : null}
       <View className="mt-auto h-5 min-w-0 flex-row items-center gap-2">
-        {/* Tags that do not fit wrap out of the fixed-height row instead of being cut. */}
-        <View
-          className="h-5 min-w-0 flex-1 flex-row flex-wrap content-start items-center gap-1.5 overflow-hidden"
-          testID="link-card-tags"
-        >
-          {tags.map((tag) => (
-            <View
-              key={tag}
-              className="max-w-full shrink rounded-lg border border-border-soft bg-surface-elevated px-1.5 py-px"
-            >
-              <Text
-                className="text-xs font-medium text-muted-foreground"
-                numberOfLines={1}
-              >
-                {formatTagLabel(tag)}
-              </Text>
-            </View>
-          ))}
-        </View>
+        <LinkCardTags tags={tags} />
         {actionCounts ? (
           <ActionCountBadge
             summary={actionCounts}

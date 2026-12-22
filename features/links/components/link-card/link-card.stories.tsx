@@ -149,6 +149,14 @@ export const LongContent: Story = {
   },
 };
 
+export const LongTags: Story = {
+  name: "긴 태그 말줄임",
+  args: {
+    tags: ["여행기", "가나다라마바사", "기록장"],
+    actionCounts: mapActionCounts({ open: 3, dueSoon: 1, overdue: 1, completed: 0 }),
+  },
+};
+
 export const Excerpt: Story = {
   name: "발췌 한 줄",
   args: {
