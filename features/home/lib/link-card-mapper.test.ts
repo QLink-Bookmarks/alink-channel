@@ -71,12 +71,11 @@ describe("getDomainFromUrl", () => {
 describe("formatLinkStatus", () => {
   it("shows generating and failed states only", () => {
     expect(formatLinkStatus("G", null)).toEqual({ label: "AI 생성 중...", variant: "progress" });
-    expect(formatLinkStatus("F", "gpt-4o-mini")).toEqual({
-      label: "gpt-4o-mini 생성 실패",
-      variant: "error",
+    expect(formatLinkStatus("F", "SOURCE_UNREADABLE")).toEqual({
+      label: "AI가 페이지 접근을 실패했어요",
+      variant: "warning",
     });
-    expect(formatLinkStatus("F", null)).toEqual({ label: "AI 생성 실패", variant: "error" });
-    expect(formatLinkStatus("A", "gpt-4o-mini")).toEqual({ label: null, variant: null });
+    expect(formatLinkStatus("A", "SOURCE_UNREADABLE")).toEqual({ label: null, variant: null });
     expect(formatLinkStatus(undefined, undefined)).toEqual({ label: null, variant: null });
   });
 });
@@ -121,6 +120,43 @@ describe("mapLinkListItem", () => {
       statusVariant: "progress",
       excerpt: null,
       snippet: null,
+    });
+  });
+
+  it.each([
+    ["SOURCE_UNREADABLE", "AI가 페이지 접근을 실패했어요", "warning"],
+    ["SOURCE_RESTRICTED", "AI의 접근을 허용하지 않는 페이지예요", "warning"],
+    ["CONTENT_BLOCKED", "AI 제공사의 정책이 페이지 접근을 차단했어요", "warning"],
+    ["REQUEST_REJECTED", "AI 정리 실패 - 관리자에게 문의해주세요", "error"],
+    ["APP_DAILY_LIMIT", "오늘 사용 가능한 횟수를 소진했어요", "warning"],
+    ["APP_MODEL_UNAVAILABLE", "AI 정리 실패 - 관리자에게 문의해주세요", "error"],
+    ["PROVIDER_UNAVAILABLE", "AI 제공사 오류 - 관리자에게 문의해주세요", "warning"],
+    ["RESPONSE_INVALID", "AI 제공사 오류 - 관리자에게 문의해주세요", "warning"],
+    ["UNKNOWN", "AI 정리 실패 - 관리자에게 문의해주세요", "error"],
+    ["LEGACY", "AI 정리 실패 - 관리자에게 문의해주세요", "error"],
+    ["FUTURE_REASON", "AI 정리 실패 - 관리자에게 문의해주세요", "error"],
+  ])("maps %s to the card copy and colour, without the model", (reason, label, variant) => {
+    expect(
+      mapLinkListItem({
+        ...item,
+        status: "F",
+        aiFailure: { reason, providerId: 7 },
+        workModel: "gpt-4o-mini",
+      }),
+    ).toMatchObject({ statusLabel: label, statusVariant: variant });
+  });
+
+  it.each([undefined, null])("uses the fallback for an absent failure (%s)", (aiFailure) => {
+    expect(mapLinkListItem({ ...item, status: "F", aiFailure })).toMatchObject({
+      statusLabel: "AI 정리 실패 - 관리자에게 문의해주세요",
+      statusVariant: "error",
+    });
+  });
+
+  it.each(["A", "C", null, undefined] as const)("hides card status for %s", (status) => {
+    expect(mapLinkListItem({ ...item, status })).toMatchObject({
+      statusLabel: null,
+      statusVariant: null,
     });
   });
 

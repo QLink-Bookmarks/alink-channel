@@ -1,7 +1,9 @@
+import * as React from "react";
 import { Pressable, View } from "react-native";
 
 import { Text } from "@/components/ui/text";
 import type { ActionCountSummary } from "@/features/home/lib/link-card-mapper";
+import { AI_FAILURE_STATUS_TEXT_CLASSES } from "@/features/links/lib/ai-failure-reason";
 import { cn } from "@/lib/utils";
 
 import type { ContentSnippet } from "../../types";
@@ -13,12 +15,12 @@ import { LinkCardTags } from "./link-card-tags";
 
 import { type Href, Link } from "expo-router";
 
-type LinkCardStatusVariant = "progress" | "success" | "error" | null;
+type LinkCardStatusVariant = "progress" | "success" | "warning" | "error" | null;
 
 const statusVariantClasses: Record<NonNullable<LinkCardStatusVariant>, string> = {
   progress: "text-primary",
   success: "text-muted-foreground",
-  error: "text-destructive",
+  ...AI_FAILURE_STATUS_TEXT_CLASSES,
 };
 
 type LinkCardProps = {
@@ -88,13 +90,29 @@ function LinkCard({
   // While searching, the context says why the card matched; the domain is left out because
   // the image cell already reads it.
   const snippetLabel = snippet ? getSnippetLabel(snippet.text) : "";
+  const isFailure = statusVariant === "warning" || statusVariant === "error";
+  const bodyLabel = [title, snippetLabel, isFailure ? statusLabel : null]
+    .filter(Boolean)
+    .join(", ");
+  const handleStatusRef = React.useCallback(
+    (node: React.ComponentRef<typeof Text> | null) => {
+      if (process.env.EXPO_OS !== "web" || !node) return;
+      const element = node as unknown as HTMLElement;
+      if (isFailure && statusLabel) {
+        element.setAttribute("title", statusLabel);
+      } else {
+        element.removeAttribute("title");
+      }
+    },
+    [isFailure, statusLabel],
+  );
   const body = (
     <Pressable
       // No button role: the action counts inside are a tooltip trigger, and a button must not
       // contain another button on web.
       accessibilityRole={bodyHref ? "link" : undefined}
       accessibilityHint="상세 열기"
-      accessibilityLabel={snippetLabel ? `${title}, ${snippetLabel}` : title}
+      accessibilityLabel={bodyLabel}
       className="grow gap-1.5 px-3 pb-3 pt-2.5"
       testID="link-card-body"
       onPress={onPress}
@@ -125,8 +143,10 @@ function LinkCard({
         </Text>
         {statusLabel ? (
           <Text
+            ref={handleStatusRef}
             className={cn(
               "min-w-0 shrink text-[11px] font-semibold",
+              isFailure && "max-w-24",
               statusVariant ? statusVariantClasses[statusVariant] : "text-muted-foreground",
             )}
             numberOfLines={1}

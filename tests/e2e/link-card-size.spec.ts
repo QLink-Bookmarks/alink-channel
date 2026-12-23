@@ -59,6 +59,7 @@ const EDGE_LINKS: MockLink[] = [
     title: "AI 생성 실패 카드",
     url: "https://brunch.co.kr/@writer/128",
     status: "F",
+    aiFailure: { reason: "CONTENT_BLOCKED", providerId: null },
     workModel: "gemini-2.5-flash",
   }),
 ];
@@ -438,9 +439,7 @@ test.describe("columns", () => {
 });
 
 test.describe("card content on wide", () => {
-  test("small wide cards show the whole failed AI label and cut only the domain", async ({
-    page,
-  }) => {
+  test("small wide cards cap the AI failure label at 96px", async ({ page }) => {
     test.skip(!isWideProject(), "wide layout");
     await setup(page, EDGE_LINKS);
     await page.goto("/links");
@@ -450,8 +449,11 @@ test.describe("card content on wide", () => {
     const status = cards(page)
       .filter({ hasText: "AI 생성 실패 카드" })
       .getByTestId("link-card-status");
-    await expect(status).toHaveText("gemini-2.5-flash 생성 실패");
-    expect(await status.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+    await expect(status).toHaveText("AI 제공사의 정책이 페이지 접근을 차단했어요");
+    await expect(status).toHaveCSS("white-space", "nowrap");
+    await expect(status).toHaveCSS("text-overflow", "ellipsis");
+    await expect(status).toHaveCSS("max-width", "96px");
+    expect(await status.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
   });
 });
 
@@ -484,12 +486,28 @@ test.describe("card content in two small columns", () => {
 
     const failed = cards(page).filter({ hasText: "AI 생성 실패 카드" });
     const status = failed.getByTestId("link-card-status");
-    await expect(status).toHaveText("gemini-2.5-flash 생성 실패");
+    await expect(status).toHaveText("AI 제공사의 정책이 페이지 접근을 차단했어요");
     const statusFit = await status.evaluate((node) => ({
       ellipsis: getComputedStyle(node).textOverflow,
       truncated: node.scrollWidth > node.clientWidth,
     }));
     expect(statusFit).toEqual({ ellipsis: "ellipsis", truncated: true });
+    await expect(status).toHaveCSS("white-space", "nowrap");
+    await expect(status).toHaveCSS("max-width", "96px");
+    for (const testId of ["link-card", "link-card-title", "link-card-tags"]) {
+      const [withFailure, withoutFailure] = await Promise.all(
+        [failed, cards(page).filter({ hasText: "태그가 많은 카드" })].map(async (item) => {
+          const target = testId === "link-card" ? item : item.getByTestId(testId);
+          const [cardBox, targetBox] = await Promise.all([
+            item.boundingBox(),
+            target.boundingBox(),
+          ]);
+          return { height: targetBox!.height, offset: targetBox!.y - cardBox!.y };
+        }),
+      );
+      expect(withFailure.height).toBeCloseTo(withoutFailure.height, 0);
+      expect(withFailure.offset).toBeCloseTo(withoutFailure.offset, 0);
+    }
     const domain = failed.getByText("brunch.co.kr", { exact: true });
     const domainBox = await domain.boundingBox();
     expect(domainBox!.width).toBeGreaterThan(0);

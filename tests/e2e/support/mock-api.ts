@@ -22,6 +22,7 @@ type MockLink = {
   tags: string[];
   status: LinkStatus;
   workModel: string | null;
+  aiFailure?: AiFailure | null;
   isFavorite: boolean;
   isPublic?: boolean;
   folderId: number | null;
@@ -47,7 +48,6 @@ type MockDetailAction = {
 type MockDetail = Omit<MockLink, "actionCounts"> & {
   access: "MEMBER";
   isOwner?: boolean;
-  aiFailure?: AiFailure | null;
   summary: string | null;
   memo: string | null;
   sourceType: "INPUT" | "QR";
