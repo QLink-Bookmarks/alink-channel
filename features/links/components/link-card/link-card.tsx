@@ -13,11 +13,12 @@ import { LinkCardTags } from "./link-card-tags";
 
 import { type Href, Link } from "expo-router";
 
-type LinkCardStatusVariant = "progress" | "success" | "error" | null;
+type LinkCardStatusVariant = "progress" | "success" | "warning" | "error" | null;
 
 const statusVariantClasses: Record<NonNullable<LinkCardStatusVariant>, string> = {
   progress: "text-primary",
   success: "text-muted-foreground",
+  warning: "text-warning",
   error: "text-destructive",
 };
 

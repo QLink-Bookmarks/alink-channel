@@ -1,4 +1,5 @@
 import type { LinkCardStatusVariant } from "@/features/links/components/link-card/link-card";
+import { getAiFailureCardStatus } from "@/features/links/lib/ai-failure-reason";
 import type {
   ContentSnippet,
   LinkActionCounts,
@@ -118,7 +119,10 @@ function getCardSnippet(item: LinkListItem): ContentSnippet | null {
 }
 
 function mapLinkListItem(item: LinkListItem): MappedLink {
-  const { label, variant } = formatLinkStatus(item.status, item.workModel);
+  const { label, variant } =
+    item.status === "F"
+      ? getAiFailureCardStatus(item.aiFailure?.reason)
+      : formatLinkStatus(item.status, item.workModel);
   return {
     id: item.id,
     url: item.url,
