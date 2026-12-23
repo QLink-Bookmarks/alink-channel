@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+import { textContrast } from "./support/color";
 import {
   boxOf,
   cssOf,
@@ -16,6 +17,7 @@ import {
   makeDetail,
   makeLink,
   mockApi,
+  settingsHandler,
 } from "./support/mock-api";
 
 // #5 link card: image cell, action counts, grid, open original vs detail.
@@ -194,7 +196,7 @@ test.describe("card content", () => {
     expect(Math.abs(statusBox.y - domain.y)).toBeLessThan(6);
     expect(statusBox.x).toBeGreaterThan(domain.x);
     await expect(card(page, "기록하는 습관").getByTestId("link-card-status")).toHaveText(
-      "gpt-4o-mini 생성 실패",
+      "AI 정리 실패 - 관리자에게 문의해주세요",
     );
     // Only the image cell may hold a favicon image.
     await expect(
@@ -244,6 +246,54 @@ test.describe("card content", () => {
     expect(cardBox.x + cardBox.width - (badgeBox.x + badgeBox.width)).toBeLessThan(20);
     expect(cardBox.y + cardBox.height - (badgeBox.y + badgeBox.height)).toBeLessThan(20);
   });
+});
+
+test.describe("AI failure card status", () => {
+  const warning = makeLink({
+    id: 6,
+    title: "페이지 접근 차단",
+    status: "F",
+    aiFailure: { reason: "CONTENT_BLOCKED", providerId: 2 },
+  });
+  const error = makeLink({
+    id: 7,
+    title: "AI 연결 설정 오류",
+    status: "F",
+    aiFailure: { reason: "APP_MODEL_UNAVAILABLE", providerId: null },
+  });
+
+  for (const theme of ["light", "dark"] as const) {
+    test(`shows readable yellow and red failure copy in ${theme} mode`, async ({ page }) => {
+      await mockApi(page, {
+        links: [warning, error, BROKEN],
+        handlers: { "GET /api/users/me/settings": settingsHandler(theme, "gray") },
+      });
+      await page.goto("/links");
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.classList.contains("dark")))
+        .toBe(theme === "dark");
+
+      for (const [item, label, token] of [
+        [warning, "AI 제공사의 정책이 페이지 접근을 차단했어요", "--warning-text"],
+        [error, "AI 정리 실패 - 관리자에게 문의해주세요", "--destructive-text"],
+        [BROKEN, "AI 정리 실패 - 관리자에게 문의해주세요", "--destructive-text"],
+      ] as const) {
+        const status = card(page, item.title).getByTestId("link-card-status");
+        await expect(status).toBeVisible();
+        await expect(status).toHaveText(label);
+        const [actual, expected] = await status.evaluate((node, token) => {
+          const probe = document.createElement("span");
+          probe.style.color = `hsl(var(${token}))`;
+          node.append(probe);
+          const colors = [getComputedStyle(node).color, getComputedStyle(probe).color];
+          probe.remove();
+          return colors;
+        }, token);
+        expect(actual).toBe(expected);
+        expect(await textContrast(status)).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+  }
 });
 
 test.describe("wide hover", () => {
