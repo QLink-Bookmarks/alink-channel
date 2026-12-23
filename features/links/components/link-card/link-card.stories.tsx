@@ -2,7 +2,7 @@ import { Pressable, View } from "react-native";
 
 import { Icon } from "@/components/ui/icon";
 import { mapActionCounts } from "@/features/home/lib/link-card-mapper";
-import { getAiFailureCardStatus } from "@/features/links/lib/ai-failure-reason";
+import { getAiFailureStatus } from "@/features/links/lib/ai-failure-reason";
 import type { Meta, StoryObj } from "@storybook/react-native";
 
 import { LinkCard } from "./link-card";
@@ -11,8 +11,8 @@ import { LinkCardSkeleton } from "./link-card-skeleton";
 import { ExternalLink, FolderOpen, Star, Trash2 } from "lucide-react-native/icons";
 
 const SAMPLE_IMAGE = "https://picsum.photos/seed/arcalinki-card/640/360";
-const contentFailure = getAiFailureCardStatus("CONTENT_BLOCKED");
-const configurationFailure = getAiFailureCardStatus("APP_MODEL_UNAVAILABLE");
+const contentFailure = getAiFailureStatus("CONTENT_BLOCKED");
+const configurationFailure = getAiFailureStatus("APP_MODEL_UNAVAILABLE");
 
 function HoverIconButton({
   icon,

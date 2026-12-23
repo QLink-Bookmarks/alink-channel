@@ -164,7 +164,9 @@ test("shows the first three owned failures in new-to-old order with the favicon 
   await expect(section(page).getByText("4개", { exact: true })).toHaveCount(0);
   await expect(rows(page)).toHaveCount(3);
   for (const [index, link] of links.slice(0, 3).entries()) {
-    await expect(rows(page).nth(index)).toHaveAccessibleName(`${link.title}, 수정해서 다시 정리`);
+    await expect(rows(page).nth(index)).toHaveAccessibleName(
+      `${link.title}, AI 정리 실패 - 관리자에게 문의해주세요, 수정해서 다시 정리`,
+    );
   }
   await expect(rows(page).first().locator(`img[src="${GOOD_FAVICON}"]`)).toBeVisible();
   await expect(rows(page).nth(1).getByText("E", { exact: true })).toBeVisible();

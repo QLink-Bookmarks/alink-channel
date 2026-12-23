@@ -1,5 +1,5 @@
 import type { LinkCardStatusVariant } from "@/features/links/components/link-card/link-card";
-import { getAiFailureCardStatus } from "@/features/links/lib/ai-failure-reason";
+import { getAiFailureStatus } from "@/features/links/lib/ai-failure-reason";
 import type {
   ContentSnippet,
   LinkActionCounts,
@@ -79,16 +79,13 @@ type MappedLink = {
  */
 function formatLinkStatus(
   status: LinkStatus | null | undefined,
-  workModel: string | null | undefined,
+  failureReason?: string | null,
 ): { label: string | null; variant: LinkCardStatusVariant } {
   switch (status) {
     case "G":
       return { label: "AI 생성 중...", variant: "progress" };
     case "F":
-      return {
-        label: workModel ? `${workModel} 생성 실패` : "AI 생성 실패",
-        variant: "error",
-      };
+      return getAiFailureStatus(failureReason);
     default:
       return { label: null, variant: null };
   }
@@ -119,10 +116,7 @@ function getCardSnippet(item: LinkListItem): ContentSnippet | null {
 }
 
 function mapLinkListItem(item: LinkListItem): MappedLink {
-  const { label, variant } =
-    item.status === "F"
-      ? getAiFailureCardStatus(item.aiFailure?.reason)
-      : formatLinkStatus(item.status, item.workModel);
+  const { label, variant } = formatLinkStatus(item.status, item.aiFailure?.reason);
   return {
     id: item.id,
     url: item.url,

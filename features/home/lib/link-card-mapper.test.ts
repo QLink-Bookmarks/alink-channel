@@ -71,12 +71,11 @@ describe("getDomainFromUrl", () => {
 describe("formatLinkStatus", () => {
   it("shows generating and failed states only", () => {
     expect(formatLinkStatus("G", null)).toEqual({ label: "AI 생성 중...", variant: "progress" });
-    expect(formatLinkStatus("F", "gpt-4o-mini")).toEqual({
-      label: "gpt-4o-mini 생성 실패",
-      variant: "error",
+    expect(formatLinkStatus("F", "SOURCE_UNREADABLE")).toEqual({
+      label: "AI가 페이지 접근을 실패했어요",
+      variant: "warning",
     });
-    expect(formatLinkStatus("F", null)).toEqual({ label: "AI 생성 실패", variant: "error" });
-    expect(formatLinkStatus("A", "gpt-4o-mini")).toEqual({ label: null, variant: null });
+    expect(formatLinkStatus("A", "SOURCE_UNREADABLE")).toEqual({ label: null, variant: null });
     expect(formatLinkStatus(undefined, undefined)).toEqual({ label: null, variant: null });
   });
 });

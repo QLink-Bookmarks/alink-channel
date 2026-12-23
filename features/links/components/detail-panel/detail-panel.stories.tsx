@@ -198,3 +198,16 @@ export const AiInProgress: Story = {
     },
   },
 };
+
+export const AiFailure: Story = {
+  name: "AI 정리 실패 사유와 모델",
+  args: {
+    mode: "overlay",
+    detail: {
+      ...meta.args.detail,
+      status: "F",
+      summary: null,
+      aiFailure: { reason: "CONTENT_BLOCKED", providerId: 1 },
+    },
+  },
+};

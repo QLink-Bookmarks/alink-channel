@@ -5,6 +5,7 @@ import { ActivityIndicator } from "@/components/ui/activity-indicator";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
 import { formatLinkStatus, getDomainFromUrl } from "@/features/home/lib/link-card-mapper";
+import { AI_FAILURE_STATUS_TEXT_CLASSES } from "@/features/links/lib/ai-failure-reason";
 import { isPreviewableUrl } from "@/features/links/lib/link-preview/link-preview-result";
 import { openLinkUrl } from "@/features/links/lib/open-link-url";
 import type { LinkDetail } from "@/features/links/types";
@@ -23,6 +24,7 @@ type LinkDetailHeadProps = {
   faviconUrl?: string | null;
   isVideo?: boolean;
   status?: LinkDetail["status"];
+  aiFailure?: LinkDetail["aiFailure"];
   workModel?: string | null;
   readOnly?: boolean;
   onOpenOriginal?: () => void;
@@ -40,12 +42,17 @@ function LinkDetailHeadBase({
   faviconUrl,
   isVideo,
   status,
+  aiFailure,
   workModel,
   readOnly = false,
   onOpenOriginal,
 }: LinkDetailHeadProps) {
   const domain = React.useMemo(() => getDomainFromUrl(url), [url]);
-  const statusMeta = formatLinkStatus(status, workModel);
+  const statusMeta = formatLinkStatus(status, aiFailure?.reason);
+  const failureColor =
+    statusMeta.variant === "warning" || statusMeta.variant === "error"
+      ? AI_FAILURE_STATUS_TEXT_CLASSES[statusMeta.variant]
+      : null;
   const hasImage = Boolean(thumbnailUrl);
   const canOpenOriginal = !readOnly || isPreviewableUrl(url);
   const handleOpenOriginal = React.useCallback(() => {
@@ -130,26 +137,33 @@ function LinkDetailHeadBase({
               className="text-muted-foreground"
             />
           </Pressable>
-          {statusMeta.label ? (
+          {statusMeta.variant === "progress" ? (
             <>
               <Text className="text-xs text-muted-foreground opacity-60">·</Text>
               <View
                 className="flex-row items-center gap-1.5"
                 testID="link-detail-status"
               >
-                {statusMeta.variant === "progress" ? <ActivityIndicator size="small" /> : null}
-                <Text
-                  className={cn(
-                    "text-xs font-semibold",
-                    statusMeta.variant === "progress" && "text-primary",
-                    statusMeta.variant === "error" && "text-destructive",
-                    statusMeta.variant === "success" && "text-muted-foreground",
-                  )}
-                >
-                  {statusMeta.label}
-                </Text>
+                <ActivityIndicator size="small" />
+                <Text className="text-xs font-semibold text-primary">{statusMeta.label}</Text>
               </View>
             </>
+          ) : null}
+          {failureColor ? (
+            <View
+              className="w-full min-w-0 gap-0.5"
+              testID="link-detail-status"
+            >
+              {workModel ? (
+                <Text className="text-xs font-medium text-muted-foreground">{workModel}</Text>
+              ) : null}
+              <Text
+                className={cn("text-xs font-semibold", failureColor)}
+                testID="link-detail-failure-reason"
+              >
+                {statusMeta.label}
+              </Text>
+            </View>
           ) : null}
         </View>
       </View>

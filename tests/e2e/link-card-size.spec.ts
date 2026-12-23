@@ -439,7 +439,7 @@ test.describe("columns", () => {
 });
 
 test.describe("card content on wide", () => {
-  test("small wide cards keep a long AI failure label on one line", async ({ page }) => {
+  test("small wide cards cap the AI failure label at 96px", async ({ page }) => {
     test.skip(!isWideProject(), "wide layout");
     await setup(page, EDGE_LINKS);
     await page.goto("/links");
@@ -452,6 +452,8 @@ test.describe("card content on wide", () => {
     await expect(status).toHaveText("AI 제공사의 정책이 페이지 접근을 차단했어요");
     await expect(status).toHaveCSS("white-space", "nowrap");
     await expect(status).toHaveCSS("text-overflow", "ellipsis");
+    await expect(status).toHaveCSS("max-width", "96px");
+    expect(await status.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
   });
 });
 
@@ -491,6 +493,7 @@ test.describe("card content in two small columns", () => {
     }));
     expect(statusFit).toEqual({ ellipsis: "ellipsis", truncated: true });
     await expect(status).toHaveCSS("white-space", "nowrap");
+    await expect(status).toHaveCSS("max-width", "96px");
     for (const testId of ["link-card", "link-card-title", "link-card-tags"]) {
       const [withFailure, withoutFailure] = await Promise.all(
         [failed, cards(page).filter({ hasText: "태그가 많은 카드" })].map(async (item) => {
