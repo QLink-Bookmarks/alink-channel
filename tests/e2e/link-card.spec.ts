@@ -330,6 +330,21 @@ test.describe("AI failure card status", () => {
         await expectReadableTone(reason, token);
       }
 
+      if (isWideProject()) {
+        const viewport = page.viewportSize()!;
+        await page.setViewportSize({ ...viewport, width: 769 });
+        const reasons = review.getByTestId("home-failed-link-reason");
+        await expect(reasons).toHaveCount(cases.length);
+        await expect
+          .poll(() =>
+            reasons.evaluateAll((nodes) =>
+              nodes.every((node) => node.clientWidth > 0 && node.scrollWidth <= node.clientWidth),
+            ),
+          )
+          .toBe(true);
+        await page.setViewportSize(viewport);
+      }
+
       for (const [item, label, token] of cases) {
         await page.goto(isWideProject() ? `/links?linkId=${item.id}` : `/links/${item.id}`);
         const detailStatus = page.getByTestId("link-detail-status");
