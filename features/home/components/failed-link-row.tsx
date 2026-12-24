@@ -4,7 +4,13 @@ import { Pressable, View } from "react-native";
 import { Favicon } from "@/components/ui/favicon";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
+import {
+  AI_FAILURE_STATUS_TEXT_CLASSES,
+  getAiFailureStatus,
+} from "@/features/links/lib/ai-failure-reason";
 import type { LinkListItem } from "@/features/links/types";
+import { useWideView } from "@/lib/hooks/use-wide-view";
+import { cn } from "@/lib/utils";
 
 import { getDomainFromUrl } from "../lib/link-card-mapper";
 
@@ -19,6 +25,8 @@ function FailedLinkRow({
   ref: React.Ref<View>;
   onPress: () => void;
 }) {
+  const isWideView = useWideView();
+  const failure = getAiFailureStatus(link.aiFailure?.reason);
   const domain = getDomainFromUrl(link.url);
   let address = domain;
   try {
@@ -32,7 +40,7 @@ function FailedLinkRow({
     <Pressable
       ref={ref}
       accessibilityRole="button"
-      accessibilityLabel={`${link.title}, 수정해서 다시 정리`}
+      accessibilityLabel={`${link.title}, ${failure.label}, 수정해서 다시 정리`}
       className="min-h-11 min-w-0 flex-row items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 active:bg-muted web:hover:bg-muted web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-ring"
       onPress={onPress}
     >
@@ -55,6 +63,13 @@ function FailedLinkRow({
           className="text-xs text-muted-foreground"
         >
           {address}
+        </Text>
+        <Text
+          className={cn("text-xs", AI_FAILURE_STATUS_TEXT_CLASSES[failure.variant])}
+          numberOfLines={isWideView ? 1 : 2}
+          testID="home-failed-link-reason"
+        >
+          {failure.label}
         </Text>
       </View>
       <Icon

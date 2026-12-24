@@ -1,5 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { type Locator, expect, test } from "@playwright/test";
 
+import { textContrast } from "./support/color";
 import {
   boxOf,
   cssOf,
@@ -16,6 +17,7 @@ import {
   makeDetail,
   makeLink,
   mockApi,
+  settingsHandler,
 } from "./support/mock-api";
 
 // #5 link card: image cell, action counts, grid, open original vs detail.
@@ -128,7 +130,9 @@ test.describe("card content", () => {
     const title = await boxOf(photo.getByTestId("link-card-title"));
     expect(title.y).toBeGreaterThanOrEqual(cell.y + cell.height - 1);
     await expect(photo.getByText("velog.io", { exact: true })).toBeVisible();
-    await expect(photo.getByText("#React Query", { exact: true })).toBeVisible();
+    await expect(
+      photo.getByTestId("link-card-tags").getByText("#React Query", { exact: true }),
+    ).toBeVisible();
   });
 
   test("video links show the thumbnail and a video badge at the bottom left", async ({ page }) => {
@@ -176,9 +180,8 @@ test.describe("card content", () => {
     const tags = photo.getByTestId("link-card-tags");
     const tagsBox = await boxOf(tags);
     expect(tagsBox.height).toBeLessThanOrEqual(21);
-    // The last tags wrap out of the one-line row and are clipped.
-    const lastTag = await boxOf(photo.getByText("#끝", { exact: true }));
-    expect(lastTag.y).toBeGreaterThanOrEqual(tagsBox.y + tagsBox.height - 1);
+    await expect(tags.getByText("#React Query", { exact: true })).toBeVisible();
+    await expect(tags.getByText("#끝", { exact: true })).toHaveCount(0);
   });
 
   test("no favicon next to the domain, no summary model, and the AI status at the end of the domain row", async ({
@@ -193,7 +196,7 @@ test.describe("card content", () => {
     expect(Math.abs(statusBox.y - domain.y)).toBeLessThan(6);
     expect(statusBox.x).toBeGreaterThan(domain.x);
     await expect(card(page, "기록하는 습관").getByTestId("link-card-status")).toHaveText(
-      "gpt-4o-mini 생성 실패",
+      "AI 정리 실패 - 관리자에게 문의해주세요",
     );
     // Only the image cell may hold a favicon image.
     await expect(
@@ -243,6 +246,117 @@ test.describe("card content", () => {
     expect(cardBox.x + cardBox.width - (badgeBox.x + badgeBox.width)).toBeLessThan(20);
     expect(cardBox.y + cardBox.height - (badgeBox.y + badgeBox.height)).toBeLessThan(20);
   });
+});
+
+test.describe("AI failure card status", () => {
+  const warning = makeLink({
+    id: 6,
+    title: "페이지 접근 차단",
+    status: "F",
+    aiFailure: { reason: "CONTENT_BLOCKED", providerId: 2 },
+  });
+  const error = makeLink({
+    id: 7,
+    title: "AI 연결 설정 오류",
+    status: "F",
+    aiFailure: { reason: "APP_MODEL_UNAVAILABLE", providerId: null },
+  });
+  const cases = [
+    [warning, "AI 제공사의 정책이 페이지 접근을 차단했어요", "--warning-text"],
+    [error, "AI 정리 실패 - 관리자에게 문의해주세요", "--destructive-text"],
+    [BROKEN, "AI 정리 실패 - 관리자에게 문의해주세요", "--destructive-text"],
+  ] as const;
+
+  async function expectReadableTone(text: Locator, token: string) {
+    const [actual, expected] = await text.evaluate((node, token) => {
+      const probe = document.createElement("span");
+      probe.style.color = `hsl(var(${token}))`;
+      node.append(probe);
+      const colors = [getComputedStyle(node).color, getComputedStyle(probe).color];
+      probe.remove();
+      return colors;
+    }, token);
+    expect(actual).toBe(expected);
+    expect(await textContrast(text)).toBeGreaterThanOrEqual(4.5);
+  }
+
+  for (const theme of ["light", "dark"] as const) {
+    test(`shows capped card copy and full AI failure reasons at home and in detail in ${theme} mode`, async ({
+      page,
+    }) => {
+      await mockApi(page, {
+        links: [warning, error, BROKEN],
+        details: Object.fromEntries(
+          cases.map(([item]) => [item.id, makeDetail(item, { thumbnailUrl: null, summary: null })]),
+        ),
+        handlers: { "GET /api/users/me/settings": settingsHandler(theme, "gray") },
+      });
+      await page.goto("/links");
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.classList.contains("dark")))
+        .toBe(theme === "dark");
+
+      for (const [item, label, token] of cases) {
+        const linkCard = card(page, item.title);
+        const status = linkCard.getByTestId("link-card-status");
+        await expect(status).toBeVisible();
+        await expect(status).toHaveText(label);
+        await expect(status).toHaveCSS("max-width", "96px");
+        await expect(status).toHaveAttribute("title", label);
+        await expect(linkCard.getByTestId("link-card-body")).toHaveAccessibleName(
+          `${item.title}, ${label}`,
+        );
+        await expectReadableTone(status, token);
+      }
+
+      await page.goto("/home");
+      const review = page.getByRole("region", { name: "리뷰가 필요한 AI 정리" });
+      for (const [item, label, token] of cases) {
+        const row = review.getByRole("button", {
+          name: `${item.title}, ${label}, 수정해서 다시 정리`,
+        });
+        const reason = row.getByTestId("home-failed-link-reason");
+        await expect(reason).toBeVisible();
+        await expect(reason).toHaveText(label);
+        if (isWideProject()) {
+          await expect(reason).toHaveCSS("white-space", "nowrap");
+          expect(await reason.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+        } else {
+          await expect(reason).toHaveCSS("-webkit-line-clamp", "2");
+          expect(await reason.evaluate((node) => node.scrollHeight <= node.clientHeight)).toBe(
+            true,
+          );
+        }
+        await expectReadableTone(reason, token);
+      }
+
+      if (isWideProject()) {
+        const viewport = page.viewportSize()!;
+        await page.setViewportSize({ ...viewport, width: 769 });
+        const reasons = review.getByTestId("home-failed-link-reason");
+        await expect(reasons).toHaveCount(cases.length);
+        await expect
+          .poll(() =>
+            reasons.evaluateAll((nodes) =>
+              nodes.every((node) => node.clientWidth > 0 && node.scrollWidth <= node.clientWidth),
+            ),
+          )
+          .toBe(true);
+        await page.setViewportSize(viewport);
+      }
+
+      for (const [item, label, token] of cases) {
+        await page.goto(isWideProject() ? `/links?linkId=${item.id}` : `/links/${item.id}`);
+        const detailStatus = page.getByTestId("link-detail-status");
+        await expect(detailStatus.getByText(item.workModel!, { exact: true })).toBeVisible();
+        const reason = detailStatus.getByTestId("link-detail-failure-reason");
+        await expect(reason).toBeVisible();
+        await expect(reason).toHaveText(label);
+        await expect(reason).toHaveCSS("white-space", /^(normal|pre-wrap)$/);
+        await expectReadableTone(reason, token);
+      }
+    });
+  }
 });
 
 test.describe("wide hover", () => {

@@ -18,6 +18,14 @@ function renderCard(overrides: Partial<React.ComponentProps<typeof LinkCard>> = 
       {...overrides}
     />,
   );
+  fireEvent(screen.getByTestId("link-card-tags"), "layout", {
+    nativeEvent: { layout: { width: 200 } },
+  });
+  for (const tag of ["#React Query", "#프론트엔드"]) {
+    fireEvent(screen.getByText(tag, { includeHiddenElements: true }), "layout", {
+      nativeEvent: { layout: { width: 80 } },
+    });
+  }
   return { onImagePress, onPress };
 }
 
@@ -52,6 +60,18 @@ describe("LinkCard", () => {
     expect(screen.getByText("#프론트엔드")).toBeOnTheScreen();
     expect(screen.getByText("AI 생성 중...")).toBeOnTheScreen();
     expect(screen.queryByText(/요약 모델/)).toBeNull();
+  });
+
+  it("includes the complete failure copy in the card body's accessible name", () => {
+    const reason = "AI 제공사의 정책이 페이지 접근을 차단했어요";
+    renderCard({ statusLabel: reason, statusVariant: "warning" });
+
+    expect(screen.getByTestId("link-card-body")).toHaveAccessibleName(
+      `TanStack Query v5 마이그레이션 정리, ${reason}`,
+    );
+    const status = screen.getByTestId("link-card-status");
+    expect(status).toHaveTextContent(reason);
+    expect(status.props.numberOfLines).toBe(1);
   });
 
   it("shows the action counts", () => {

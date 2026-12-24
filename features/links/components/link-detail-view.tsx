@@ -458,6 +458,7 @@ function LinkDetailView({
     <>
       <LinkDetailContent
         head={{
+          aiFailure: detail.aiFailure,
           faviconUrl: detail.faviconUrl,
           isVideo: detail.isVideo,
           mode,

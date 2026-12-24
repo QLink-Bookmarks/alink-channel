@@ -234,8 +234,20 @@ it("loads only the failed links owned by the user and exposes the row as one but
     data: { ...counts, failedLinkCount: 1 },
     error: null,
   });
+  const failed: LinkListItem = {
+    ...favorite,
+    status: "F",
+    aiFailure: { reason: "CONTENT_BLOCKED", providerId: 1 },
+  };
+  getLinkList.mockImplementation(async (params) =>
+    linkPage(params?.status === "F" ? [failed] : [favorite]),
+  );
   renderHome();
-  expect(await screen.findByRole("button", { name: "문서, 수정해서 다시 정리" })).toBeTruthy();
+  expect(
+    await screen.findByRole("button", {
+      name: "문서, AI 제공사의 정책이 페이지 접근을 차단했어요, 수정해서 다시 정리",
+    }),
+  ).toBeTruthy();
   expect(screen.queryByRole("button", { name: "리뷰가 필요한 AI 정리 더보기" })).toBeNull();
   expect(getLinkList).toHaveBeenCalledWith({
     status: "F",

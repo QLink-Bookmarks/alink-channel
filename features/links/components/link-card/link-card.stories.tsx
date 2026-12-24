@@ -2,6 +2,7 @@ import { Pressable, View } from "react-native";
 
 import { Icon } from "@/components/ui/icon";
 import { mapActionCounts } from "@/features/home/lib/link-card-mapper";
+import { getAiFailureStatus } from "@/features/links/lib/ai-failure-reason";
 import type { Meta, StoryObj } from "@storybook/react-native";
 
 import { LinkCard } from "./link-card";
@@ -10,6 +11,8 @@ import { LinkCardSkeleton } from "./link-card-skeleton";
 import { ExternalLink, FolderOpen, Star, Trash2 } from "lucide-react-native/icons";
 
 const SAMPLE_IMAGE = "https://picsum.photos/seed/arcalinki-card/640/360";
+const contentFailure = getAiFailureStatus("CONTENT_BLOCKED");
+const configurationFailure = getAiFailureStatus("APP_MODEL_UNAVAILABLE");
 
 function HoverIconButton({
   icon,
@@ -117,8 +120,34 @@ export const BrokenImage: Story = {
     domain: "brunch.co.kr",
     title: "기록하는 습관이 바꾼 것들",
     thumbnailUrl: "https://example.invalid/broken.jpg",
-    statusLabel: "gpt-4o-mini 생성 실패",
-    statusVariant: "error",
+  },
+};
+
+export const AiFailure: Story = {
+  name: "AI 정리 실패",
+  render: (args) => (
+    <View className="flex-row gap-2">
+      <View className="w-[170px]">
+        <LinkCard
+          {...args}
+          title="페이지 접근 차단"
+          statusLabel={contentFailure.label}
+          statusVariant={contentFailure.variant}
+        />
+      </View>
+      <View className="w-[170px]">
+        <LinkCard
+          {...args}
+          title="AI 연결 설정 오류"
+          statusLabel={configurationFailure.label}
+          statusVariant={configurationFailure.variant}
+        />
+      </View>
+    </View>
+  ),
+  args: {
+    thumbnailUrl: null,
+    actionCounts: null,
   },
 };
 
@@ -146,6 +175,14 @@ export const LongContent: Story = {
     title:
       "expo/expo: An open-source framework for making universal native apps with React, which runs on Android, iOS, and the web",
     tags: ["Expo", "React Native", "크로스플랫폼", "오픈소스", "모바일", "웹"],
+  },
+};
+
+export const LongTags: Story = {
+  name: "긴 태그 말줄임",
+  args: {
+    tags: ["여행기", "가나다라마바사", "기록장"],
+    actionCounts: mapActionCounts({ open: 3, dueSoon: 1, overdue: 1, completed: 0 }),
   },
 };
 

@@ -14,6 +14,32 @@ const AI_FAILURE_REASON_COPY = {
   LEGACY: "다시 시도해주세요.",
 } satisfies Record<string, string>;
 
+const AI_FAILURE_STATUS_TEXT_CLASSES = {
+  warning: "text-warning",
+  error: "text-destructive",
+};
+
+const FAILURE_COPY = {
+  admin: "AI 정리 실패 - 관리자에게 문의해주세요",
+  provider: "AI 제공사 오류 - 관리자에게 문의해주세요",
+};
+
+const AI_FAILURE_STATUS = {
+  SOURCE_UNREADABLE: { label: "AI가 페이지 접근을 실패했어요", variant: "warning" },
+  SOURCE_RESTRICTED: { label: "AI의 접근을 허용하지 않는 페이지예요", variant: "warning" },
+  CONTENT_BLOCKED: { label: "AI 제공사의 정책이 페이지 접근을 차단했어요", variant: "warning" },
+  REQUEST_REJECTED: { label: FAILURE_COPY.admin, variant: "error" },
+  APP_DAILY_LIMIT: { label: "오늘 사용 가능한 횟수를 소진했어요", variant: "warning" },
+  APP_MODEL_UNAVAILABLE: { label: FAILURE_COPY.admin, variant: "error" },
+  PROVIDER_UNAVAILABLE: { label: FAILURE_COPY.provider, variant: "warning" },
+  RESPONSE_INVALID: { label: FAILURE_COPY.provider, variant: "warning" },
+  UNKNOWN: { label: FAILURE_COPY.admin, variant: "error" },
+  LEGACY: { label: FAILURE_COPY.admin, variant: "error" },
+} satisfies Record<
+  keyof typeof AI_FAILURE_REASON_COPY,
+  { label: string; variant: keyof typeof AI_FAILURE_STATUS_TEXT_CLASSES }
+>;
+
 function getAiFailureReasonCopy(reason: string) {
   if (Object.prototype.hasOwnProperty.call(AI_FAILURE_REASON_COPY, reason)) {
     return AI_FAILURE_REASON_COPY[reason as keyof typeof AI_FAILURE_REASON_COPY];
@@ -21,4 +47,11 @@ function getAiFailureReasonCopy(reason: string) {
   return AI_FAILURE_REASON_COPY.UNKNOWN;
 }
 
-export { getAiFailureReasonCopy };
+function getAiFailureStatus(reason: string | null | undefined) {
+  if (reason && Object.prototype.hasOwnProperty.call(AI_FAILURE_STATUS, reason)) {
+    return AI_FAILURE_STATUS[reason as keyof typeof AI_FAILURE_STATUS];
+  }
+  return AI_FAILURE_STATUS.UNKNOWN;
+}
+
+export { AI_FAILURE_STATUS_TEXT_CLASSES, getAiFailureReasonCopy, getAiFailureStatus };

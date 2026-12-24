@@ -235,6 +235,7 @@ type LinkListItem = {
   actionCounts: LinkActionCounts;
   workModel?: string | null;
   status?: LinkStatus | null;
+  aiFailure?: AiFailure | null;
   isFavorite: boolean;
   recentViewCount?: number;
   lastViewedAt?: string | null;
