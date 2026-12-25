@@ -214,7 +214,7 @@ export function PrivacyPolicyScreen() {
                   body: "이용자는 언제든지 자신의 개인정보를 조회·수정하거나, 회원 탈퇴를 통해 수집·이용 동의를 철회할 수 있습니다.",
                 },
                 {
-                  body: "권리 행사는 앱 내 설정 메뉴 또는 아래 개인정보 보호책임자의 이메일로 요청할 수 있으며, 요청 시 지체 없이 조치됩니다.",
+                  body: "권리 행사는 앱 내 설정 메뉴 또는 아래 아카링키 운영자의 이메일로 요청할 수 있으며, 요청 시 지체 없이 조치됩니다.",
                 },
               ]}
             />
@@ -287,14 +287,14 @@ export function PrivacyPolicyScreen() {
             </Paragraph>
           </Section>
 
-          <Section title="제10조 (개인정보 보호책임자)">
+          <Section title="제10조 (아카링키 운영자)">
             <Paragraph>
               아카링키에선 개인정보 처리에 관한 업무를 총괄하고 이용자의 문의·불만을 처리하기 위하여
-              개인정보 보호책임자를 두고 있습니다.
+              아카링키 운영자를 두고 있습니다.
             </Paragraph>
             <View className="gap-1 rounded-xl border border-border bg-muted/40 px-4 py-3">
               <Text className="text-[15px] leading-7 text-foreground">
-                <Text className="font-semibold">운영자(개인정보 보호책임자)</Text> 송인재
+                <Text className="font-semibold">운영자</Text> 아카링키
               </Text>
               <Text className="text-[15px] leading-7 text-foreground">
                 <Text className="font-semibold">이메일</Text> qlinkk1004@gmail.com
