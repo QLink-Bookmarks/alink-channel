@@ -294,7 +294,7 @@ export function PrivacyPolicyScreen() {
             </Paragraph>
             <View className="gap-1 rounded-xl border border-border bg-muted/40 px-4 py-3">
               <Text className="text-[15px] leading-7 text-foreground">
-                <Text className="font-semibold">운영자(개인정보 보호책임자)</Text> 송인재
+                <Text className="font-semibold">개인정보 보호책임자</Text> 아카링키 운영자
               </Text>
               <Text className="text-[15px] leading-7 text-foreground">
                 <Text className="font-semibold">이메일</Text> qlinkk1004@gmail.com
