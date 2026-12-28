@@ -31,7 +31,6 @@ export default function Root({ children }: { children: React.ReactNode }) {
     ? `https://${webHost}`
     : getWebAppOrigin(appVariant === "development" ? "preview" : appVariant);
   const page = getWebPageMetadata(usePathname(), useSegments());
-  const siteUrl = `${siteOrigin}${page.pathname}`;
   const ogImage = `${siteOrigin}/og-image-v2.png`;
   return (
     <html lang="ko">
@@ -78,10 +77,12 @@ export default function Root({ children }: { children: React.ReactNode }) {
           property="og:type"
           content="website"
         />
-        <meta
-          property="og:url"
-          content={siteUrl}
-        />
+        {page.ogPathname !== null && (
+          <meta
+            property="og:url"
+            content={`${siteOrigin}${page.ogPathname}`}
+          />
+        )}
         <meta
           property="og:title"
           content={page.title}

@@ -27,14 +27,14 @@ function getWebPageMetadata(pathname: string, segments: readonly string[]) {
     const [, resource, id] = shareMatch;
     return {
       ...(resource === "folders" ? folderCopy : linkCopy),
-      pathname: id === "[id]" ? `/${resource}/` : path,
+      ogPathname: id === "[id]" ? null : path,
       indexable: false,
     };
   }
 
   return {
     ...(path === "/invite" ? inviteCopy : defaultCopy),
-    pathname: isStorybook ? "/(storybook)/" : path.replace(/\[id\]$/, ""),
+    ogPathname: isStorybook ? "/(storybook)/" : path.replace(/\[id\]$/, ""),
     indexable: path === "/" && !isStorybook,
   };
 }
