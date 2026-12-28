@@ -46,23 +46,24 @@ export default function Root({ children }: { children: React.ReactNode }) {
           content="width=device-width, initial-scale=1, shrink-to-fit=no"
         />
         <script dangerouslySetInnerHTML={{ __html: STORED_THEME_SCRIPT }} />
-        <title>{page.title}</title>
-        <meta
-          name="description"
-          content={page.description}
-        />
-        {page.indexable ? (
-          <link
-            rel="canonical"
-            href={`${getWebAppOrigin("production")}/`}
-          />
-        ) : (
-          <Head>
+        <Head>
+          <title>{page.title}</title>
+          {page.indexable ? null : (
             <meta
               name="robots"
               content="noindex"
             />
-          </Head>
+          )}
+        </Head>
+        <meta
+          name="description"
+          content={page.description}
+        />
+        {page.indexable && (
+          <link
+            rel="canonical"
+            href={`${getWebAppOrigin("production")}/`}
+          />
         )}
         <meta
           name="theme-color"
