@@ -105,6 +105,9 @@ jobs:
       - name: Export web
         run: bunx expo export --platform web --clear
 
+      - name: Write web crawl files
+        run: bun scripts/write-web-crawl-files.ts
+
       - name: Zip web artifact
         run: |
           cd dist
