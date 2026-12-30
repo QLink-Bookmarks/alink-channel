@@ -1,8 +1,11 @@
 import * as React from "react";
 
+import { getWebPageMetadata } from "@/features/seo/lib/web-page-metadata";
 import { getWebAppOrigin } from "@/lib/app-variant";
 import { ACCENT_VALUES, SETTINGS_STORAGE_KEY } from "@/lib/theme-storage";
 
+import { usePathname, useSegments } from "expo-router";
+import Head from "expo-router/head";
 import { ScrollViewStyleReset } from "expo-router/html";
 
 const STORED_THEME_SCRIPT = `(function () {
@@ -27,7 +30,7 @@ export default function Root({ children }: { children: React.ReactNode }) {
   const siteOrigin = webHost
     ? `https://${webHost}`
     : getWebAppOrigin(appVariant === "development" ? "preview" : appVariant);
-  const siteUrl = `${siteOrigin}/`;
+  const page = getWebPageMetadata(usePathname(), useSegments());
   const ogImage = `${siteOrigin}/og-image-v2.png`;
   return (
     <html lang="ko">
@@ -42,11 +45,25 @@ export default function Root({ children }: { children: React.ReactNode }) {
           content="width=device-width, initial-scale=1, shrink-to-fit=no"
         />
         <script dangerouslySetInnerHTML={{ __html: STORED_THEME_SCRIPT }} />
-        <title>아카링키 ArcaLinki — AI가 도와주는 북마크 아카이브</title>
+        <Head>
+          <title>{page.title}</title>
+          {page.indexable ? null : (
+            <meta
+              name="robots"
+              content="noindex"
+            />
+          )}
+        </Head>
         <meta
           name="description"
-          content="저장은 간편하게, 정리는 스마트하게 🧐 AI가 도와주는 북마크 아카이브"
+          content={page.description}
         />
+        {page.indexable && (
+          <link
+            rel="canonical"
+            href={`${getWebAppOrigin("production")}/`}
+          />
+        )}
         <meta
           name="theme-color"
           content="#6B7280"
@@ -60,17 +77,19 @@ export default function Root({ children }: { children: React.ReactNode }) {
           property="og:type"
           content="website"
         />
-        <meta
-          property="og:url"
-          content={siteUrl}
-        />
+        {page.ogPathname !== null && (
+          <meta
+            property="og:url"
+            content={`${siteOrigin}${page.ogPathname}`}
+          />
+        )}
         <meta
           property="og:title"
-          content="아카링키 ArcaLinki — AI가 도와주는 북마크 아카이브"
+          content={page.title}
         />
         <meta
           property="og:description"
-          content="저장은 간편하게, 정리는 스마트하게 🧐 AI가 도와주는 북마크 아카이브"
+          content={page.description}
         />
         <meta
           property="og:image"
@@ -87,6 +106,14 @@ export default function Root({ children }: { children: React.ReactNode }) {
         <meta
           name="twitter:card"
           content="summary_large_image"
+        />
+        <meta
+          name="twitter:title"
+          content={page.title}
+        />
+        <meta
+          name="twitter:description"
+          content={page.description}
         />
         <meta
           name="twitter:image"
